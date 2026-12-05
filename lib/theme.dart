@@ -4,7 +4,7 @@ class AppColors {
   static const bg = Color(0xFFF8FAFC);
   static const surface = Color(0xFFFFFFFF);
   static const border = Color(0xFFE2E8F0);
-  static const primary = Color(0xFF0D9488);
+  static const primary = Color(0xFF0A7BA6);
   static const text = Color(0xFF0F172A);
   static const muted = Color(0xFF64748B);
   static const good = Color(0xFF15803D);

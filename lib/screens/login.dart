@@ -1,53 +1,192 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../auth_service.dart';
+import '../brand.dart';
 import '../theme.dart';
 
-class LoginScreen extends StatelessWidget {
-  final Future<void> Function() onGoogle;
-  final String? error;
-  final bool busy;
-  const LoginScreen({super.key, required this.onGoogle, this.error, this.busy = false});
+/// Sign-up and login for teachers and students (email + password).
+class AuthScreen extends StatefulWidget {
+  final AuthService service;
+  const AuthScreen({super.key, required this.service});
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  bool teacher = true;
+  bool signup = false;
+  bool busy = false;
+  bool hide = true;
+  String? error;
+  String? info;
+  final first = TextEditingController();
+  final last = TextEditingController();
+  final email = TextEditingController();
+  final bac = TextEditingController();
+  final pass = TextEditingController();
+
+  String? _validate() {
+    if (signup && (first.text.trim().isEmpty || last.text.trim().isEmpty)) return 'أدخل الاسم واللقب.';
+    if (!isValidEmail(email.text)) return 'أدخل بريداً إلكترونياً صحيحاً.';
+    if (signup && teacher && !isAcademicDzEmail(email.text)) {
+      return 'الأستاذ يسجّل ببريده الجامعي (مثل name@univ-xxx.dz).';
+    }
+    if (signup && !teacher && !isValidBac(bac.text)) return 'أدخل رقم تسجيل البكالوريا (4 إلى 24 حرفاً أو رقماً).';
+    if (pass.text.length < (signup ? 8 : 1)) return signup ? 'كلمة السر 8 أحرف على الأقل.' : 'أدخل كلمة السر.';
+    return null;
+  }
+
+  Future<void> _submit() async {
+    final v = _validate();
+    if (v != null) {
+      setState(() {
+        error = v;
+        info = null;
+      });
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+      info = null;
+    });
+    try {
+      if (signup) {
+        await widget.service.signUp(
+          role: teacher ? 'teacher' : 'student',
+          first: first.text,
+          last: last.text,
+          email: email.text,
+          password: pass.text,
+          bac: bac.text,
+        );
+      } else {
+        await widget.service.signIn(email.text, pass.text);
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = authError(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _forgot() async {
+    if (!isValidEmail(email.text)) {
+      setState(() {
+        error = 'اكتب بريدك في الحقل أولاً.';
+        info = null;
+      });
+      return;
+    }
+    try {
+      await widget.service.resetPassword(email.text);
+      if (mounted) {
+        setState(() {
+          info = 'أرسلنا رابط إعادة التعيين إلى بريدك إن كان مسجلاً.';
+          error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = authError(e));
+    }
+  }
+
+  Widget _field(TextEditingController c, String label, {TextInputType? type, bool ltr = false, Widget? suffix, bool obscure = false}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          controller: c,
+          keyboardType: type,
+          obscureText: obscure,
+          autocorrect: false,
+          enableSuggestions: !obscure && !ltr,
+          textDirection: ltr ? TextDirection.ltr : null,
+          textAlign: ltr ? TextAlign.left : TextAlign.start,
+          decoration: InputDecoration(labelText: label, suffixIcon: suffix),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(16)),
-                  child: const Icon(Icons.school_outlined, color: Colors.white, size: 34),
-                ),
-                const SizedBox(height: 20),
-                const Text('Alrafiq', textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Center(child: Image.asset('assets/logo.png', height: 170)),
+                const SizedBox(height: 4),
                 const Text('نظام المتابعة البيداغوجية وإدارة الحضور والتقييمات',
                     textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
-                const SizedBox(height: 32),
-                FilledButton.icon(
-                  onPressed: busy ? null : onGoogle,
-                  icon: const Icon(Icons.login),
-                  label: Padding(
+                const SizedBox(height: 22),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: true, label: Text('أستاذ'), icon: Icon(Icons.badge_outlined)),
+                    ButtonSegment(value: false, label: Text('طالب'), icon: Icon(Icons.person_outline)),
+                  ],
+                  selected: {teacher},
+                  onSelectionChanged: (s) => setState(() {
+                    teacher = s.first;
+                    error = null;
+                    info = null;
+                  }),
+                ),
+                const SizedBox(height: 18),
+                Text(signup ? 'إنشاء حساب ${teacher ? 'أستاذ' : 'طالب'}' : 'تسجيل الدخول',
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 12),
+                if (signup) ...[
+                  _field(first, 'الاسم'),
+                  _field(last, 'اللقب'),
+                ],
+                _field(email, teacher ? 'البريد الجامعي' : 'البريد الإلكتروني', type: TextInputType.emailAddress, ltr: true),
+                if (signup && !teacher) _field(bac, 'رقم تسجيل البكالوريا', ltr: true),
+                _field(pass, 'كلمة السر',
+                    ltr: true,
+                    obscure: hide,
+                    suffix: IconButton(
+                      icon: Icon(hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                      onPressed: () => setState(() => hide = !hide),
+                    )),
+                if (signup && teacher)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: Text('سنرسل رابط تأكيد إلى بريدك الجامعي. لا يمكن استعمال الحساب قبل التأكيد.',
+                        style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                  ),
+                if (signup && !teacher)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: Text('سنرسل رابط تأكيد إلى بريدك. رقم التسجيل يربط حسابك بنتائجك في كل مقياس.',
+                        style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                  ),
+                if (error != null)
+                  Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(error!, style: const TextStyle(color: AppColors.bad))),
+                if (info != null)
+                  Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(info!, style: const TextStyle(color: AppColors.good))),
+                FilledButton(
+                  onPressed: busy ? null : _submit,
+                  child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(busy ? '...' : 'الدخول بحساب Google'),
+                    child: Text(busy ? '...' : (signup ? 'إنشاء الحساب' : 'دخول')),
                   ),
                 ),
-                const SizedBox(height: 10),
-                const Text('الأستاذ والطالب يدخلان من هنا، ثم يختاران صفتهما.',
-                    textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 13)),
-                if (error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.bad)),
-                  ),
+                if (!signup)
+                  TextButton(onPressed: busy ? null : _forgot, child: const Text('نسيت كلمة السر؟')),
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => setState(() {
+                            signup = !signup;
+                            error = null;
+                            info = null;
+                          }),
+                  child: Text(signup ? 'لدي حساب بالفعل' : 'إنشاء حساب جديد'),
+                ),
               ]),
             ),
           ),
@@ -57,51 +196,78 @@ class LoginScreen extends StatelessWidget {
   }
 }
 
-class RolePicker extends StatelessWidget {
-  final void Function(String) onPick;
-  final VoidCallback onSignOut;
-  const RolePicker({super.key, required this.onPick, required this.onSignOut});
+/// Shown after sign-up until the email link has been used.
+class VerifyEmailScreen extends StatefulWidget {
+  final AuthService service;
+  final String email;
+  const VerifyEmailScreen({super.key, required this.service, required this.email});
+
+  @override
+  State<VerifyEmailScreen> createState() => _VerifyEmailScreenState();
+}
+
+class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
+  bool busy = false;
+  String? msg;
+
+  Future<void> _check() async {
+    setState(() => busy = true);
+    try {
+      final ok = await widget.service.refreshVerified();
+      if (!mounted) return;
+      if (ok) {
+        // authStateChanges does not fire on reload; rebuild the gate.
+        await widget.service.auth.currentUser?.reload();
+        if (mounted) setState(() => msg = 'تم التأكيد. جارٍ الفتح...');
+        widget.service.notifyVerified();
+      } else {
+        setState(() => msg = 'لم يتم التأكيد بعد. افتح الرابط في بريدك ثم اضغط من جديد.');
+      }
+    } catch (e) {
+      if (mounted) setState(() => msg = authError(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _resend() async {
+    try {
+      await widget.service.resendVerification();
+      if (mounted) setState(() => msg = 'أعدنا إرسال الرابط.');
+    } catch (e) {
+      if (mounted) setState(() => msg = authError(e));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    Widget card(String role, IconData icon, String title, String sub) => InkWell(
-          onTap: () => onPick(role),
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Row(children: [
-              Icon(icon, color: AppColors.primary, size: 30),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                  Text(sub, style: const TextStyle(color: AppColors.muted)),
-                ]),
-              ),
-            ]),
-          ),
-        );
     return Scaffold(
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Text('كيف تريد المتابعة؟', textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 20),
-                card('teacher', Icons.badge_outlined, 'أستاذ', 'إدارة الطلبة والحضور والنقاط'),
-                const SizedBox(height: 12),
-                card('student', Icons.person_outline, 'طالب', 'عرض حضوري ونقاطي'),
-                const SizedBox(height: 20),
-                TextButton(onPressed: onSignOut, child: const Text('تسجيل الخروج')),
+                const Icon(Icons.mark_email_unread_outlined, size: 56, color: Brand.teal),
+                const SizedBox(height: 14),
+                const Text('أكّد بريدك الإلكتروني',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(widget.email, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+                ),
+                const SizedBox(height: 8),
+                const Text('أرسلنا رابط التأكيد. افتحه ثم عد إلى هنا واضغط الزر.',
+                    textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
+                if (msg != null)
+                  Padding(padding: const EdgeInsets.only(top: 12), child: Text(msg!, textAlign: TextAlign.center)),
+                const SizedBox(height: 18),
+                FilledButton(onPressed: busy ? null : _check, child: Text(busy ? '...' : 'لقد أكدت بريدي')),
+                TextButton(onPressed: _resend, child: const Text('أعد إرسال الرابط')),
+                TextButton(onPressed: widget.service.signOut, child: const Text('تسجيل الخروج')),
               ]),
             ),
           ),

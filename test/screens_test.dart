@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rafiq_app/app_state.dart';
 import 'package:rafiq_app/models.dart';
+import 'package:rafiq_app/auth_service.dart';
 import 'package:rafiq_app/screens/login.dart';
 import 'package:rafiq_app/screens/more.dart';
 import 'package:rafiq_app/screens/portal.dart';
@@ -109,13 +110,45 @@ void main() {
     await t.pump(const Duration(milliseconds: 100));
   }
 
-  testWidgets('login screen', (t) async {
-    t.view.physicalSize = const Size(1080, 2000);
+  testWidgets('login and sign-up screens validate input', (t) async {
+    t.view.physicalSize = const Size(1080, 2200);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
-    await t.pumpWidget(host(LoginScreen(onGoogle: () async {})));
-    expect(find.text('الدخول بحساب Google'), findsOneWidget);
+    await t.pumpWidget(host(AuthScreen(service: AuthService())));
     await shot(t, '01_login');
+    // Switch to teacher sign-up and try a non-academic address.
+    await t.tap(find.text('إنشاء حساب جديد'));
+    await t.pump();
+    expect(find.text('إنشاء حساب أستاذ'), findsOneWidget);
+    final fields = find.byType(TextField);
+    await t.enterText(fields.at(0), 'سارة');
+    await t.enterText(fields.at(1), 'حداد');
+    await t.enterText(fields.at(2), 'sara@gmail.com');
+    await t.enterText(fields.at(3), 'longenough1');
+    await t.tap(find.text('إنشاء الحساب'));
+    await t.pump();
+    expect(find.textContaining('بريده الجامعي'), findsOneWidget);
+    await shot(t, '01b_signup_teacher');
+    // Student sign-up needs a bac number.
+    await t.tap(find.text('طالب'));
+    await t.pump();
+    expect(find.text('رقم تسجيل البكالوريا'), findsOneWidget);
+    await t.enterText(find.byType(TextField).at(2), 'student@gmail.com');
+    await t.tap(find.text('إنشاء الحساب'));
+    await t.pump();
+    expect(find.textContaining('رقم تسجيل'), findsWidgets);
+    await shot(t, '01c_signup_student');
+  });
+
+  test('email rules', () {
+    expect(isAcademicDzEmail('a.b@univ-oran1.dz'), isTrue);
+    expect(isAcademicDzEmail('a@esi.dz'), isTrue);
+    expect(isAcademicDzEmail('a@gmail.com'), isFalse);
+    expect(isAcademicDzEmail('a@example.dz'), isFalse);
+    expect(isValidBac('20241001'), isTrue);
+    expect(isValidBac('12'), isFalse);
+    expect(isValidEmail('x@y.com'), isTrue);
+    expect(isValidEmail('x@y'), isFalse);
   });
 
   testWidgets('dashboard shows KPIs and alerts', (t) async {

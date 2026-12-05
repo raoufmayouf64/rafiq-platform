@@ -1,5 +1,5 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../calc.dart';
@@ -17,17 +17,17 @@ class FirestorePortalSource implements PortalSource {
   @override
   Future<PortalData?> fetch(String code, String regNo) async {
     final db = FirebaseFirestore.instance;
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) throw StateError('signed out');
     final portal = db.collection('portals').doc(code.trim());
     final key = Student.regKeyOf(regNo);
-    // First Google account to claim a registration number owns it. The
-    // rules reject a second claim (create-only), so code + reg number alone
-    // never opens a record that someone else already claimed.
-    try {
-      await portal.collection('claims').doc(key).set({'uid': uid});
-    } on FirebaseException catch (_) {
-      // Already claimed (possibly by this very account): fall through.
+    // First claim: bind this account to its bac number in this course. The
+    // rules make the claim create-only, so a second account is refused.
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      try {
+        await portal.collection('claims').doc(key).set({'uid': user.uid, 'name': user.displayName ?? ''});
+      } on FirebaseException catch (_) {
+        // Already claimed (maybe by this account): the read below decides.
+      }
     }
     final DocumentSnapshot<Map<String, dynamic>> rec;
     try {
@@ -65,7 +65,11 @@ class StudentPortalScreen extends StatefulWidget {
   final PortalSource source;
   final Future<void> Function()? onSignOut;
   final PortalData? preview;
-  const StudentPortalScreen({super.key, required this.source, this.onSignOut, this.preview});
+
+  /// Registration key of the signed-in student account. When set, the student
+  /// only types the course code.
+  final String? regNo;
+  const StudentPortalScreen({super.key, required this.source, this.onSignOut, this.preview, this.regNo});
 
   @override
   State<StudentPortalScreen> createState() => _StudentPortalScreenState();
@@ -85,8 +89,9 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
   }
 
   Future<void> _go() async {
-    if (code.text.trim().isEmpty || reg.text.trim().isEmpty) {
-      setState(() => error = 'أدخل رمز المقياس ورقم التسجيل');
+    final regValue = widget.regNo ?? reg.text;
+    if (code.text.trim().isEmpty || regValue.trim().isEmpty) {
+      setState(() => error = 'أدخل رمز المقياس${widget.regNo == null ? ' ورقم التسجيل' : ''}');
       return;
     }
     setState(() {
@@ -94,13 +99,13 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       error = null;
     });
     try {
-      final d = await widget.source.fetch(code.text, reg.text);
+      final d = await widget.source.fetch(code.text, regValue);
       setState(() {
         data = d;
         if (d == null) error = 'لم نجد هذا الرقم. تحقق من الرمز ورقم التسجيل.';
       });
     } on PortalDenied {
-      setState(() => error = 'هذا الرقم مرتبط بحساب Google آخر. اطلب من الأستاذ إعادة تعيينه.');
+      setState(() => error = 'رقم تسجيلك مرتبط بحساب آخر في هذا المقياس. اطلب من الأستاذ إعادة تعيين الربط.');
     } catch (_) {
       setState(() => error = 'تعذر الاتصال أو الرمز غير صحيح.');
     } finally {
@@ -129,12 +134,14 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         const Text('أدخل الرمز الذي أعطاك إياه الأستاذ ورقم تسجيلك.', style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 16),
         TextField(controller: code, decoration: const InputDecoration(labelText: 'رمز المقياس')),
-        const SizedBox(height: 10),
-        TextField(
-          controller: reg,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'رقم التسجيل'),
-        ),
+        if (widget.regNo == null) ...[
+          const SizedBox(height: 10),
+          TextField(
+            controller: reg,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'رقم التسجيل'),
+          ),
+        ],
         if (error != null)
           Padding(
             padding: const EdgeInsets.only(top: 10),

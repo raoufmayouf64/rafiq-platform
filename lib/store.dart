@@ -52,6 +52,10 @@ abstract class DataStore {
 
   /// Creates a fresh portal code and moves the portal to it.
   Future<String> regeneratePortalCode(Snapshot s);
+
+  /// Removes the account binding of one registration number so the real
+  /// student can claim it again.
+  Future<void> resetClaim(String code, String regNo);
 }
 
 /// In-memory store used by tests and screenshot renders.
@@ -187,6 +191,10 @@ class MemoryStore implements DataStore {
     portalWrites = s.students.length;
     return s.students.length;
   }
+
+  final List<String> claimResets = [];
+  @override
+  Future<void> resetClaim(String code, String regNo) async => claimResets.add(Student.regKeyOf(regNo));
 
   @override
   Future<String> regeneratePortalCode(Snapshot s) async {
@@ -403,6 +411,10 @@ class FirestoreStore implements DataStore {
     }
     return n;
   }
+
+  @override
+  Future<void> resetClaim(String code, String regNo) =>
+      _portal(code).collection('claims').doc(Student.regKeyOf(regNo)).delete();
 
   @override
   Future<String> regeneratePortalCode(Snapshot s) async {

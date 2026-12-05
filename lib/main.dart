@@ -2,13 +2,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_state.dart';
+import 'auth_service.dart';
 import 'firebase_options.dart';
 import 'screens/login.dart';
 import 'screens/portal.dart';
 import 'screens/shell.dart';
+import 'screens/splash.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -31,7 +32,7 @@ class RafiqApp extends StatelessWidget {
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
-      home: const AuthGate(),
+      home: const SplashGate(child: AuthGate()),
     );
   }
 }
@@ -43,73 +44,64 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  String? role;
-  bool roleLoaded = false;
-  bool busy = false;
-  String? error;
+  final service = AuthService();
 
-  @override
-  void initState() {
-    super.initState();
-    SharedPreferences.getInstance().then((p) {
-      if (mounted) {
-        setState(() {
-          role = p.getString('role');
-          roleLoaded = true;
-        });
-      }
-    });
-  }
+  Widget _waiting({bool signOut = false}) => Scaffold(
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const CircularProgressIndicator(),
+            if (signOut) TextButton(onPressed: service.signOut, child: const Text('تسجيل الخروج')),
+          ]),
+        ),
+      );
 
-  Future<void> _google() async {
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      await FirebaseAuth.instance.signInWithProvider(GoogleAuthProvider());
-    } on FirebaseAuthException catch (e) {
-      setState(() => error = 'تعذر تسجيل الدخول (${e.code}). حاول مرة أخرى.');
-    } catch (e) {
-      setState(() => error = 'تعذر تسجيل الدخول: $e');
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> _setRole(String? r) async {
-    final p = await SharedPreferences.getInstance();
-    if (r == null) {
-      await p.remove('role');
-    } else {
-      await p.setString('role', r);
-    }
-    if (mounted) setState(() => role = r);
-  }
-
-  Future<void> _signOut() async {
-    await _setRole(null);
-    await FirebaseAuth.instance.signOut();
-  }
+  Widget _notice(String text) => Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(text, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: service.signOut, child: const Text('تسجيل الخروج')),
+            ]),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
+      stream: service.auth.userChanges(),
       builder: (c, snap) {
-        if (snap.connectionState == ConnectionState.waiting || !roleLoaded) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
-        }
+        if (snap.connectionState == ConnectionState.waiting) return _waiting();
         final user = snap.data;
-        if (user == null) return LoginScreen(onGoogle: _google, error: error, busy: busy);
-        if (role == null) return RolePicker(onPick: _setRole, onSignOut: _signOut);
-        if (role == 'student') {
-          return StudentPortalScreen(source: FirestorePortalSource(), onSignOut: _signOut);
-        }
-        return ChangeNotifierProvider(
+        if (user == null) return AuthScreen(service: service);
+        return StreamBuilder<Account?>(
           key: ValueKey(user.uid),
-          create: (_) => AppState(FirestoreStore(user.uid)),
-          child: TeacherShell(onSignOut: _signOut, email: user.email),
+          stream: service.accountStream(user.uid),
+          builder: (c, acc) {
+            final a = acc.data;
+            if (acc.hasError) return _notice('تعذر قراءة الحساب. تحقق من الاتصال ثم أعد المحاولة.');
+            if (a == null || a.role.isEmpty) return _waiting(signOut: true);
+            if (!user.emailVerified) {
+              return VerifyEmailScreen(service: service, email: user.email ?? '');
+            }
+            if (a.isStudent) {
+              return StudentPortalScreen(
+                source: FirestorePortalSource(),
+                onSignOut: service.signOut,
+                regNo: a.bac,
+              );
+            }
+            if (!(user.email ?? '').toLowerCase().endsWith('.dz')) {
+              return _notice('حساب الأستاذ يتطلب بريداً جامعياً ينتهي بـ .dz');
+            }
+            return ChangeNotifierProvider(
+              key: ValueKey(user.uid),
+              create: (_) => AppState(FirestoreStore(user.uid)),
+              child: TeacherShell(onSignOut: service.signOut, email: user.email),
+            );
+          },
         );
       },
     );

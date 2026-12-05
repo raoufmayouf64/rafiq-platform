@@ -282,6 +282,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 child: const Text('تحديث بوابة الطلبة'),
               ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final c = TextEditingController();
+                        final reg = await showDialog<String>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('إعادة تعيين ربط طالب'),
+                            content: Column(mainAxisSize: MainAxisSize.min, children: [
+                              const Text('يفك ارتباط رقم التسجيل بحسابه الحالي ليتمكن الطالب الحقيقي من ربطه من جديد.'),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: c,
+                                textDirection: TextDirection.ltr,
+                                decoration: const InputDecoration(labelText: 'رقم التسجيل'),
+                              ),
+                            ]),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+                              FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('إعادة تعيين')),
+                            ],
+                          ),
+                        );
+                        if (reg == null || reg.trim().isEmpty) return;
+                        await _run('تمت إعادة تعيين الربط', () => app.store.resetClaim(code, reg));
+                      },
+                child: const Text('إعادة تعيين ربط طالب'),
+              ),
             ],
           ]),
         ),

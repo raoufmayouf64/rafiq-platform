@@ -48,7 +48,7 @@ class Student {
   String get regKey => regKeyOf(regNo);
 
   static String regKeyOf(String reg) =>
-      reg.trim().replaceAll('/', '_').replaceAll(' ', '');
+      reg.trim().toLowerCase().replaceAll('/', '_').replaceAll(' ', '');
 
   Map<String, dynamic> toMap() => {
         'regNo': regNo,
