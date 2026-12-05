@@ -144,7 +144,6 @@ void main() {
     final app = (await t.runAsync(seeded))!;
     await pumpShell(t, app, 2);
     final s = app.snap;
-    final before = s.attendance[s.students[1].id]?[s.sessions[0].id];
     await t.tap(find.byType(InkWell).at(10));
     await t.pump(const Duration(milliseconds: 50));
     expect(app.snap.attendance.isNotEmpty, isTrue);
