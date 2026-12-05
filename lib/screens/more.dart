@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../app_state.dart';
 import '../excel_io.dart';
+import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -74,7 +75,8 @@ class CourseScreen extends StatelessWidget {
           title: 'البطاقة الفنية',
           child: Column(children: [
             row('المقياس', c.name),
-            row('المستوى', c.level),
+            row('المستوى (السنة)', c.level),
+            row('التخصص', c.specialty),
             row('السداسي', c.semester),
             row('الوحدة', c.unit),
             row('الحجم الساعي', c.hours),
@@ -126,6 +128,7 @@ class _CourseEditorState extends State<CourseEditor> {
     c = {
       'name': TextEditingController(text: k.name == 'اسم المقياس' ? '' : k.name),
       'level': TextEditingController(text: k.level),
+      'specialty': TextEditingController(text: k.specialty),
       'semester': TextEditingController(text: k.semester),
       'unit': TextEditingController(text: k.unit),
       'hours': TextEditingController(text: k.hours),
@@ -143,7 +146,8 @@ class _CourseEditorState extends State<CourseEditor> {
   Widget build(BuildContext context) {
     const labels = {
       'name': 'اسم المقياس',
-      'level': 'المستوى',
+      'level': 'المستوى (السنة)',
+      'specialty': 'التخصص',
       'semester': 'السداسي',
       'unit': 'الوحدة',
       'hours': 'الحجم الساعي',
@@ -154,7 +158,15 @@ class _CourseEditorState extends State<CourseEditor> {
       appBar: AppBar(title: const Text('تعديل المقياس')),
       body: ListView(padding: const EdgeInsets.all(14), children: [
         for (final e in labels.entries) ...[
-          TextField(controller: c[e.key], decoration: InputDecoration(labelText: e.value)),
+          if (e.key == 'level')
+            DropdownButtonFormField<String>(
+              initialValue: kYears.contains(c['level']!.text) ? c['level']!.text : null,
+              decoration: InputDecoration(labelText: e.value),
+              items: [for (final y in kYears) DropdownMenuItem(value: y, child: Text(y))],
+              onChanged: (v) => c['level']!.text = v ?? '',
+            )
+          else
+            TextField(controller: c[e.key], decoration: InputDecoration(labelText: e.value)),
           const SizedBox(height: 10),
         ],
         TextField(
@@ -176,6 +188,7 @@ class _CourseEditorState extends State<CourseEditor> {
             await app.store.saveCourse(app.course.copyWith(
               name: name.isEmpty ? 'اسم المقياس' : name,
               level: c['level']!.text.trim(),
+              specialty: c['specialty']!.text.trim(),
               semester: c['semester']!.text.trim(),
               unit: c['unit']!.text.trim(),
               hours: c['hours']!.text.trim(),

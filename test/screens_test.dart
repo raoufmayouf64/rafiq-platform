@@ -115,7 +115,10 @@ void main() {
     t.view.physicalSize = const Size(1080, 2200);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
-    await t.pumpWidget(host(AuthScreen(service: AuthService())));
+    await t.pumpWidget(host(AuthScreen(service: AuthService(catalogLoader: () async => const [
+      CatalogEntry(id: 'tA', module: 'منهجية البحث العلمي', specialty: 'علم الاجتماع', year: 'ليسانس 2', groups: ['فوج 1', 'فوج 2']),
+      CatalogEntry(id: 'tB', module: 'علم النفس العام', specialty: 'علم النفس', year: 'ليسانس 1', groups: ['فوج 1']),
+    ]))));
     await shot(t, '01_login');
     // Switch to teacher sign-up and try a non-academic address.
     await t.tap(find.text('إنشاء حساب جديد'));
@@ -140,7 +143,26 @@ void main() {
     await t.pump();
     expect(find.textContaining('رقم تسجيل'), findsWidgets);
     await t.pump(const Duration(milliseconds: 400));
+    await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+    await t.pump();
+    Future<void> choose(String label, String item) async {
+      await t.ensureVisible(find.text(label));
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+      await t.tap(find.text(item).last);
+      await t.pumpAndSettle();
+    }
+    await choose('التخصص', 'علم الاجتماع');
+    await choose('السنة', 'ليسانس 2');
+    await choose('المقياس', 'منهجية البحث العلمي');
+    await choose('الفوج', 'فوج 1');
     await shot(t, '01c_signup_student');
+  });
+
+  test('matching keys', () {
+    expect(Student.groupKey('فوج 1'), Student.groupKey('1'));
+    expect(Student.groupKey('Groupe 2'), Student.groupKey('٢'));
+    expect(Student.normKey('أُستاذ'), Student.normKey('استاذ'));
   });
 
   test('email rules', () {
@@ -246,7 +268,7 @@ void main() {
   });
 }
 
-class _Fake implements PortalSource {
+class _Fake extends PortalSource {
   final PortalData d;
   _Fake(this.d);
   @override

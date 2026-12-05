@@ -52,7 +52,18 @@ class Account {
   final String first;
   final String last;
   final String bac; // student only, normalised like a portal record key
-  const Account({required this.role, required this.first, required this.last, this.bac = ''});
+  final String module, specialty, year, group, tid; // student only, picked from the catalog
+  const Account({
+    required this.role,
+    required this.first,
+    required this.last,
+    this.bac = '',
+    this.module = '',
+    this.specialty = '',
+    this.year = '',
+    this.group = '',
+    this.tid = '',
+  });
 
   bool get isStudent => role == 'student';
   String get name => '$first $last'.trim();
@@ -65,6 +76,11 @@ class Account {
       first: (m['first'] ?? '').toString(),
       last: (m['last'] ?? '').toString(),
       bac: (m['bac'] ?? '').toString(),
+      module: (m['module'] ?? '').toString(),
+      specialty: (m['specialty'] ?? '').toString(),
+      year: (m['year'] ?? '').toString(),
+      group: (m['group'] ?? '').toString(),
+      tid: (m['tid'] ?? '').toString(),
     );
   }
 }
@@ -72,7 +88,8 @@ class Account {
 class AuthService {
   final FirebaseAuth? _auth;
   final FirebaseFirestore? _db;
-  AuthService({FirebaseAuth? auth, FirebaseFirestore? db})
+  final Future<List<CatalogEntry>> Function()? catalogLoader;
+  AuthService({FirebaseAuth? auth, FirebaseFirestore? db, this.catalogLoader})
       // ignore: prefer_initializing_formals
       : _auth = auth,
         // ignore: prefer_initializing_formals
@@ -81,6 +98,13 @@ class AuthService {
   // Lazy so screens can be built in tests without Firebase initialised.
   FirebaseAuth get auth => _auth ?? FirebaseAuth.instance;
   FirebaseFirestore get db => _db ?? FirebaseFirestore.instance;
+
+  /// Courses teachers have published (module, specialty, year, groups).
+  Future<List<CatalogEntry>> loadCatalog() async {
+    if (catalogLoader != null) return catalogLoader!();
+    final q = await db.collection('catalog').limit(300).get();
+    return [for (final d in q.docs) CatalogEntry.fromMap(d.id, d.data())];
+  }
 
   final _verified = StreamController<void>.broadcast();
 
@@ -98,6 +122,8 @@ class AuthService {
     required String email,
     required String password,
     String bac = '',
+    CatalogEntry? pick,
+    String group = '',
   }) async {
     final cred = await auth.createUserWithEmailAndPassword(email: email.trim().toLowerCase(), password: password);
     final u = cred.user!;
@@ -106,7 +132,15 @@ class AuthService {
       'role': role,
       'first': first.trim(),
       'last': last.trim(),
-      if (role == 'student') 'bac': Student.regKeyOf(bac),
+      if (role == 'student') ...{
+        'bac': Student.regKeyOf(bac),
+        'module': pick!.module,
+        'specialty': pick.specialty,
+        'year': pick.year,
+        'group': group,
+        'tid': pick.id,
+        'gk': Student.groupKey(group),
+      },
     });
     await u.sendEmailVerification();
   }

@@ -16,6 +16,7 @@ Map<String, dynamic> portalRecord(Snapshot s, Student st) {
   return {
     'firstName': st.firstName,
     'group': st.group,
+    'gk': Student.groupKey(st.group),
     'attendanceRate': Calc.attendanceRate(s, st.id),
     'sessions': sessions,
     'research': g.research,
@@ -398,6 +399,16 @@ class FirestoreStore implements DataStore {
       'announcements': s.course.announcements.map((a) => a.toMap()).toList(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+    final groups = {for (final st in s.students) if (st.group.trim().isNotEmpty) st.group.trim()}.toList()..sort();
+    if (s.course.name != 'اسم المقياس' && s.course.specialty.isNotEmpty && s.course.level.isNotEmpty && groups.isNotEmpty) {
+      await db.collection('catalog').doc(uid).set({
+        'module': s.course.name,
+        'specialty': s.course.specialty,
+        'year': s.course.level,
+        'groups': groups,
+        'code': code,
+      });
+    }
     final recs = _portal(code).collection('records');
     var n = 0;
     for (var i = 0; i < s.students.length; i += 5) {

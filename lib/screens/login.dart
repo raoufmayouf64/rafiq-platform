@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../auth_service.dart';
 import '../brand.dart';
+import '../models.dart';
 import '../theme.dart';
 
 /// Sign-up and login for teachers and students (email + password).
@@ -24,6 +25,8 @@ class _AuthScreenState extends State<AuthScreen> {
   final last = TextEditingController();
   final email = TextEditingController();
   final bac = TextEditingController();
+  Future<List<CatalogEntry>>? catalog;
+  String? specialty, year, moduleId, group;
   final pass = TextEditingController();
 
   String? _validate() {
@@ -33,6 +36,11 @@ class _AuthScreenState extends State<AuthScreen> {
       return 'الأستاذ يسجّل ببريده الجامعي (مثل name@univ-xxx.dz).';
     }
     if (signup && !teacher && !isValidBac(bac.text)) return 'أدخل رقم تسجيل البكالوريا (4 إلى 24 حرفاً أو رقماً).';
+    if (signup && !teacher) {
+      if (specialty == null || year == null || moduleId == null || group == null) {
+        return 'اختر التخصص والسنة والمقياس والفوج.';
+      }
+    }
     if (pass.text.length < (signup ? 8 : 1)) return signup ? 'كلمة السر 8 أحرف على الأقل.' : 'أدخل كلمة السر.';
     return null;
   }
@@ -60,6 +68,8 @@ class _AuthScreenState extends State<AuthScreen> {
           email: email.text,
           password: pass.text,
           bac: bac.text,
+          pick: (await catalog!).firstWhere((e) => e.id == moduleId),
+          group: group!,
         );
       } else {
         await widget.service.signIn(email.text, pass.text);
@@ -107,6 +117,58 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
       );
 
+  Widget _dd(String label, String? value, List<(String, String)> items, void Function(String?) on) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: DropdownButtonFormField<String>(
+          key: ValueKey('$label-${items.length}-$value'),
+          initialValue: value,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: label),
+          items: [for (final i in items) DropdownMenuItem(value: i.$1, child: Text(i.$2))],
+          onChanged: on,
+        ),
+      );
+
+  Widget _catalogPickers() {
+    catalog ??= widget.service.loadCatalog();
+    return FutureBuilder<List<CatalogEntry>>(
+      future: catalog,
+      builder: (c, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator()));
+        }
+        final all = snap.data ?? const <CatalogEntry>[];
+        if (snap.hasError || all.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: Text('لا توجد مقاييس منشورة بعد. اطلب من أستاذك نشر المقياس من التطبيق ثم حاول مجدداً.',
+                style: TextStyle(color: AppColors.muted)),
+          );
+        }
+        final specs = {for (final e in all) e.specialty}.toList()..sort();
+        final years = [for (final y in kYears) if (all.any((e) => e.specialty == specialty && e.year == y)) y];
+        final mods = [for (final e in all) if (e.specialty == specialty && e.year == year) e];
+        final sel = mods.where((e) => e.id == moduleId).toList();
+        final groups = sel.isEmpty ? <String>[] : sel.first.groups;
+        return Column(children: [
+          _dd('التخصص', specialty, [for (final s in specs) (s, s)], (v) => setState(() {
+                specialty = v;
+                year = moduleId = group = null;
+              })),
+          _dd('السنة', year, [for (final y in years) (y, y)], (v) => setState(() {
+                year = v;
+                moduleId = group = null;
+              })),
+          _dd('المقياس', moduleId, [for (final m in mods) (m.id, m.module)], (v) => setState(() {
+                moduleId = v;
+                group = null;
+              })),
+          _dd('الفوج', group, [for (final g in groups) (g, g)], (v) => setState(() => group = v)),
+        ]);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -144,7 +206,10 @@ class _AuthScreenState extends State<AuthScreen> {
                   _field(last, 'اللقب'),
                 ],
                 _field(email, teacher ? 'البريد الجامعي' : 'البريد الإلكتروني', type: TextInputType.emailAddress, ltr: true),
-                if (signup && !teacher) _field(bac, 'رقم تسجيل البكالوريا', ltr: true),
+                if (signup && !teacher) ...[
+                  _field(bac, 'رقم تسجيل البكالوريا', ltr: true),
+                  _catalogPickers(),
+                ],
                 _field(pass, 'كلمة السر',
                     ltr: true,
                     obscure: hide,

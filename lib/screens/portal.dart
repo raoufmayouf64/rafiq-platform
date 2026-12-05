@@ -11,9 +11,18 @@ import '../widgets.dart';
 /// by the security rules, so a student can fetch exactly one record.
 abstract class PortalSource {
   Future<PortalData?> fetch(String code, String regNo);
+
+  /// Current portal code of the teacher the student picked at sign-up.
+  Future<String> codeFor(String tid) async => tid;
 }
 
-class FirestorePortalSource implements PortalSource {
+class FirestorePortalSource extends PortalSource {
+  @override
+  Future<String> codeFor(String tid) async {
+    final d = await FirebaseFirestore.instance.collection('catalog').doc(tid).get();
+    return (d.data()?['code'] ?? '').toString();
+  }
+
   @override
   Future<PortalData?> fetch(String code, String regNo) async {
     final db = FirebaseFirestore.instance;
@@ -69,7 +78,10 @@ class StudentPortalScreen extends StatefulWidget {
   /// Registration key of the signed-in student account. When set, the student
   /// only types the course code.
   final String? regNo;
-  const StudentPortalScreen({super.key, required this.source, this.onSignOut, this.preview, this.regNo});
+
+  /// Teacher chosen at sign-up. When set, no code is typed.
+  final String? tid;
+  const StudentPortalScreen({super.key, required this.source, this.onSignOut, this.preview, this.regNo, this.tid});
 
   @override
   State<StudentPortalScreen> createState() => _StudentPortalScreenState();
@@ -90,7 +102,15 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
 
   Future<void> _go() async {
     final regValue = widget.regNo ?? reg.text;
-    if (code.text.trim().isEmpty || regValue.trim().isEmpty) {
+    var codeValue = code.text;
+    if (widget.tid != null) {
+      try {
+        codeValue = await widget.source.codeFor(widget.tid!);
+      } catch (_) {
+        codeValue = '';
+      }
+    }
+    if (codeValue.trim().isEmpty || regValue.trim().isEmpty) {
       setState(() => error = 'أدخل رمز المقياس${widget.regNo == null ? ' ورقم التسجيل' : ''}');
       return;
     }
@@ -99,13 +119,13 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       error = null;
     });
     try {
-      final d = await widget.source.fetch(code.text, regValue);
+      final d = await widget.source.fetch(codeValue, regValue);
       setState(() {
         data = d;
         if (d == null) error = 'لم نجد هذا الرقم. تحقق من الرمز ورقم التسجيل.';
       });
     } on PortalDenied {
-      setState(() => error = 'رقم تسجيلك مرتبط بحساب آخر في هذا المقياس. اطلب من الأستاذ إعادة تعيين الربط.');
+      setState(() => error = 'تعذر ربط حسابك. تأكد أن المقياس والتخصص والسنة والفوج في حسابك تطابق سجل الأستاذ، أو أن رقمك غير مرتبط بحساب آخر (اطلب من الأستاذ إعادة التعيين).');
     } catch (_) {
       setState(() => error = 'تعذر الاتصال أو الرمز غير صحيح.');
     } finally {
@@ -131,9 +151,9 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         const SizedBox(height: 12),
         const Text('اعرف حضورك ونقاطك', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
-        const Text('أدخل الرمز الذي أعطاك إياه الأستاذ ورقم تسجيلك.', style: TextStyle(color: AppColors.muted)),
+        Text(widget.tid == null ? 'أدخل الرمز الذي أعطاك إياه الأستاذ ورقم تسجيلك.' : 'نتائج المقياس الذي اخترته عند التسجيل، مرتبطة برقم تسجيلك.', style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 16),
-        TextField(controller: code, decoration: const InputDecoration(labelText: 'رمز المقياس')),
+        if (widget.tid == null) TextField(controller: code, decoration: const InputDecoration(labelText: 'رمز المقياس')),
         if (widget.regNo == null) ...[
           const SizedBox(height: 10),
           TextField(

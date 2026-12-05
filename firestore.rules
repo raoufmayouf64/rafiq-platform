@@ -27,14 +27,35 @@ service cloud.firestore {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow list: if false;
       allow create: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['role', 'first', 'last', 'bac'])
+        && request.resource.data.keys().hasOnly(['role', 'first', 'last', 'bac', 'module', 'specialty', 'year', 'group', 'tid', 'gk'])
         && request.resource.data.role in ['teacher', 'student']
         && short(request.resource.data.get('first', ''), 60)
         && short(request.resource.data.get('last', ''), 60)
         && (request.resource.data.role == 'teacher'
             || (short(request.resource.data.get('bac', ''), 24)
-                && request.resource.data.get('bac', '').size() >= 4));
+                && request.resource.data.get('bac', '').size() >= 4
+                && short(request.resource.data.get('module', ''), 80)
+                && short(request.resource.data.get('specialty', ''), 80)
+                && short(request.resource.data.get('year', ''), 40)
+                && short(request.resource.data.get('group', ''), 40)
+                && short(request.resource.data.get('tid', ''), 64) && request.resource.data.get('tid', '').size() >= 1
+                && request.resource.data.get('gk', '') is string && request.resource.data.get('gk', '').size() >= 1));
       allow update, delete: if false;
+    }
+
+    // Public, PII-free list of published courses for student sign-up. Only
+    // the owning teacher can write their own entry.
+    match /catalog/{tid} {
+      allow read: if true;
+      allow create, update: if isOwner(tid)
+        && request.resource.data.keys().hasOnly(['module', 'specialty', 'year', 'groups', 'code'])
+        && short(request.resource.data.get('module', ''), 80)
+        && short(request.resource.data.get('specialty', ''), 80)
+        && short(request.resource.data.get('year', ''), 40)
+        && short(request.resource.data.get('code', ''), 32)
+        && request.resource.data.groups is list
+        && request.resource.data.groups.size() <= 60;
+      allow delete: if isOwner(tid);
     }
 
     // Teacher data
@@ -99,7 +120,9 @@ service cloud.firestore {
           && short(request.resource.data.get('name', ''), 120)
           && acct(request.auth.uid).role == 'student'
           && acct(request.auth.uid).bac == reg
-          && exists(/databases/$(database)/documents/portals/$(code)/records/$(reg));
+          && exists(/databases/$(database)/documents/portals/$(code)/records/$(reg))
+          && acct(request.auth.uid).tid == get(/databases/$(database)/documents/portals/$(code)).data.ownerUid
+          && acct(request.auth.uid).gk == get(/databases/$(database)/documents/portals/$(code)/records/$(reg)).data.get('gk', '-');
         allow update: if false;
         allow delete: if portalOwner();
       }

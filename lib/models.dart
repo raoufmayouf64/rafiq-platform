@@ -23,6 +23,9 @@ extension AttStatusX on AttStatus {
       );
 }
 
+/// Fixed year choices so a student and a teacher always write the same value.
+const kYears = ['ليسانس 1', 'ليسانس 2', 'ليسانس 3', 'ماستر 1', 'ماستر 2'];
+
 class Student {
   final String id;
   final String regNo;
@@ -46,6 +49,27 @@ class Student {
 
   /// Key used in the public portal projection.
   String get regKey => regKeyOf(regNo);
+
+  /// Matching key for module / specialty / year / group. Both the student
+  /// sign-up and the teacher's portal write it, and the rules compare them.
+  static String normKey(String v) {
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    final b = StringBuffer();
+    for (final r in v.toLowerCase().runes) {
+      var ch = String.fromCharCode(r);
+      final i = ar.indexOf(ch);
+      if (i >= 0) ch = '$i';
+      if ('أإآ'.contains(ch)) ch = 'ا';
+      if (ch == 'ة') ch = 'ه';
+      if (ch == 'ى') ch = 'ي';
+      if (RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(ch) && !RegExp(r'[\u064B-\u0652\u0640]').hasMatch(ch)) b.write(ch);
+    }
+    return b.toString();
+  }
+
+  /// Group key: "فوج 1", "groupe 1" and "1" all match.
+  static String groupKey(String v) =>
+      normKey(v).replaceFirst(RegExp(r'^(فوج|groupe|group|g)'), '');
 
   static String regKeyOf(String reg) =>
       reg.trim().toLowerCase().replaceAll('/', '_').replaceAll(' ', '');
@@ -142,6 +166,7 @@ class Announcement {
 class Course {
   final String name;
   final String level;
+  final String specialty;
   final String semester;
   final String unit;
   final String hours;
@@ -155,6 +180,7 @@ class Course {
   const Course({
     this.name = 'اسم المقياس',
     this.level = '',
+    this.specialty = '',
     this.semester = '',
     this.unit = '',
     this.hours = '',
@@ -169,6 +195,7 @@ class Course {
   Course copyWith({
     String? name,
     String? level,
+    String? specialty,
     String? semester,
     String? unit,
     String? hours,
@@ -182,6 +209,7 @@ class Course {
       Course(
         name: name ?? this.name,
         level: level ?? this.level,
+        specialty: specialty ?? this.specialty,
         semester: semester ?? this.semester,
         unit: unit ?? this.unit,
         hours: hours ?? this.hours,
@@ -196,6 +224,7 @@ class Course {
   Map<String, dynamic> toMap() => {
         'name': name,
         'level': level,
+        'specialty': specialty,
         'semester': semester,
         'unit': unit,
         'hours': hours,
@@ -210,6 +239,7 @@ class Course {
   factory Course.fromMap(Map<String, dynamic> m) => Course(
         name: (m['name'] ?? 'اسم المقياس').toString(),
         level: (m['level'] ?? '').toString(),
+        specialty: (m['specialty'] ?? '').toString(),
         semester: (m['semester'] ?? '').toString(),
         unit: (m['unit'] ?? '').toString(),
         hours: (m['hours'] ?? '').toString(),
@@ -250,4 +280,20 @@ class Snapshot {
             (k, v) => MapEntry(k, v.map((a, b) => MapEntry(a, b.name)))),
         'grades': grades.map((k, v) => MapEntry(k, v.toMap())),
       };
+}
+
+/// One teacher's course as listed for student sign-up. Public, PII-free.
+class CatalogEntry {
+  final String id; // teacher uid (opaque)
+  final String module, specialty, year;
+  final List<String> groups;
+  const CatalogEntry({required this.id, required this.module, required this.specialty, required this.year, required this.groups});
+
+  factory CatalogEntry.fromMap(String id, Map<String, dynamic> m) => CatalogEntry(
+        id: id,
+        module: (m['module'] ?? '').toString(),
+        specialty: (m['specialty'] ?? '').toString(),
+        year: (m['year'] ?? '').toString(),
+        groups: ((m['groups'] as List?) ?? const []).map((e) => e.toString()).toList(),
+      );
 }

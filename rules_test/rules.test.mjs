@@ -16,23 +16,26 @@ const Su = (uid) => ctx(uid, uid + '@gmail.com', false);   // unverified student
 await env.withSecurityRulesDisabled(async (c) => {
   const d = c.firestore();
   for (const t of ['t1', 't2']) await setDoc(doc(d, `accounts/${t}`), { role: 'teacher', first: 'a', last: 'b' });
-  await setDoc(doc(d, 'accounts/stu1'), { role: 'student', first: 'a', last: 'b', bac: 'r1' });
-  await setDoc(doc(d, 'accounts/stu2'), { role: 'student', first: 'a', last: 'b', bac: 'r1' }); // same bac declared
-  await setDoc(doc(d, 'accounts/stu3'), { role: 'student', first: 'a', last: 'b', bac: 'r2' });
-  await setDoc(doc(d, 'accounts/stu4'), { role: 'student', first: 'a', last: 'b', bac: 'r1' });
+  await setDoc(doc(d, 'accounts/stu1'), { role: 'student', first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
+  await setDoc(doc(d, 'accounts/stu2'), { role: 'student', first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' }); // same bac declared
+  await setDoc(doc(d, 'accounts/stu3'), { role: 'student', first: 'a', last: 'b', bac: 'r2', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
+  await setDoc(doc(d, 'accounts/stu4'), { role: 'student', first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
+  await setDoc(doc(d, 'accounts/stu5'), { role: 'student', first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1', gk: '2' });
+  await setDoc(doc(d, 'accounts/stu6'), { role: 'student', first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1', tid: 't2' });
   await setDoc(doc(d, 'users/t1/students/s1'), { regNo: '1', firstName: 'a', lastName: 'b', group: 'g' });
   await setDoc(doc(d, 'users/t1/grades/s1'), { research: 5 });
   await setDoc(doc(d, 'portals/code1'), { ownerUid: 't1', courseName: 'c' });
-  await setDoc(doc(d, 'portals/code1/records/r1'), { firstName: 'a' });
-  await setDoc(doc(d, 'portals/code1/records/r2'), { firstName: 'b' });
+  await setDoc(doc(d, 'portals/code1/records/r1'), { firstName: 'a', gk: '1' });
+  await setDoc(doc(d, 'portals/code1/records/r2'), { firstName: 'b', gk: '1' });
 });
 
 test('accounts: create once, no role change, no reading others', async () => {
-  await assertSucceeds(setDoc(doc(ctx('n1', 'n1@x.com'), 'accounts/n1'), { role: 'student', first: 'a', last: 'b', bac: 'abcd' }));
+  await assertSucceeds(setDoc(doc(ctx('n1', 'n1@x.com'), 'accounts/n1'), { role: 'student', first: 'a', last: 'b', bac: 'abcd', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' }));
   await assertFails(updateDoc(doc(ctx('n1', 'n1@x.com'), 'accounts/n1'), { role: 'teacher' }));
   await assertFails(setDoc(doc(ctx('n2', 'n2@x.com'), 'accounts/n3'), { role: 'student', first: 'a', last: 'b', bac: 'abcd' }));
   await assertFails(setDoc(doc(ctx('n4', 'n4@x.com'), 'accounts/n4'), { role: 'admin', first: 'a', last: 'b' }));
   await assertFails(setDoc(doc(ctx('n5', 'n5@x.com'), 'accounts/n5'), { role: 'student', first: 'a', last: 'b' })); // no bac
+  await assertFails(setDoc(doc(ctx('n6', 'n6@x.com'), 'accounts/n6'), { role: 'student', first: 'a', last: 'b', bac: 'abcd' })); // no module/specialty/year/group
   await assertFails(getDoc(doc(S('stu3'), 'accounts/stu1')));
   await assertSucceeds(getDoc(doc(S('stu3'), 'accounts/stu3')));
 });
@@ -67,6 +70,8 @@ test('no record access without a claim; listing closed', async () => {
 test('claim: needs verified student with matching bac; first wins', async () => {
   await assertFails(setDoc(doc(Su('stu1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' })); // unverified
   await assertFails(setDoc(doc(S('stu3'), 'portals/code1/claims/r1'), { uid: 'stu3', name: 'a' }));   // bac mismatch
+  await assertFails(setDoc(doc(S('stu5'), 'portals/code1/claims/r1'), { uid: 'stu5', name: 'a' }));   // wrong group
+  await assertFails(setDoc(doc(S('stu6'), 'portals/code1/claims/r1'), { uid: 'stu6', name: 'a' }));   // other teacher's course
   await assertFails(setDoc(doc(T('t2'), 'portals/code1/claims/r1'), { uid: 't2', name: 'a' }));       // teacher
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r1'), { uid: 'someone', name: 'a' })); // other uid
   await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' }));
@@ -90,6 +95,17 @@ test('owner reads records and resets a claim; others cannot write', async () => 
   await assertFails(setDoc(doc(T('t2'), 'portals/code1'), { ownerUid: 't2' }) .then(()=>setDoc(doc(T('t2'),'portals/code1'),{ownerUid:'t2'})));
   await assertSucceeds(setDoc(doc(T('t2'), 'portals/code2'), { ownerUid: 't2' }));
   await assertFails(setDoc(doc(T('t2'), 'portals/code3'), { ownerUid: 't1' }));
+});
+
+test('catalog: public read, only the owning teacher writes own entry', async () => {
+  const e = { module: 'M', specialty: 'S', year: 'Y', groups: ['1'], code: 'code1' };
+  await assertSucceeds(setDoc(doc(T('t1'), 'catalog/t1'), e));
+  await assertFails(setDoc(doc(T('t2'), 'catalog/t1'), e));          // other teacher
+  await assertFails(setDoc(doc(S('stu1'), 'catalog/stu1'), e));      // student
+  await assertFails(setDoc(doc(T('t1'), 'catalog/t1'), { ...e, extra: 1 }));
+  await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'catalog/t1')));
+  await assertSucceeds(getDocs(collection(env.unauthenticatedContext().firestore(), 'catalog')));
+  await assertFails(deleteDoc(doc(T('t2'), 'catalog/t1')));
 });
 
 test.after(() => env.cleanup());

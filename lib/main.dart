@@ -91,6 +91,7 @@ class _AuthGateState extends State<AuthGate> {
                 source: FirestorePortalSource(),
                 onSignOut: service.signOut,
                 regNo: a.bac,
+                tid: a.tid,
               );
             }
             if (!(user.email ?? '').toLowerCase().endsWith('.dz')) {
