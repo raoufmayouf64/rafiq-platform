@@ -128,6 +128,7 @@ void main() {
     await t.tap(find.text('إنشاء الحساب'));
     await t.pump();
     expect(find.textContaining('بريده الجامعي'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 400));
     await shot(t, '01b_signup_teacher');
     // Student sign-up needs a bac number.
     await t.tap(find.text('طالب'));
@@ -137,6 +138,7 @@ void main() {
     await t.tap(find.text('إنشاء الحساب'));
     await t.pump();
     expect(find.textContaining('رقم تسجيل'), findsWidgets);
+    await t.pump(const Duration(milliseconds: 400));
     await shot(t, '01c_signup_student');
   });
 

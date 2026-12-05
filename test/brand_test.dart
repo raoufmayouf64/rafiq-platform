@@ -65,17 +65,20 @@ void main() {
     t.view.physicalSize = const Size(720, 1440);
     addTearDown(t.view.reset);
     await t.pumpWidget(wrap(SplashGate(child: const Scaffold(body: Center(child: Text('home'))))));
+    await t.runAsync(() async {
+      await precacheImage(const AssetImage('assets/logo.png'), t.element(find.byType(SplashScreen)));
+    });
     var elapsed = 0;
     for (final ms in [150, 450, 850, 1350, 2000]) {
       await t.pump(Duration(milliseconds: ms - elapsed));
       elapsed = ms;
       await png(t, 'splash_$ms');
     }
-    expect(find.text('Alrafiq'), findsOneWidget);
+    expect(find.byType(SplashScreen), findsOneWidget);
     await t.pump(const Duration(milliseconds: 600));
     await t.pump(const Duration(milliseconds: 600));
     expect(find.text('home'), findsOneWidget);
-    expect(find.text('Alrafiq'), findsNothing);
+    expect(find.byType(SplashScreen), findsNothing);
   });
 }
 

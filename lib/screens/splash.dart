@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../brand.dart';
 
-/// Animated splash. Latin text is forced LTR so the app's RTL root does not
-/// mirror or reorder it.
+/// Animated splash: soft gradient wash, logo reveal with a light sweep,
+/// and a gradient progress bar. Latin text is forced LTR.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
@@ -17,37 +17,60 @@ class SplashScreen extends StatelessWidget {
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        color: Colors.white,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.white, Colors.white, Color(0xFFE6F4F6)],
+            stops: [0, 0.6, 1],
+          ),
+        ),
         child: Stack(
           alignment: Alignment.center,
           children: [
-            // Soft ripples behind the mark.
-            for (var i = 0; i < 3; i++)
-              Container(
-                width: 150.0 + i * 70,
-                height: 150.0 + i * 70,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Brand.teal.withValues(alpha: 0.20 - i * 0.05), width: 1.5),
-                ),
-              )
-                  .animate(delay: (250 + i * 160).ms)
-                  .scale(begin: const Offset(0.4, 0.4), end: const Offset(1, 1), duration: 900.ms, curve: Curves.easeOutCubic)
-                  .fadeIn(duration: 500.ms),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset('assets/logo.png', height: 300)
-                    .animate()
-                    .scale(begin: const Offset(0.8, 0.8), end: const Offset(1, 1), duration: 700.ms, curve: Curves.easeOutCubic)
-                    .fadeIn(duration: 400.ms),
-                const SizedBox(height: 26),
-                Container(
-                  width: 44,
-                  height: 3,
-                  decoration: BoxDecoration(color: Brand.teal.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(2)),
-                ).animate(delay: 1200.ms).scaleX(begin: 0, end: 1, duration: 450.ms, curve: Curves.easeOut).fadeIn(),
-              ],
+            // Halo behind the logo.
+            Container(
+              width: 340,
+              height: 340,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(colors: [
+                  Brand.tealLight.withValues(alpha: 0.16),
+                  Brand.teal.withValues(alpha: 0.05),
+                  Colors.transparent,
+                ]),
+              ),
+            ).animate().scale(begin: const Offset(0.5, 0.5), end: const Offset(1, 1), duration: 1100.ms, curve: Curves.easeOutCubic).fadeIn(duration: 700.ms),
+            Image.asset('assets/logo.png', height: 320)
+                .animate()
+                .fadeIn(duration: 600.ms, curve: Curves.easeOut)
+                .scale(begin: const Offset(0.88, 0.88), end: const Offset(1, 1), duration: 900.ms, curve: Curves.easeOutCubic)
+                .slideY(begin: 0.04, end: 0, duration: 900.ms, curve: Curves.easeOutCubic)
+                .shimmer(delay: 900.ms, duration: 900.ms, color: Colors.white.withValues(alpha: 0.85)),
+            Align(
+              alignment: const Alignment(0, 0.82),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 150,
+                    height: 4,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: Stack(children: [
+                        Container(color: Brand.teal.withValues(alpha: 0.12)),
+                        Container(decoration: const BoxDecoration(gradient: LinearGradient(colors: [Brand.tealDark, Brand.tealLight])))
+                            .animate(delay: 500.ms)
+                            .scaleX(begin: 0, end: 1, alignment: Alignment.centerLeft, duration: 1600.ms, curve: Curves.easeInOutCubic),
+                      ]),
+                    ),
+                  ).animate(delay: 400.ms).fadeIn(duration: 400.ms),
+                  const SizedBox(height: 14),
+                  const Text('جارٍ التحميل', style: TextStyle(fontFamily: 'Tajawal', fontSize: 13, color: Color(0xFF5B7C8A)))
+                      .animate(delay: 600.ms)
+                      .fadeIn(duration: 500.ms),
+                ],
+              ),
             ),
           ],
         ),
@@ -56,7 +79,6 @@ class SplashScreen extends StatelessWidget {
   }
 }
 
-/// Shows the splash for [duration], then fades to [child].
 class SplashGate extends StatefulWidget {
   final Widget child;
   final Duration duration;
