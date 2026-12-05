@@ -329,21 +329,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
-              icon: const Icon(Icons.auto_awesome_outlined),
-              label: const Text('تهيئة بيانات نموذجية'),
-              onPressed: busy
-                  ? null
-                  : () async {
-                      if (app.students.isNotEmpty &&
-                          !await confirmDialog(context, 'سيستبدل هذا الطلبة الحاليين وسجلاتهم ببيانات تجريبية. متابعة؟',
-                              ok: 'استبدال', danger: true)) {
-                        return;
-                      }
-                      await _run('تمت التهيئة', () => app.loadSample());
-                    },
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
               style: OutlinedButton.styleFrom(foregroundColor: AppColors.bad),
               icon: const Icon(Icons.delete_sweep_outlined),
               label: const Text('مسح الحصص والنقاط'),

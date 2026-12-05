@@ -215,8 +215,6 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     ? EmptyState(
                         icon: Icons.groups_outlined,
                         text: 'لا يوجد طلبة بعد. أضف طالباً أو استورد ملف Excel.',
-                        action: 'تحميل بيانات تجريبية',
-                        onAction: app.loadSample,
                       )
                     : ListView.separated(
                         padding: const EdgeInsets.only(bottom: 90),
