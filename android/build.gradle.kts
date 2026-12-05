@@ -22,3 +22,12 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+// Lint-vital crashes inside dependency modules on CI (JavaDocParser); it adds nothing to a debug-signed APK.
+subprojects {
+    tasks.configureEach {
+        if (name.startsWith("lintVital") || name == "lintAnalyzeRelease") {
+            enabled = false
+        }
+    }
+}
