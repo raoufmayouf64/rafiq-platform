@@ -26,7 +26,7 @@ class LoginScreen extends StatelessWidget {
                   child: const Icon(Icons.school_outlined, color: Colors.white, size: 34),
                 ),
                 const SizedBox(height: 20),
-                const Text('منصة الرفيق', textAlign: TextAlign.center,
+                const Text('Alrafiq', textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 const Text('نظام المتابعة البيداغوجية وإدارة الحضور والتقييمات',

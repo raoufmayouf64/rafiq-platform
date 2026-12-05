@@ -24,7 +24,7 @@ class RafiqApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'منصة الرفيق',
+      title: 'Alrafiq',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       locale: const Locale('ar'),
