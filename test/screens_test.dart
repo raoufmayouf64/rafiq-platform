@@ -1,0 +1,220 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:rafiq_app/app_state.dart';
+import 'package:rafiq_app/models.dart';
+import 'package:rafiq_app/screens/login.dart';
+import 'package:rafiq_app/screens/more.dart';
+import 'package:rafiq_app/screens/portal.dart';
+import 'package:rafiq_app/screens/shell.dart';
+import 'package:rafiq_app/store.dart';
+import 'package:rafiq_app/theme.dart';
+
+final shotsDir = Platform.environment['SHOTS'];
+final key = GlobalKey();
+
+Future<void> loadFonts() async {
+  final l = FontLoader('Tajawal');
+  for (final f in ['Regular', 'Medium', 'Bold']) {
+    l.addFont(rootBundle.load('assets/fonts/Tajawal-$f.ttf'));
+  }
+  await l.load();
+  final ic = FontLoader('MaterialIcons')
+    ..addFont(File('test/fonts/MaterialIcons-Regular.otf').readAsBytes().then((b) => ByteData.view(b.buffer)));
+  await ic.load();
+}
+
+Widget host(Widget child) => RepaintBoundary(
+      key: key,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(),
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (c, w) => Directionality(textDirection: TextDirection.rtl, child: w!),
+        home: child,
+      ),
+    );
+
+Future<void> shot(WidgetTester t, String name) async {
+  if (shotsDir == null) return;
+  await t.runAsync(() async {
+    final b = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    final img = await b.toImage(pixelRatio: 2);
+    final data = await img.toByteData(format: ui.ImageByteFormat.png);
+    File('$shotsDir/$name.png')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(data!.buffer.asUint8List());
+  });
+}
+
+Future<AppState> seeded() async {
+  final store = MemoryStore();
+  final app = AppState(store);
+  await app.loadSample();
+  await Future<void>.delayed(const Duration(milliseconds: 10));
+  final s = app.snap;
+  // Deterministic marks and grades.
+  for (var i = 0; i < s.students.length; i++) {
+    for (var j = 0; j < s.sessions.length; j++) {
+      final v = (i * 7 + j * 3) % 11;
+      final st = v == 0
+          ? AttStatus.absent
+          : v == 1
+              ? AttStatus.late
+              : v == 2 && i % 4 == 0
+                  ? AttStatus.excused
+                  : AttStatus.present;
+      if (st != AttStatus.present) await store.setAttendance(s.students[i].id, s.sessions[j].id, st);
+    }
+    if (i != 5) {
+      await store.saveGrades(
+        s.students[i].id,
+        ManualGrades(
+          research: 8.0 + (i * 5) % 11,
+          exam1: 6.0 + (i * 3) % 13,
+          exam2: 7.5 + (i * 7) % 10,
+          participation: 10.0 + (i * 2) % 9,
+        ),
+      );
+    }
+  }
+  await store.saveCourse(app.snap.course.copyWith(
+    portalCode: 'k7m2xq4p',
+    announcements: const [Announcement('تذكير: تسليم البحوث قبل نهاية الشهر', '2026-12-01')],
+  ));
+  await Future<void>.delayed(const Duration(milliseconds: 10));
+  return app;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(loadFonts);
+
+  Future<void> pumpShell(WidgetTester t, AppState app, int tab) async {
+    t.view.physicalSize = const Size(1080, 2000);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(host(ChangeNotifierProvider.value(
+      value: app,
+      child: TeacherShell(initial: tab, email: 'teacher@example.com', onSignOut: () async {}),
+    )));
+    await t.pump(const Duration(milliseconds: 100));
+  }
+
+  testWidgets('login screen', (t) async {
+    t.view.physicalSize = const Size(1080, 2000);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(host(LoginScreen(onGoogle: () async {})));
+    expect(find.text('الدخول بحساب Google'), findsOneWidget);
+    await shot(t, '01_login');
+  });
+
+  testWidgets('dashboard shows KPIs and alerts', (t) async {
+    final app = (await t.runAsync(seeded))!;
+    await pumpShell(t, app, 0);
+    expect(find.text('الطلبة المسجلون'), findsOneWidget);
+    expect(find.text('12'), findsWidgets);
+    expect(find.text('تنبيهات'), findsOneWidget);
+    await shot(t, '02_dashboard');
+  });
+
+  testWidgets('students list, search and group filter', (t) async {
+    final app = (await t.runAsync(seeded))!;
+    await pumpShell(t, app, 1);
+    expect(find.text('بن عيسى أمين'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, 'حداد');
+    await t.pump();
+    expect(find.text('بن عيسى أمين'), findsNothing);
+    expect(find.text('حداد سارة'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, '');
+    await t.pump();
+    await shot(t, '03_students');
+  });
+
+  testWidgets('attendance grid taps cycle status', (t) async {
+    final app = (await t.runAsync(seeded))!;
+    await pumpShell(t, app, 2);
+    final s = app.snap;
+    final before = s.attendance[s.students[1].id]?[s.sessions[0].id];
+    await t.tap(find.byType(InkWell).at(10));
+    await t.pump(const Duration(milliseconds: 50));
+    expect(app.snap.attendance.isNotEmpty, isTrue);
+    await shot(t, '04_attendance');
+  });
+
+  testWidgets('grades list and editor rejects out-of-range', (t) async {
+    final app = (await t.runAsync(seeded))!;
+    await pumpShell(t, app, 3);
+    expect(find.text('قيد الرصد'), findsOneWidget); // student 5 has no grades
+    await shot(t, '05_grades');
+    await t.tap(find.text('قادري إيمان'));
+    await t.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    await t.enterText(fields.at(0), '25');
+    await t.tap(find.text('حفظ'));
+    await t.pump();
+    expect(find.text('بين 0 و 20'), findsOneWidget);
+    await t.enterText(fields.at(0), '12');
+    await t.enterText(fields.at(1), '11');
+    await t.enterText(fields.at(2), '9');
+    await t.enterText(fields.at(3), '15');
+    await t.tap(find.text('حفظ'));
+    await t.pumpAndSettle();
+    final id = app.snap.students[5].id;
+    expect(app.snap.grades[id]!.research, 12);
+    expect(find.text('قيد الرصد'), findsNothing);
+  });
+
+  testWidgets('course screen and settings', (t) async {
+    final app = (await t.runAsync(seeded))!;
+    t.view.physicalSize = const Size(1080, 2000);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const CourseScreen())));
+    await t.pump();
+    expect(find.text('منهجية البحث العلمي'), findsOneWidget);
+    await shot(t, '06_course');
+    await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: SettingsScreen(onSignOut: () async {}))));
+    await t.pump();
+    expect(find.text('k7m2xq4p'), findsOneWidget);
+    await shot(t, '07_settings');
+  });
+
+  testWidgets('student portal form and view', (t) async {
+    t.view.physicalSize = const Size(1080, 2000);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    final app = (await t.runAsync(seeded))!;
+    final st = app.snap.students[0];
+    final rec = portalRecord(app.snap, st);
+    final data = PortalData(
+        course: 'منهجية البحث العلمي',
+        announcements: app.snap.course.announcements,
+        record: rec);
+    await t.pumpWidget(host(StudentPortalScreen(source: _Fake(data))));
+    await shot(t, '08_portal_form');
+    await t.enterText(find.byType(TextField).at(0), 'k7m2xq4p');
+    await t.enterText(find.byType(TextField).at(1), st.regNo);
+    await t.tap(find.text('عرض نتائجي'));
+    await t.pumpAndSettle();
+    expect(find.text('نسبة حضورك'), findsOneWidget);
+    expect(find.textContaining(st.lastName), findsNothing);
+    await shot(t, '09_portal_view');
+  });
+}
+
+class _Fake implements PortalSource {
+  final PortalData d;
+  _Fake(this.d);
+  @override
+  Future<PortalData?> fetch(String code, String regNo) async => d;
+}

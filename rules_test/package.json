@@ -1,0 +1,2 @@
+{ "name": "rules-test", "private": true, "type": "module",
+  "scripts": { "test": "firebase emulators:exec --only firestore --project demo-rafiq \"node --test rules.test.mjs\"" } }

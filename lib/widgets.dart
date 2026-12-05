@@ -1,0 +1,173 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'theme.dart';
+
+class Panel extends StatelessWidget {
+  final String? title;
+  final Widget? trailing;
+  final Widget child;
+  final EdgeInsets padding;
+  const Panel({
+    super.key,
+    this.title,
+    this.trailing,
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 8, 0),
+              child: Row(children: [
+                Expanded(
+                  child: Text(title!,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                ),
+                ?trailing,
+              ]),
+            ),
+          Padding(padding: padding, child: child),
+        ],
+      ),
+    );
+  }
+}
+
+class Kpi extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  const Kpi({super.key, required this.label, required this.value, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(children: [
+            Icon(icon, size: 18, color: AppColors.primary),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          Text(value, style: numStyle(size: 24, weight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
+
+class Skeleton extends StatelessWidget {
+  final double height;
+  final double? width;
+  const Skeleton({super.key, this.height = 16, this.width});
+  @override
+  Widget build(BuildContext context) => Container(
+        height: height,
+        width: width,
+        decoration: BoxDecoration(
+          color: AppColors.border,
+          borderRadius: BorderRadius.circular(6),
+        ),
+      );
+}
+
+class LoadingList extends StatelessWidget {
+  const LoadingList({super.key});
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          for (var i = 0; i < 6; i++)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Skeleton(height: 56),
+            ),
+        ],
+      );
+}
+
+class EmptyState extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final String? action;
+  final VoidCallback? onAction;
+  const EmptyState({super.key, required this.icon, required this.text, this.action, this.onAction});
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 44, color: AppColors.muted),
+            const SizedBox(height: 12),
+            Text(text,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.muted, fontSize: 15)),
+            if (action != null) ...[
+              const SizedBox(height: 16),
+              FilledButton(onPressed: onAction, child: Text(action!)),
+            ],
+          ]),
+        ),
+      );
+}
+
+/// In-app confirmation dialog. Never uses system alerts.
+Future<bool> confirmDialog(BuildContext context, String message,
+    {String ok = 'تأكيد', bool danger = false}) async {
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      backgroundColor: AppColors.surface,
+      content: Text(message, style: const TextStyle(fontSize: 15)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+        FilledButton(
+          style: danger ? FilledButton.styleFrom(backgroundColor: AppColors.bad) : null,
+          onPressed: () => Navigator.pop(c, true),
+          child: Text(ok),
+        ),
+      ],
+    ),
+  );
+  return r ?? false;
+}
+
+void toast(BuildContext context, String msg) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(msg)));
+}
+
+Color statusColor(String label) => switch (label) {
+      'ناجح' || 'حاضر' => AppColors.good,
+      'استدراك' || 'غائب' || 'منقطع' => AppColors.bad,
+      'متأخر' || 'مبرر' => AppColors.warn,
+      _ => AppColors.muted,
+    };
