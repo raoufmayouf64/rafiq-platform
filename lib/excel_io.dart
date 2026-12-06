@@ -233,6 +233,153 @@ Uint8List gradesXlsx(Snapshot s) {
   return _encode(book);
 }
 
+Uint8List researchXlsx(Snapshot s) {
+  final book = Excel.createExcel();
+  final sheet = book[book.getDefaultSheet()!];
+  sheet.appendRow([
+    TextCellValue('الفوج'),
+    TextCellValue('رقم التسجيل'),
+    TextCellValue('الطالب'),
+    TextCellValue('العنوان'),
+  ]);
+  final sorted = [...s.students]..sort((a, b) {
+      final g = a.group.compareTo(b.group);
+      return g != 0 ? g : a.regNo.compareTo(b.regNo);
+    });
+  for (final st in sorted) {
+    sheet.appendRow([
+      TextCellValue(st.group),
+      TextCellValue(st.regNo),
+      TextCellValue(st.fullName),
+      TextCellValue(st.researchIndex >= 0 && st.researchIndex < s.course.researchTitles.length
+          ? s.course.researchTitles[st.researchIndex]
+          : ''),
+    ]);
+  }
+  return _encode(book);
+}
+
+/// One research-topic assignment parsed from an import file.
+class ResearchAssign {
+  final String studentId;
+  final int researchIndex; // -1 clears the assignment
+  final bool changed;
+  const ResearchAssign(this.studentId, this.researchIndex, this.changed);
+}
+
+/// Result of parsing a research-assignments .xlsx against the current data.
+class ResearchParse {
+  final List<ResearchAssign> assigns;
+  final List<String> problems;
+  final int matchedStudents;
+  final int rowsWithTitle;
+  final int changedCells;
+  const ResearchParse({
+    required this.assigns,
+    required this.problems,
+    required this.matchedStudents,
+    required this.rowsWithTitle,
+    required this.changedCells,
+  });
+}
+
+/// Parses a research-assignments .xlsx. Preferred format is the app's own
+/// export (الفوج، رقم التسجيل، الطالب، العنوان); a header row naming
+/// «تسجيل» and «عنوان» pins the columns, and a headerless minimal file
+/// (رقم التسجيل، العنوان) is also accepted. An empty title cell clears the
+/// student's assignment. Unknown titles are reported, not created. Nothing
+/// is written here; the caller previews and applies.
+ResearchParse parseResearch(Uint8List bytes, Snapshot s) {
+  final problems = <String>[];
+  final assigns = <ResearchAssign>[];
+  final book = Excel.decodeBytes(bytes);
+  if (book.tables.isEmpty || book.tables.values.first.rows.isEmpty) {
+    problems.add('الملف فارغ أو بلا صفوف.');
+    return ResearchParse(
+        assigns: const [],
+        problems: problems,
+        matchedStudents: 0,
+        rowsWithTitle: 0,
+        changedCells: 0);
+  }
+  final sheet = book.tables.values.first;
+  final byReg = {for (final st in s.students) st.regNo.trim(): st};
+  final titles = s.course.researchTitles;
+  final titleIndex = {for (var i = 0; i < titles.length; i++) titles[i].trim(): i};
+
+  var regCol = 1, titleCol = 3, startRow = 1;
+  var headerFound = false, titleFound = false;
+  final first = sheet.rows.first;
+  for (var c = 0; c < first.length; c++) {
+    final h = _cell(first[c]);
+    if (h.contains('تسجيل')) {
+      regCol = c;
+      headerFound = true;
+    }
+    if (h.contains('عنوان') || h.contains('موضوع')) {
+      titleCol = c;
+      titleFound = true;
+    }
+  }
+  if (headerFound && !titleFound) {
+    problems.add('عمود «العنوان» غير موجود في الملف.');
+    return ResearchParse(
+        assigns: const [],
+        problems: problems,
+        matchedStudents: 0,
+        rowsWithTitle: 0,
+        changedCells: 0);
+  }
+  if (!headerFound) {
+    startRow = 0;
+    final ncols = first.length;
+    if (ncols <= 2) {
+      regCol = 0;
+      titleCol = ncols - 1;
+    } else if (ncols == 3) {
+      regCol = 0;
+      titleCol = 2;
+    }
+  }
+  var matchedStudents = 0, rowsWithTitle = 0;
+  for (var r = startRow; r < sheet.rows.length; r++) {
+    final row = sheet.rows[r];
+    var reg = regCol < row.length ? _cell(row[regCol]) : '';
+    if (reg.endsWith('.0')) reg = reg.substring(0, reg.length - 2);
+    if (reg.isEmpty) continue;
+    final st = byReg[reg];
+    if (st == null) {
+      problems.add('سطر ${r + 1}: رقم التسجيل «$reg» غير موجود في قائمة الطلبة.');
+      continue;
+    }
+    matchedStudents++;
+    final tv = titleCol < row.length ? _cell(row[titleCol]) : '';
+    int idx;
+    if (tv.isEmpty) {
+      idx = -1;
+    } else {
+      rowsWithTitle++;
+      final i = titleIndex[tv];
+      if (i == null) {
+        problems.add('سطر ${r + 1}: العنوان «$tv» غير موجود في قائمة العناوين المحفوظة، تم تجاهله.');
+        continue;
+      }
+      idx = i;
+    }
+    assigns.add(ResearchAssign(st.id, idx, idx != st.researchIndex));
+  }
+  if (assigns.isEmpty && problems.isEmpty) {
+    problems.add('لم أجد تعيينات في الملف. الصيغة: «رقم التسجيل» ثم «العنوان».');
+  }
+  return ResearchParse(
+    assigns: assigns,
+    problems: problems,
+    matchedStudents: matchedStudents,
+    rowsWithTitle: rowsWithTitle,
+    changedCells: assigns.where((a) => a.changed).length,
+  );
+}
+
 /// Saves bytes to a temp file and opens the system share sheet.
 Future<void> shareBytes(Uint8List bytes, String filename) async {
   final dir = await getTemporaryDirectory();
