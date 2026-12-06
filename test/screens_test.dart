@@ -617,7 +617,7 @@ void main() {
     expect(find.text('مُقيَّم'), findsOneWidget);
     expect(find.text('التسليم: 20/12/2026'), findsOneWidget);
     expect(find.textContaining('من 6'), findsOneWidget);
-    expect(find.text('أرسل لك الأستاذ عنوان بحثك'), findsOneWidget);
+    expect(find.text('أدخل لك الأستاذ علامة بحثك'), findsOneWidget);
     await shot(t, '11c_portal_research');
   });
 }

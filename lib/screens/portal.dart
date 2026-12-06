@@ -228,9 +228,9 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                   child: Row(children: [
                     const Icon(Icons.notifications_active_outlined, size: 16, color: AppColors.primary),
                     const SizedBox(width: 6),
-                    const Expanded(
+                    Expanded(
                       child: Text(mark != null ? 'أدخل لك الأستاذ علامة بحثك' : 'أرسل لك الأستاذ عنوان بحثك',
-                          style: TextStyle(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                          style: const TextStyle(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w600)),
                     ),
                   ]),
                 ),
