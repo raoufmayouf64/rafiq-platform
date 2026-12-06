@@ -80,10 +80,10 @@ Future<AppState> seeded() async {
       await store.saveGrades(
         s.students[i].id,
         ManualGrades(
-          research: 8.0 + (i * 5) % 11,
-          exam1: 6.0 + (i * 3) % 13,
-          exam2: 7.5 + (i * 7) % 10,
-          participation: 10.0 + (i * 2) % 9,
+          research: 1.0 + (i % 6) * 0.8,
+          exam1: 0.5 + (i % 5) * 0.9,
+          exam2: 1.0 + (i % 4),
+          participation: (i % 5) * 0.5,
         ),
       );
     }
@@ -262,22 +262,22 @@ void main() {
     await t.tap(find.text('قادري إيمان'));
     await t.pumpAndSettle();
     final fields = find.byType(TextFormField);
-    await t.enterText(fields.at(0), '25');
+    await t.enterText(fields.at(0), '7');
     await t.tap(find.text('حفظ'));
     await t.pump();
-    expect(find.text('بين 0 و 20'), findsOneWidget);
-    await t.enterText(fields.at(0), '12');
-    await t.enterText(fields.at(1), '11');
-    await t.enterText(fields.at(2), '9');
-    await t.enterText(fields.at(3), '15');
+    expect(find.text('بين 0 و 6'), findsOneWidget);
+    await t.enterText(fields.at(0), '4');
+    await t.enterText(fields.at(1), '3');
+    await t.enterText(fields.at(2), '2.5');
+    await t.enterText(fields.at(3), '1.5');
     await t.tap(find.text('حفظ'));
     await t.pumpAndSettle();
     final id = app.snap.students[5].id;
-    expect(app.snap.grades[id]!.research, 12);
+    expect(app.snap.grades[id]!.research, 4);
     expect(find.text('قيد الرصد'), findsNothing);
   });
 
-  testWidgets('weighted module average: worked example 13.20', (t) async {
+  testWidgets('module mark on criteria scales: worked example 14.00', (t) async {
     Future<AppState> fixture() async {
       final store = MemoryStore();
       final app = AppState(store);
@@ -289,22 +289,22 @@ void main() {
         await app.addSession(now.subtract(Duration(days: 7 * (3 - i))));
       }
       final id = app.snap.students.first.id;
-      // Unmarked sessions count as present, so attendance is 20/20.
-      await store.saveGrades(id, const ManualGrades(research: 14, exam1: 12, exam2: 10, participation: 15));
+      // Unmarked sessions count as present, so attendance is 2/2.
+      await store.saveGrades(id, const ManualGrades(research: 4, exam1: 3.5, exam2: 3, participation: 1.5));
       await Future<void>.delayed(const Duration(milliseconds: 10));
       return app;
     }
 
     final app = (await t.runAsync(fixture))!;
     await pumpShell(t, app, 3);
-    // (6*14 + 5*12 + 5*10 + 4*(15+20)/2) / 20 = 13.20
-    expect(find.text('13.20'), findsOneWidget);
-    expect(find.text('14.00 · 12.00 · 10.00 · 15.00 · 20.00'), findsOneWidget);
+    // 4 + 3.5 + 3 + 1.5 + 2 = 14.00
+    expect(find.text('14.00'), findsOneWidget);
+    expect(find.text('4.00 · 3.50 · 3.00 · 1.50 · 2.00'), findsOneWidget);
     await shot(t, '05b_weighted_average');
     await t.tap(find.text('بوقرة ياسين'));
     await t.pumpAndSettle();
-    expect(find.text('البحوث (من 20، الوزن 6)'), findsOneWidget);
-    expect(find.text('المشاركة (من 20، الوزن 2)'), findsOneWidget);
+    expect(find.text('البحوث (من 6)'), findsOneWidget);
+    expect(find.text('المشاركة (من 2)'), findsOneWidget);
     await t.pump(const Duration(milliseconds: 400));
     await shot(t, '05c_grade_weights');
   });

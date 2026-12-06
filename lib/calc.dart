@@ -28,6 +28,14 @@ class Calc {
     return sum / s.sessions.length;
   }
 
+  /// Attendance points out of 2, from the records: 2 x the ratio of
+  /// attended sessions (present 1, late half, excused 1, absent/dropped 0).
+  /// Null when there are no sessions.
+  static double? attendancePoints(Snapshot s, String studentId) {
+    final r = attendanceRate(s, studentId);
+    return r == null ? null : 2 * r;
+  }
+
   /// Attendance grade out of 20, or null when there are no sessions. The
   /// module average uses the ratio directly (2 points), not this score.
   static double? attendanceScore(Snapshot s, String studentId) {
@@ -35,21 +43,19 @@ class Calc {
     return r == null ? null : r * 20;
   }
 
-  /// Weight of each criterion out of 20: research 6, exam 1 5, exam 2 5,
-  /// participation 2, attendance 2. Attendance is not entered by hand; it
-  /// comes from the attendance records.
-  static const criteriaWeights = [6.0, 5.0, 5.0, 2.0, 2.0];
+  /// Maximum of each criterion: research 6, exam 1 5, exam 2 5,
+  /// participation 2, attendance 2. Marks are entered directly on each
+  /// criterion's own scale; attendance is never entered, it comes from the
+  /// attendance records.
+  static const criteriaMax = [6.0, 5.0, 5.0, 2.0, 2.0];
 
-  /// Module average out of 20: research x6/20 + exam1 x5/20 + exam2 x5/20 +
-  /// participation x2/20 + 2 x attendance ratio. The ratio counts a present
-  /// session 1, late 1/2, excused 1, absent or dropped 0 (unmarked counts as
-  /// present). Null until every criterion has a value.
+  /// Module mark out of 20: the plain sum of the four entered criteria plus
+  /// the attendance points. Null until every criterion has a value.
   static double? average(Snapshot s, String studentId) {
     final g = s.grades[studentId] ?? const ManualGrades();
-    final rate = attendanceRate(s, studentId);
-    if (!g.complete || rate == null) return null;
-    return (6 * g.research! + 5 * g.exam1! + 5 * g.exam2! + 2 * g.participation!) / 20 +
-        2 * rate;
+    final att = attendancePoints(s, studentId);
+    if (!g.complete || att == null) return null;
+    return g.research! + g.exam1! + g.exam2! + g.participation! + att;
   }
 
   static String statusLabel(double? avg) {
@@ -57,7 +63,7 @@ class Calc {
     return avg >= 10 ? 'ناجح' : 'استدراك';
   }
 
-  static bool validGrade(double? v) => v == null || (v >= 0 && v <= 20);
+  static bool validGrade(double? v, double max) => v == null || (v >= 0 && v <= max);
 
   /// Class-wide attendance rate, null when nothing to measure.
   static double? classAttendance(Snapshot s) {
@@ -79,8 +85,9 @@ class Calc {
     return vals.reduce((a, b) => a + b) / vals.length;
   }
 
-  /// Mean of each of the five criteria across students that have a value.
-  /// Order: research, exam1, exam2, participation, attendance.
+  /// Mean of each of the five criteria across students that have a value,
+  /// each on its own scale (criteriaMax). Order: research, exam1, exam2,
+  /// participation, attendance.
   static List<double> criteriaMeans(Snapshot s) {
     double mean(List<double> v) =>
         v.isEmpty ? 0 : v.reduce((a, b) => a + b) / v.length;
@@ -91,7 +98,7 @@ class Calc {
       if (g?.exam1 != null) e1.add(g!.exam1!);
       if (g?.exam2 != null) e2.add(g!.exam2!);
       if (g?.participation != null) p.add(g!.participation!);
-      final att = attendanceScore(s, st.id);
+      final att = attendancePoints(s, st.id);
       if (att != null) a.add(att);
     }
     return [mean(r), mean(e1), mean(e2), mean(p), mean(a)];

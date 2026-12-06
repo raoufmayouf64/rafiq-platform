@@ -14,8 +14,8 @@ service cloud.firestore {
         && request.auth.token.email.matches('.*[.]dz')
         && acct(uid).role == 'teacher';
     }
-    function okGrade(v) {
-      return v == null || ((v is int || v is float) && v >= 0 && v <= 20);
+    function okGrade(v, max) {
+      return v == null || ((v is int || v is float) && v >= 0 && v <= max);
     }
     function short(v, n) {
       return v is string && v.size() <= n;
@@ -91,10 +91,10 @@ service cloud.firestore {
     match /users/{uid}/grades/{id} {
       allow read: if isOwner(uid);
       allow create, update: if isOwner(uid)
-        && okGrade(request.resource.data.get('research', null))
-        && okGrade(request.resource.data.get('exam1', null))
-        && okGrade(request.resource.data.get('exam2', null))
-        && okGrade(request.resource.data.get('participation', null));
+        && okGrade(request.resource.data.get('research', null), 6)
+        && okGrade(request.resource.data.get('exam1', null), 5)
+        && okGrade(request.resource.data.get('exam2', null), 5)
+        && okGrade(request.resource.data.get('participation', null), 2);
       allow delete: if isOwner(uid);
     }
 

@@ -66,43 +66,59 @@ void main() {
       expect(Calc.statusLabel(null), 'قيد الرصد');
     });
 
-    test('weights sum to 20', () {
-      expect(Calc.criteriaWeights.reduce((a, b) => a + b), 20.0);
+    test('criteria maxima sum to 20', () {
+      expect(Calc.criteriaMax.reduce((a, b) => a + b), 20.0);
     });
 
-    test('average is weighted: research 6, exams 5+5, participation+attendance 4', () {
+    test('module mark is the plain sum on the criteria scales', () {
       final s = make(grades: {
-        'a': const ManualGrades(research: 14, exam1: 12, exam2: 10, participation: 15)
+        'a': const ManualGrades(research: 4, exam1: 3.5, exam2: 3, participation: 1.5)
       });
-      // attendance 20 -> (6*14 + 5*12 + 5*10 + 4*(15+20)/2) / 20
-      //                = (84 + 60 + 50 + 70) / 20 = 13.20
-      expect(Calc.average(s, 'a'), closeTo(13.2, 1e-9));
-      expect(Calc.statusLabel(13.2), 'ناجح');
+      // full attendance -> 4 + 3.5 + 3 + 1.5 + 2 = 14.00
+      expect(Calc.average(s, 'a'), closeTo(14.0, 1e-9));
+      expect(Calc.statusLabel(14.0), 'ناجح');
       expect(Calc.statusLabel(9.99), 'استدراك');
       expect(Calc.statusLabel(10), 'ناجح');
     });
 
     test('attendance contributes exactly its 2 points from the records', () {
-      // Same four manual marks (10 each = 8 weighted points), attendance
+      // Same four manual marks (3 + 2.5 + 2.5 + 1 = 9), attendance
       // full vs all absent: only the 2 attendance points move.
       final full = make(grades: {
-        'a': const ManualGrades(research: 10, exam1: 10, exam2: 10, participation: 10)
+        'a': const ManualGrades(research: 3, exam1: 2.5, exam2: 2.5, participation: 1)
       });
       final none = make(att: {
         'a': {'s1': AttStatus.absent, 's2': AttStatus.absent, 's3': AttStatus.absent, 's4': AttStatus.absent}
       }, grades: {
-        'a': const ManualGrades(research: 10, exam1: 10, exam2: 10, participation: 10)
+        'a': const ManualGrades(research: 3, exam1: 2.5, exam2: 2.5, participation: 1)
       });
       expect(Calc.average(full, 'a'), closeTo(11, 1e-9)); // 9 + 2x(4/4)
       expect(Calc.average(none, 'a'), closeTo(9, 1e-9)); // 9 + 2x(0/4)
     });
 
-    test('range validation is 0..20 inclusive', () {
-      expect(Calc.validGrade(0), isTrue);
-      expect(Calc.validGrade(20), isTrue);
-      expect(Calc.validGrade(20.01), isFalse);
-      expect(Calc.validGrade(-0.5), isFalse);
-      expect(Calc.validGrade(null), isTrue);
+    test('range validation is per criterion', () {
+      expect(Calc.validGrade(0, 6), isTrue);
+      expect(Calc.validGrade(6, 6), isTrue);
+      expect(Calc.validGrade(6.01, 6), isFalse);
+      expect(Calc.validGrade(5, 5), isTrue);
+      expect(Calc.validGrade(5.5, 5), isFalse);
+      expect(Calc.validGrade(2, 2), isTrue);
+      expect(Calc.validGrade(2.5, 2), isFalse);
+      expect(Calc.validGrade(-0.5, 6), isFalse);
+      expect(Calc.validGrade(null, 6), isTrue);
+    });
+
+    test('legacy /20 marks are dropped on read, to be re-entered', () {
+      final g = ManualGrades.fromMap(const {
+        'research': 14, // old scale, above 6
+        'exam1': 4.5,
+        'exam2': 3,
+        'participation': 15, // old scale, above 2
+      });
+      expect(g.research, isNull);
+      expect(g.exam1, 4.5);
+      expect(g.exam2, 3);
+      expect(g.participation, isNull);
     });
 
     test('alerts flag 3+ absences and averages under 10', () {

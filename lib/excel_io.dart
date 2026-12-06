@@ -73,14 +73,14 @@ Uint8List attendanceXlsx(Snapshot s) {
     TextCellValue('رقم التسجيل'),
     TextCellValue('الاسم الكامل'),
     for (final x in s.sessions) TextCellValue('حصة ${x.number}'),
-    TextCellValue('درجة الحضور /20'),
+    TextCellValue('نقاط الحضور /2'),
   ]);
   for (final st in s.students) {
     sheet.appendRow([
       TextCellValue(st.regNo),
       TextCellValue(st.fullName),
       for (final x in s.sessions) TextCellValue(Calc.statusOf(s, st.id, x.id).label),
-      DoubleCellValue(double.parse((Calc.attendanceScore(s, st.id) ?? 0).toStringAsFixed(2))),
+      DoubleCellValue(double.parse((Calc.attendancePoints(s, st.id) ?? 0).toStringAsFixed(2))),
     ]);
   }
   return _encode(book);
@@ -91,8 +91,8 @@ Uint8List gradesXlsx(Snapshot s) {
   final sheet = book[book.getDefaultSheet()!];
   sheet.appendRow([
     for (final h in [
-      'رقم التسجيل', 'الاسم الكامل', 'البحوث', 'الامتحان 1', 'الامتحان 2',
-      'المشاركة', 'الحضور', 'المعدل', 'الوضعية'
+      'رقم التسجيل', 'الاسم الكامل', 'البحوث /6', 'الامتحان 1 /5', 'الامتحان 2 /5',
+      'المشاركة /2', 'الحضور /2', 'المعدل /20', 'الوضعية'
     ])
       TextCellValue(h)
   ]);
@@ -108,7 +108,7 @@ Uint8List gradesXlsx(Snapshot s) {
       num(g.exam1),
       num(g.exam2),
       num(g.participation),
-      num(Calc.attendanceScore(s, st.id)),
+      num(Calc.attendancePoints(s, st.id)),
       num(avg),
       TextCellValue(Calc.statusLabel(avg)),
     ]);

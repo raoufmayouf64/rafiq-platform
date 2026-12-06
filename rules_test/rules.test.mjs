@@ -64,9 +64,11 @@ test('teacher area needs a verified .dz mailbox and a teacher profile', async ()
   await assertFails(setDoc(doc(ctx('stu1', 'stu1@univ-oran1.dz'), 'users/stu1/students/x'), { regNo: '1' })); // student profile, even with .dz
 });
 
-test('grades must be 0..20', async () => {
-  await assertSucceeds(setDoc(doc(T('t1'), 'users/t1/grades/s2'), { research: 20, exam1: 0 }));
-  await assertFails(setDoc(doc(T('t1'), 'users/t1/grades/s3'), { research: 21 }));
+test('grades stay on their own scales (6/5/5/2)', async () => {
+  await assertSucceeds(setDoc(doc(T('t1'), 'users/t1/grades/s2'), { research: 6, exam1: 5, exam2: 0, participation: 2 }));
+  await assertFails(setDoc(doc(T('t1'), 'users/t1/grades/s3'), { research: 6.5 }));
+  await assertFails(setDoc(doc(T('t1'), 'users/t1/grades/s3'), { exam1: 5.5 }));
+  await assertFails(setDoc(doc(T('t1'), 'users/t1/grades/s3'), { participation: 2.5 }));
   await assertFails(setDoc(doc(T('t1'), 'users/t1/grades/s3'), { exam1: -1 }));
 });
 

@@ -212,7 +212,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
           gradeRow('الامتحان 1', n('exam1')),
           gradeRow('الامتحان 2', n('exam2')),
           gradeRow('المشاركة', n('participation')),
-          gradeRow('الحضور', n('attendanceScore')),
+          gradeRow('الحضور', n('attendancePoints')),
         ]),
       ),
       Panel(

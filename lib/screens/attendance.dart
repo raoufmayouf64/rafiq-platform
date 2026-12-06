@@ -182,7 +182,7 @@ class _Grid extends StatelessWidget {
                 SizedBox(
                   width: 64,
                   height: _rowH,
-                  child: const Center(child: Text('/20', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+                  child: const Center(child: Text('/2', style: TextStyle(fontSize: 12, color: AppColors.muted))),
                 ),
               ]),
               for (final st in s.students)
@@ -198,7 +198,7 @@ class _Grid extends StatelessWidget {
                       width: 64,
                       height: _rowH,
                       child: Center(
-                        child: Text(Calc.fmt(Calc.attendanceScore(s, st.id)),
+                        child: Text(Calc.fmt(Calc.attendancePoints(s, st.id)),
                             style: numStyle(size: 13, weight: FontWeight.w700)),
                       ),
                     ),

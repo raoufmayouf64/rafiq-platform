@@ -23,7 +23,7 @@ Map<String, dynamic> portalRecord(Snapshot s, Student st) {
     'exam1': g.exam1,
     'exam2': g.exam2,
     'participation': g.participation,
-    'attendanceScore': Calc.attendanceScore(s, st.id),
+    'attendancePoints': Calc.attendancePoints(s, st.id),
     'average': Calc.average(s, st.id),
   };
 }

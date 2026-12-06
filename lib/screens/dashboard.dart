@@ -123,7 +123,7 @@ class _Chart extends StatelessWidget {
           for (var i = 0; i < means.length; i++)
             BarChartGroupData(x: i, barRods: [
               BarChartRodData(
-                toY: means[i] * Calc.criteriaWeights[i] / 20,
+                toY: means[i],
                 color: AppColors.primary,
                 width: 22,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),

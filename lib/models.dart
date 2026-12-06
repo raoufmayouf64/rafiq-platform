@@ -143,6 +143,9 @@ class ManualGrades {
 
   static const Object _keep = Object();
 
+  static double? _within(double? v, double max) =>
+      v == null || v < 0 || v > max ? null : v;
+
   bool get complete =>
       research != null && exam1 != null && exam2 != null && participation != null;
 
@@ -154,10 +157,12 @@ class ManualGrades {
       };
 
   factory ManualGrades.fromMap(Map<String, dynamic> m) => ManualGrades(
-        research: (m['research'] as num?)?.toDouble(),
-        exam1: (m['exam1'] as num?)?.toDouble(),
-        exam2: (m['exam2'] as num?)?.toDouble(),
-        participation: (m['participation'] as num?)?.toDouble(),
+        // Marks above a criterion's maximum are leftovers of the old /20
+        // scheme; drop them so they are re-entered on the new scales.
+        research: _within((m['research'] as num?)?.toDouble(), 6),
+        exam1: _within((m['exam1'] as num?)?.toDouble(), 5),
+        exam2: _within((m['exam2'] as num?)?.toDouble(), 5),
+        participation: _within((m['participation'] as num?)?.toDouble(), 2),
       );
 }
 

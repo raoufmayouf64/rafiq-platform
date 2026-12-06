@@ -24,14 +24,14 @@ class _GradesScreenState extends State<GradesScreen> {
         .map((v) => TextEditingController(text: f(v)))
         .toList();
     const labels = ['البحوث', 'الامتحان 1', 'الامتحان 2', 'المشاركة'];
-    const weights = ['6', '5', '5', '2'];
+    const maxima = [6, 5, 5, 2];
     final key = GlobalKey<FormState>();
-    String? validate(String? v) {
+    String? validate(int i, String? v) {
       final t = (v ?? '').trim().replaceAll(',', '.');
       if (t.isEmpty) return null;
       final n = double.tryParse(t);
       if (n == null) return 'رقم غير صالح';
-      if (!Calc.validGrade(n)) return 'بين 0 و 20';
+      if (!Calc.validGrade(n, maxima[i].toDouble())) return 'بين 0 و ${maxima[i]}';
       return null;
     }
 
@@ -51,15 +51,15 @@ class _GradesScreenState extends State<GradesScreen> {
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(st.fullName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-              Text('درجة الحضور: ${Calc.fmt(Calc.attendanceScore(app.snap, st.id))} / 20 (تلقائية، الوزن 2)',
+              Text('نقاط الحضور: ${Calc.fmt(Calc.attendancePoints(app.snap, st.id))} من 2 (تلقائية)',
                   style: const TextStyle(color: AppColors.muted)),
               const SizedBox(height: 12),
               for (var i = 0; i < 4; i++) ...[
                 TextFormField(
                   controller: c[i],
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: '${labels[i]} (من 20، الوزن ${weights[i]})'),
-                  validator: validate,
+                  decoration: InputDecoration(labelText: '${labels[i]} (من ${maxima[i]})'),
+                  validator: (v) => validate(i, v),
                 ),
                 const SizedBox(height: 10),
               ],
@@ -132,7 +132,7 @@ class _GradesScreenState extends State<GradesScreen> {
                       onTap: () => _edit(context, app, st),
                       title: Text(st.fullName, style: const TextStyle(fontWeight: FontWeight.w500)),
                       subtitle: Text(
-                        '${[for (final v in [g.research, g.exam1, g.exam2, g.participation]) Calc.fmt(v)].join(' · ')} · ${Calc.fmt(Calc.attendanceScore(s, st.id))}',
+                        '${[for (final v in [g.research, g.exam1, g.exam2, g.participation]) Calc.fmt(v)].join(' · ')} · ${Calc.fmt(Calc.attendancePoints(s, st.id))}',
                         style: numStyle(size: 12, color: AppColors.muted),
                       ),
                       trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
