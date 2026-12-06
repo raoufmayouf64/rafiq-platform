@@ -7,6 +7,7 @@ import 'app_state.dart';
 import 'auth_service.dart';
 import 'firebase_options.dart';
 import 'screens/login.dart';
+import 'screens/onboarding.dart';
 import 'screens/portal.dart';
 import 'screens/shell.dart';
 import 'screens/splash.dart';
@@ -32,7 +33,7 @@ class RafiqApp extends StatelessWidget {
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
-      home: const SplashGate(child: AuthGate()),
+      home: SplashGate(child: OnboardingGate(signedIn: () => FirebaseAuth.instance.currentUser != null, child: const AuthGate())),
     );
   }
 }
