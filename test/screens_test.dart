@@ -409,7 +409,7 @@ void main() {
     // Open via the AppBar hamburger (right side in RTL).
     await t.tap(find.byIcon(Icons.menu));
     await t.pumpAndSettle();
-    expect(find.text('الرفيق'), findsOneWidget);
+    expect(find.text('T'), findsOneWidget);
     expect(find.text('teacher@example.com'), findsOneWidget);
     for (final label in ['الرئيسية', 'الطلبة', 'الحضور', 'النقاط', 'التعريف بالمقياس', 'الإعدادات', 'تسجيل الخروج']) {
       expect(find.text(label), findsWidgets, reason: label);
