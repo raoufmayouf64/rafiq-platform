@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -50,11 +52,29 @@ class _StudentsScreenState extends State<StudentsScreen> {
     if (mounted) toast(context, 'تم استيراد ${list.length} طالب');
   }
 
+  /// Human-readable save/delete failure, shown after the sheet has closed.
+  String _writeErrorText(String action, Object e) {
+    if (e is FirebaseException) {
+      switch (e.code) {
+        case 'permission-denied':
+          return 'رفض الخادم $action: لا تملك الصلاحية (permission-denied).';
+        case 'unavailable':
+        case 'network-request-failed':
+          return 'تعذر $action: لا يوجد اتصال بالخادم. تحقق من الإنترنت.';
+        default:
+          return 'تعذر $action (${e.code}).';
+      }
+    }
+    return 'تعذر $action (${e.runtimeType}).';
+  }
+
   Future<void> _edit(BuildContext context, AppState app, Student? st) async {
     final reg = TextEditingController(text: st?.regNo ?? '');
     final last = TextEditingController(text: st?.lastName ?? '');
     final first = TextEditingController(text: st?.firstName ?? '');
     final grp = TextEditingController(text: st?.group ?? '');
+    final spec = TextEditingController(text: st?.specialty ?? '');
+    final yr = TextEditingController(text: st?.year ?? '');
     final email = TextEditingController(text: st?.email ?? '');
     final phone = TextEditingController(text: st?.phone ?? '');
     final formKey = GlobalKey<FormState>();
@@ -91,6 +111,15 @@ class _StudentsScreenState extends State<StudentsScreen> {
               const SizedBox(height: 10),
               TextFormField(controller: grp, decoration: const InputDecoration(labelText: 'الفوج')),
               const SizedBox(height: 10),
+              TextFormField(controller: spec, decoration: const InputDecoration(labelText: 'التخصص')),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: kYears.contains(yr.text) ? yr.text : null,
+                decoration: const InputDecoration(labelText: 'السنة'),
+                items: [for (final y in kYears) DropdownMenuItem(value: y, child: Text(y))],
+                onChanged: (v) => yr.text = v ?? '',
+              ),
+              const SizedBox(height: 10),
               TextFormField(
                   controller: email,
                   keyboardType: TextInputType.emailAddress,
@@ -107,8 +136,13 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     style: TextButton.styleFrom(foregroundColor: AppColors.bad),
                     onPressed: () async {
                       if (!await confirmDialog(c, 'حذف ${st.fullName} مع حضوره ونقاطه؟', ok: 'حذف', danger: true)) return;
-                      await app.store.deleteStudent(st.id);
                       if (c.mounted) Navigator.pop(c);
+                      // Fire-and-report: the stream removes the row locally at
+                      // once; a server rejection is surfaced as a message
+                      // instead of hanging the sheet.
+                      unawaited(app.store.deleteStudent(st.id).catchError((Object e) {
+                        if (mounted) toast(this.context, _writeErrorText('حذف الطالب', e));
+                      }));
                     },
                     child: const Text('حذف'),
                   ),
@@ -116,18 +150,29 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
                 const SizedBox(width: 8),
                 FilledButton(
-                  onPressed: () async {
+                  onPressed: () {
                     if (!formKey.currentState!.validate()) return;
-                    await app.store.saveStudent(Student(
+                    final s = Student(
                       id: st?.id ?? '',
                       regNo: reg.text.trim(),
                       lastName: last.text.trim(),
                       firstName: first.text.trim(),
                       group: grp.text.trim(),
+                      specialty: spec.text.trim(),
+                      year: yr.text.trim(),
                       email: email.text.trim(),
                       phone: phone.text.trim(),
-                    ));
-                    if (c.mounted) Navigator.pop(c);
+                    );
+                    Navigator.pop(c);
+                    // Don't await the server ack here: on a slow connection
+                    // it can pend for a long time and the sheet looks stuck.
+                    // Firestore shows the write locally right away through
+                    // the stream, and a rejection is reported as a message.
+                    unawaited(app.store.saveStudent(s).then((_) {
+                      if (mounted) toast(this.context, 'تم حفظ الطالب');
+                    }).catchError((Object e) {
+                      if (mounted) toast(this.context, _writeErrorText('حفظ الطالب', e));
+                    }));
                   },
                   child: const Text('حفظ'),
                 ),
@@ -225,7 +270,12 @@ class _StudentsScreenState extends State<StudentsScreen> {
                           return ListTile(
                             title: Text(s.fullName, style: const TextStyle(fontWeight: FontWeight.w500)),
                             subtitle: Text(
-                              [s.regNo, if (s.group.isNotEmpty) s.group].join(' · '),
+                              [
+                                s.regNo,
+                                if (s.specialty.isNotEmpty) s.specialty,
+                                if (s.year.isNotEmpty) s.year,
+                                if (s.group.isNotEmpty) s.group,
+                              ].join(' · '),
                               style: numStyle(size: 13, color: AppColors.muted),
                             ),
                             trailing: const Icon(Icons.edit_outlined, size: 18, color: AppColors.muted),

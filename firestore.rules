@@ -71,7 +71,9 @@ service cloud.firestore {
         && short(request.resource.data.get('regNo', ''), 40)
         && short(request.resource.data.get('firstName', ''), 100)
         && short(request.resource.data.get('lastName', ''), 100)
-        && short(request.resource.data.get('group', ''), 60);
+        && short(request.resource.data.get('group', ''), 60)
+        && short(request.resource.data.get('specialty', ''), 80)
+        && short(request.resource.data.get('year', ''), 40);
       allow delete: if isOwner(uid);
     }
     match /users/{uid}/sessions/{id} {

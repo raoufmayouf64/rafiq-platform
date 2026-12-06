@@ -213,6 +213,38 @@ void main() {
     await shot(t, '03_students');
   });
 
+  testWidgets('add student sheet saves specialty and year', (t) async {
+    final app = (await t.runAsync(seeded))!;
+    await pumpShell(t, app, 1);
+    t.view.physicalSize = const Size(1080, 3000);
+    t.view.devicePixelRatio = 2.0;
+    await t.pump();
+    await t.tap(find.byType(FloatingActionButton));
+    await t.pumpAndSettle();
+    expect(find.text('إضافة طالب'), findsOneWidget);
+    expect(find.text('التخصص'), findsOneWidget);
+    expect(find.text('السنة'), findsOneWidget);
+    final fields = find.byType(TextFormField);
+    await t.enterText(fields.at(0), '99001122'); // رقم التسجيل
+    await t.enterText(fields.at(1), 'بوقرة'); // اللقب
+    await t.enterText(fields.at(2), 'ياسين'); // الاسم
+    await t.enterText(fields.at(4), 'علم النفس'); // التخصص
+    await t.tap(find.text('السنة'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('ماستر 1').last);
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, '03b_add_student');
+    await t.tap(find.text('حفظ'));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await t.pumpAndSettle();
+    final st = app.snap.students.firstWhere((x) => x.regNo == '99001122');
+    expect(st.firstName, 'ياسين');
+    expect(st.specialty, 'علم النفس');
+    expect(st.year, 'ماستر 1');
+    expect(find.text('تم حفظ الطالب'), findsOneWidget);
+  });
+
   testWidgets('attendance grid taps cycle status', (t) async {
     final app = (await t.runAsync(seeded))!;
     await pumpShell(t, app, 2);

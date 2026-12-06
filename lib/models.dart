@@ -32,6 +32,8 @@ class Student {
   final String firstName;
   final String lastName;
   final String group;
+  final String specialty;
+  final String year;
   final String email;
   final String phone;
 
@@ -41,6 +43,8 @@ class Student {
     required this.firstName,
     required this.lastName,
     this.group = '',
+    this.specialty = '',
+    this.year = '',
     this.email = '',
     this.phone = '',
   });
@@ -79,6 +83,8 @@ class Student {
         'firstName': firstName,
         'lastName': lastName,
         'group': group,
+        'specialty': specialty,
+        'year': year,
         'email': email,
         'phone': phone,
       };
@@ -89,6 +95,8 @@ class Student {
         firstName: (m['firstName'] ?? '').toString(),
         lastName: (m['lastName'] ?? '').toString(),
         group: (m['group'] ?? '').toString(),
+        specialty: (m['specialty'] ?? '').toString(),
+        year: (m['year'] ?? '').toString(),
         email: (m['email'] ?? '').toString(),
         phone: (m['phone'] ?? '').toString(),
       );

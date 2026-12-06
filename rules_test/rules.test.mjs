@@ -44,6 +44,11 @@ test('teacher sign-up profile is accepted', async () => {
   await assertSucceeds(setDoc(doc(ctx('tn', 'tn@univ-msila.dz', false), 'accounts/tn'), { role: 'teacher', first: 'mayouf', last: 'raouf' }));
 });
 
+test('teacher can save a student the way the app writes it', async () => {
+  const d = T('t1');
+  await assertSucceeds(setDoc(doc(d, 'users/t1/students/new1'), { regNo: '35614219', firstName: 'a', lastName: 'b', group: '', email: '', phone: '', specialty: 'S', year: 'ليسانس 2' }));
+});
+
 test('teacher cannot read another teacher roster', async () => {
   await assertSucceeds(getDoc(doc(T('t1'), 'users/t1/students/s1')));
   await assertFails(getDoc(doc(T('t2'), 'users/t1/students/s1')));

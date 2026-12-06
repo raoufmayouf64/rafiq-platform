@@ -99,6 +99,8 @@ class MemoryStore implements DataStore {
         firstName: st.firstName,
         lastName: st.lastName,
         group: st.group,
+        specialty: st.specialty,
+        year: st.year,
         email: st.email,
         phone: st.phone));
     list.sort((a, b) => a.regNo.compareTo(b.regNo));
@@ -139,7 +141,9 @@ class MemoryStore implements DataStore {
           regNo: st.regNo,
           firstName: st.firstName,
           lastName: st.lastName,
-          group: st.group));
+          group: st.group,
+          specialty: st.specialty,
+          year: st.year));
     }
     base.sort((a, b) => a.regNo.compareTo(b.regNo));
     _emit(_with(

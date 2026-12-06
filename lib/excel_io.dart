@@ -11,7 +11,8 @@ import 'models.dart';
 String _cell(Data? d) => d?.value?.toString().trim() ?? '';
 
 /// Parses students from an .xlsx. Expected columns:
-/// registration number, last name, first name, group. A header row is skipped.
+/// registration number, last name, first name, group, specialty, year.
+/// A header row is skipped.
 List<Student> parseStudents(Uint8List bytes) {
   final book = Excel.decodeBytes(bytes);
   if (book.tables.isEmpty) return [];
@@ -29,6 +30,8 @@ List<Student> parseStudents(Uint8List bytes) {
       lastName: row.length > 1 ? _cell(row[1]) : '',
       firstName: row.length > 2 ? _cell(row[2]) : '',
       group: row.length > 3 ? _cell(row[3]) : '',
+      specialty: row.length > 4 ? _cell(row[4]) : '',
+      year: row.length > 5 ? _cell(row[5]) : '',
     ));
   }
   return out;
@@ -47,6 +50,8 @@ Uint8List studentsXlsx(Snapshot s) {
     TextCellValue('اللقب'),
     TextCellValue('الاسم'),
     TextCellValue('الفوج'),
+    TextCellValue('التخصص'),
+    TextCellValue('السنة'),
   ]);
   for (final st in s.students) {
     sheet.appendRow([
@@ -54,6 +59,8 @@ Uint8List studentsXlsx(Snapshot s) {
       TextCellValue(st.lastName),
       TextCellValue(st.firstName),
       TextCellValue(st.group),
+      TextCellValue(st.specialty),
+      TextCellValue(st.year),
     ]);
   }
   return _encode(book);
