@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../app_state.dart';
 
 import '../theme.dart';
 import '../widgets.dart';
@@ -73,6 +76,37 @@ class TeacherDrawer extends StatelessWidget {
     required this.onSelectTab,
   });
 
+  Widget _header(BuildContext context) {
+    final course = context.read<AppState>().course;
+    final module = (course.name == 'اسم المقياس' || course.name.isEmpty) ? '' : course.name;
+    final initial = (email ?? '').trim().isEmpty ? '?' : email!.trim().substring(0, 1).toUpperCase();
+    return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
+        decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0)))),
+        child: Row(children: [
+          Container(
+            width: 56,
+            height: 56,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF06639E), Color(0xFF1AB5A0)]),
+            ),
+            child: Text(initial, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              if (email != null) Text(email!, maxLines: 1, overflow: TextOverflow.ellipsis, style: numStyle(size: 13.5, color: AppColors.text)),
+              const SizedBox(height: 4),
+              Text(module.isEmpty ? 'أستاذ' : module, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700, fontSize: 13)),
+            ]),
+          ),
+        ]),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     Widget tabTile(int i, IconData icon, String label) => ListTile(
@@ -92,33 +126,7 @@ class TeacherDrawer extends StatelessWidget {
     return Drawer(
       child: SafeArea(
         child: Column(children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF06639E), Color(0xFF0A7BA6), Color(0xFF1AB5A0)],
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-              ),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-                child: Image.asset('assets/logo.png', height: 52),
-              ),
-              const SizedBox(height: 12),
-              const Text('الرفيق',
-                  style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
-              const Text('نظام المتابعة البيداغوجية',
-                  style: TextStyle(color: Colors.white70, fontSize: 12)),
-              if (email != null) ...[
-                const SizedBox(height: 6),
-                Text(email!, style: numStyle(size: 12, color: Colors.white70)),
-              ],
-            ]),
-          ),
+          _header(context),
           Expanded(
             child: SingleChildScrollView(
               child: Column(children: [
