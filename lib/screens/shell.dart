@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import '../widgets.dart';
 import 'attendance.dart';
 import 'dashboard.dart';
 import 'grades.dart';
@@ -136,7 +137,7 @@ class TeacherDrawer extends StatelessWidget {
             title: const Text('إدارة البحوث'),
             onTap: () {
               Navigator.pop(context);
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const ResearchMgmtScreen()));
+              pushApp(context, const ResearchMgmtScreen());
             },
           ),
           ListTile(
@@ -144,7 +145,7 @@ class TeacherDrawer extends StatelessWidget {
             title: const Text('التعريف بالمقياس'),
             onTap: () {
               Navigator.pop(context);
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const CourseScreen()));
+              pushApp(context, const CourseScreen());
             },
           ),
           ListTile(
@@ -152,7 +153,7 @@ class TeacherDrawer extends StatelessWidget {
             title: const Text('الإعدادات'),
             onTap: () {
               Navigator.pop(context);
-              Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(onSignOut: onSignOut)));
+              pushApp(context, SettingsScreen(onSignOut: onSignOut));
             },
           ),
               ]),

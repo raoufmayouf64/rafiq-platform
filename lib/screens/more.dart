@@ -32,7 +32,7 @@ class CourseScreen extends StatelessWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_outlined),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CourseEditor())),
+            onPressed: () => pushApp(context, const CourseEditor()),
           ),
         ],
       ),

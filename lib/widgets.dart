@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'app_state.dart';
 
 import 'models.dart';
 
@@ -180,3 +183,15 @@ Color statusColorOf(ResStatus s) => switch (s) {
       ResStatus.submitted => AppColors.warn,
       ResStatus.graded => AppColors.good,
     };
+
+
+/// Opens [page] on top of the current screen and keeps the teacher's
+/// [AppState] available to it. Pushed routes live under the Navigator, which
+/// sits above the provider, so they need it passed in explicitly.
+Future<T?> pushApp<T>(BuildContext context, Widget page) {
+  final app = context.read<AppState>();
+  return Navigator.push<T>(
+    context,
+    MaterialPageRoute(builder: (_) => ChangeNotifierProvider<AppState>.value(value: app, child: page)),
+  );
+}
