@@ -168,6 +168,12 @@ void main() {
     expect(profileGate(loading: false, hasProfile: true), ProfileGate.ok);
   });
 
+  test('teacher sign-up does not need a catalog', () async {
+    expect(await resolvePick(teacher: true, catalog: null, moduleId: null), isNull);
+    final e = const CatalogEntry(id: 'a', module: 'm', specialty: 's', year: 'y', groups: ['1']);
+    expect((await resolvePick(teacher: false, catalog: Future.value([e]), moduleId: 'a'))?.id, 'a');
+  });
+
   test('matching keys', () {
     expect(Student.groupKey('فوج 1'), Student.groupKey('1'));
     expect(Student.groupKey('Groupe 2'), Student.groupKey('٢'));

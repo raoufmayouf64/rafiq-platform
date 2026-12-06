@@ -42,7 +42,11 @@ String authError(Object e) {
     }
     return 'تعذر تنفيذ العملية (${e.code}).';
   }
-  return 'تعذر تنفيذ العملية.';
+  if (e is FirebaseException) {
+    if (e.code == 'permission-denied') return 'رفض الخادم حفظ الملف الشخصي (permission-denied).';
+    return 'تعذر الحفظ على الخادم (${e.code}).';
+  }
+  return 'خطأ غير متوقع في التطبيق (${e.runtimeType}).';
 }
 
 /// Profile written once at sign-up (the rules forbid later changes), so the

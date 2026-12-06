@@ -40,6 +40,10 @@ test('accounts: create once, no role change, no reading others', async () => {
   await assertSucceeds(getDoc(doc(S('stu3'), 'accounts/stu3')));
 });
 
+test('teacher sign-up profile is accepted', async () => {
+  await assertSucceeds(setDoc(doc(ctx('tn', 'tn@univ-msila.dz', false), 'accounts/tn'), { role: 'teacher', first: 'mayouf', last: 'raouf' }));
+});
+
 test('teacher cannot read another teacher roster', async () => {
   await assertSucceeds(getDoc(doc(T('t1'), 'users/t1/students/s1')));
   await assertFails(getDoc(doc(T('t2'), 'users/t1/students/s1')));

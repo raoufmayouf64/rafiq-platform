@@ -5,6 +5,13 @@ import '../brand.dart';
 import '../models.dart';
 import '../theme.dart';
 
+/// The catalog entry a student picked. Teachers pick nothing, so this must
+/// not touch the catalog for them (it was never loaded).
+Future<CatalogEntry?> resolvePick({required bool teacher, Future<List<CatalogEntry>>? catalog, String? moduleId}) async {
+  if (teacher) return null;
+  return (await catalog!).firstWhere((e) => e.id == moduleId);
+}
+
 /// Sign-up and login for teachers and students (email + password).
 class AuthScreen extends StatefulWidget {
   final AuthService service;
@@ -61,15 +68,16 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       if (signup) {
+        final pick = await resolvePick(teacher: teacher, catalog: catalog, moduleId: moduleId);
         await widget.service.signUp(
           role: teacher ? 'teacher' : 'student',
           first: first.text,
           last: last.text,
           email: email.text,
           password: pass.text,
-          bac: bac.text,
-          pick: (await catalog!).firstWhere((e) => e.id == moduleId),
-          group: group!,
+          bac: teacher ? '' : bac.text,
+          pick: pick,
+          group: teacher ? '' : (group ?? ''),
         );
       } else {
         await widget.service.signIn(email.text, pass.text);
