@@ -149,7 +149,7 @@ class _AuthScreenState extends State<AuthScreen> {
         if (snap.hasError || all.isEmpty) {
           return const Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: Text('لا توجد مقاييس منشورة بعد. اطلب من أستاذك نشر المقياس من التطبيق ثم حاول مجدداً.',
+            child: Text('لا توجد مقاييس منشورة بعد. يجب أن يسجّل الأستاذ أولاً (بريد جامعي)، ويؤكد بريده، ويُنشئ مقياسه ويضيف الطلبة ثم يضغط مزامنة. بعدها ترجع هنا وتختار.',
                 style: TextStyle(color: AppColors.muted)),
           );
         }
