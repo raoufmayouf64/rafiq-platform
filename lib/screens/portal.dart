@@ -217,7 +217,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
             padding: const EdgeInsets.all(16),
             decoration: softCard(radius: 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (info['notified'] == true)
+              if (info['notified'] == true || mark != null)
                 Container(
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -229,7 +229,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                     const Icon(Icons.notifications_active_outlined, size: 16, color: AppColors.primary),
                     const SizedBox(width: 6),
                     const Expanded(
-                      child: Text('أرسل لك الأستاذ عنوان بحثك',
+                      child: Text(mark != null ? 'أدخل لك الأستاذ علامة بحثك' : 'أرسل لك الأستاذ عنوان بحثك',
                           style: TextStyle(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w600)),
                     ),
                   ]),
