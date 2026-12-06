@@ -63,47 +63,66 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
     return g;
   }
 
+  static const titleSlots = 12;
+
   Future<void> _titles(AppState app) async {
-    final c = TextEditingController(text: app.course.researchTitles.join('\n'));
+    final cs = [
+      for (var i = 0; i < titleSlots; i++)
+        TextEditingController(
+            text: i < app.course.researchTitles.length ? app.course.researchTitles[i] : '')
+    ];
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       builder: (ctx) => Padding(
         padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('عناوين البحوث', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          const Text('اكتب كل عنوان في سطر. التوزيع التلقائي يوزعها على أفواجك.',
-              style: TextStyle(color: AppColors.muted, fontSize: 13)),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('titles-field'),
-            controller: c,
-            minLines: 5,
-            maxLines: 9,
-            decoration: const InputDecoration(hintText: 'عنوان في كل سطر'),
-          ),
-          const SizedBox(height: 14),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-            const SizedBox(width: 8),
-            FilledButton(
-              key: const ValueKey('titles-save'),
-              onPressed: () {
-                final list = c.text
-                    .split('\n')
-                    .map((e) => e.trim())
-                    .where((e) => e.isNotEmpty)
-                    .toList();
-                app.store.saveCourse(app.course.copyWith(researchTitles: list));
-                Navigator.pop(ctx);
-                toast(context, 'تم حفظ ${list.length} عنوان');
-              },
-              child: const Text('حفظ'),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('عناوين البحوث (12 عنوان)',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            const Text('اكتب العناوين مرة واحدة، وتُوزَّع تلقائياً على كل أفواجك.',
+                style: TextStyle(color: AppColors.muted, fontSize: 13)),
+            const SizedBox(height: 10),
+            Flexible(
+              child: ListView(shrinkWrap: true, children: [
+                for (var i = 0; i < titleSlots; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: TextField(
+                      key: ValueKey('title-$i'),
+                      controller: cs[i],
+                      decoration: InputDecoration(
+                        isDense: true,
+                        prefixText: '${i + 1}.  ',
+                        hintText: 'العنوان ${i + 1}',
+                      ),
+                    ),
+                  ),
+              ]),
             ),
+            const SizedBox(height: 10),
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+              const SizedBox(width: 8),
+              FilledButton(
+                key: const ValueKey('titles-save'),
+                onPressed: () {
+                  final list =
+                      cs.map((c) => c.text.trim()).where((e) => e.isNotEmpty).toList();
+                  app.store.saveCourse(app.course.copyWith(researchTitles: list));
+                  Navigator.pop(ctx);
+                  toast(context, list.length == titleSlots
+                      ? 'تم حفظ العناوين الـ 12'
+                      : 'تم حفظ ${list.length} من $titleSlots عنوان');
+                },
+                child: const Text('حفظ'),
+              ),
+            ]),
           ]),
-        ]),
+        ),
       ),
     );
   }
@@ -120,7 +139,7 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
     }
     final ok = await confirmDialog(
         context,
-        'توزيع ${app.course.researchTitles.length} عنوان على كل الأفواج تلقائياً؟ '
+        'توزيع ${app.course.researchTitles.length} من 12 عنوان على كل الأفواج تلقائياً؟ '
         'البحوث التي بدأت أو قُيِّمت تبقى كما هي، وغيرها يُعاد توزيعها.',
         ok: 'وزّع');
     if (!ok || !mounted) return;

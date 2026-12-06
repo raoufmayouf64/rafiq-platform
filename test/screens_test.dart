@@ -519,11 +519,14 @@ void main() {
     await t.tap(find.byKey(const ValueKey('act-distribute')));
     await t.pumpAndSettle();
     expect(find.text('عناوين البحوث'), findsWidgets);
-    await t.enterText(find.byKey(const ValueKey('titles-field')),
-        'العنوان الأول\nالعنوان الثاني\nالعنوان الثالث');
+    for (var i = 0; i < 12; i++) {
+      await t.ensureVisible(find.byKey(ValueKey('title-$i')));
+      await t.enterText(find.byKey(ValueKey('title-$i')), 'العنوان ${i + 1}');
+    }
+    await shot(t, '11f_titles_12');
     await t.tap(find.byKey(const ValueKey('titles-save')));
     await settle(t);
-    expect(app.course.researchTitles.length, 3);
+    expect(app.course.researchTitles.length, 12);
     // Distribute.
     await t.tap(find.byKey(const ValueKey('act-distribute')));
     await t.pumpAndSettle();
@@ -539,7 +542,7 @@ void main() {
         ..sort((a, b) => a.regNo.compareTo(b.regNo));
       for (var i = 0; i < list.length; i++) {
         final r = rs.firstWhere((x) => x.studentIds.first == list[i].id);
-        expect(r.title, app.course.researchTitles[i % 3], reason: '$g $i');
+        expect(r.title, app.course.researchTitles[i % 12], reason: '$g $i');
         expect(r.group, g);
       }
     }
