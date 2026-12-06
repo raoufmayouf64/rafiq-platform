@@ -374,6 +374,11 @@ void main() {
     await t.pump();
     expect(find.text('k7m2xq4p'), findsOneWidget);
     await shot(t, '07_settings');
+    await pumpShell(t, app, 4);
+    expect(find.text('التعريف بالمقياس'), findsOneWidget);
+    expect(find.text('مواضيع البحوث'), findsNothing);
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, '07b_more');
   });
 
   testWidgets('student portal form and view', (t) async {
