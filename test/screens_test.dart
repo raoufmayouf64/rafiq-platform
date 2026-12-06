@@ -19,7 +19,6 @@ import 'package:rafiq_app/screens/attendance.dart';
 import 'package:rafiq_app/screens/login.dart';
 import 'package:rafiq_app/screens/more.dart';
 import 'package:rafiq_app/screens/portal.dart';
-import 'package:rafiq_app/screens/research.dart';
 import 'package:rafiq_app/screens/shell.dart';
 import 'package:rafiq_app/store.dart';
 import 'package:rafiq_app/theme.dart';
@@ -382,12 +381,6 @@ void main() {
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
     final app = (await t.runAsync(seeded))!;
-    await t.runAsync(() async {
-      await app.store.saveCourse(app.course.copyWith(researchTitles: const ['المنهج التجريبي', 'دراسة حالة']));
-      final st0 = app.snap.students[0];
-      await app.store.saveStudent(st0.copyWith(researchIndex: 1));
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
     final st = app.snap.students[0];
     final rec = portalRecord(app.snap, st);
     final data = PortalData(
@@ -401,54 +394,8 @@ void main() {
     await t.tap(find.text('عرض نتائجي'));
     await t.pumpAndSettle();
     expect(find.text('نسبة حضورك'), findsOneWidget);
-    expect(find.text('موضوع بحثك'), findsOneWidget);
-    expect(find.text('دراسة حالة'), findsOneWidget);
     expect(find.textContaining(st.lastName), findsNothing);
     await shot(t, '09_portal_view');
-  });
-
-  testWidgets('research titles: enter, distribute, edit manually', (t) async {
-    Future<AppState> fixture() async {
-      final store = MemoryStore();
-      final app = AppState(store);
-      await store.replaceStudents(const [
-        Student(id: '', regNo: '100', firstName: 'أمين', lastName: 'بن عيسى', group: 'فوج 1'),
-        Student(id: '', regNo: '101', firstName: 'سارة', lastName: 'حداد', group: 'فوج 1'),
-        Student(id: '', regNo: '102', firstName: 'يوسف', lastName: 'مزيان', group: 'فوج 1'),
-        Student(id: '', regNo: '200', firstName: 'ليلى', lastName: 'بلقاسم', group: 'فوج 2'),
-        Student(id: '', regNo: '201', firstName: 'كريم', lastName: 'عمراني', group: 'فوج 2'),
-      ], replace: true);
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-      return app;
-    }
-
-    final app = (await t.runAsync(fixture))!;
-    t.view.physicalSize = const Size(1080, 2400);
-    t.view.devicePixelRatio = 2.0;
-    addTearDown(t.view.reset);
-    await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const ResearchScreen())));
-    await t.pump(const Duration(milliseconds: 100));
-    await t.enterText(find.byType(TextField).first, 'المنهج التجريبي\nالمنهج الوصفي\nدراسة حالة');
-    await t.tap(find.text('حفظ العناوين'));
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await t.pump();
-    expect(app.course.researchTitles.length, 3);
-    await t.tap(find.text('توزيع تلقائي على الأفواج'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('توزيع'));
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-    await t.pump();
-    final byReg = {for (final st in app.students) st.regNo: st.researchIndex};
-    expect(byReg, {'100': 0, '101': 1, '102': 2, '200': 0, '201': 1});
-    await t.pump(const Duration(milliseconds: 400));
-    await t.pumpAndSettle();
-    await shot(t, '06_research');
-    await t.tap(find.byType(DropdownButtonFormField<int>).first);
-    await t.pumpAndSettle();
-    await t.tap(find.text('دراسة حالة').last);
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-    await t.pump();
-    expect(app.students.firstWhere((s) => s.regNo == '100').researchIndex, 2);
   });
 }
 
@@ -457,6 +404,4 @@ class _Fake extends PortalSource {
   _Fake(this.d);
   @override
   Future<PortalData?> fetch(String code, String regNo) async => d;
-
 }
-

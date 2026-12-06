@@ -206,16 +206,6 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         ),
       ),
       Panel(
-        title: 'موضوع بحثك',
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Text(
-            (r['researchTitle'] ?? '').toString().isEmpty ? 'لم يُعيّن بعد' : r['researchTitle'].toString(),
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-          ),
-        ),
-      ),
-      Panel(
         title: 'النقاط',
         child: Column(children: [
           gradeRow('البحوث', n('research')),

@@ -118,27 +118,5 @@ class Calc {
     return out;
   }
 
-  /// Automatic research-title assignment: within each فوج, students sorted
-  /// by registration number get titles 0..T-1 in turn (round-robin), so
-  /// every student gets exactly one title and titles repeat inside the
-  /// group when its students outnumber the titles. Returns studentId ->
-  /// title index. Empty when there are no titles.
-  static Map<String, int> distributeTitles(Snapshot s) {
-    final out = <String, int>{};
-    final t = s.course.researchTitles.length;
-    if (t == 0) return out;
-    final groups = <String, List<Student>>{};
-    for (final st in s.students) {
-      groups.putIfAbsent(st.group, () => []).add(st);
-    }
-    for (final list in groups.values) {
-      list.sort((a, b) => a.regNo.compareTo(b.regNo));
-      for (var i = 0; i < list.length; i++) {
-        out[list[i].id] = i % t;
-      }
-    }
-    return out;
-  }
-
   static String fmt(double? v) => v == null ? '—' : v.toStringAsFixed(2);
 }

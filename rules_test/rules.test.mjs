@@ -46,7 +46,7 @@ test('teacher sign-up profile is accepted', async () => {
 
 test('teacher can save a student the way the app writes it', async () => {
   const d = T('t1');
-  await assertSucceeds(setDoc(doc(d, 'users/t1/students/new1'), { regNo: '35614219', firstName: 'a', lastName: 'b', group: '', email: '', phone: '', specialty: 'S', year: 'ليسانس 2', researchIndex: 2 }));
+  await assertSucceeds(setDoc(doc(d, 'users/t1/students/new1'), { regNo: '35614219', firstName: 'a', lastName: 'b', group: '', email: '', phone: '', specialty: 'S', year: 'ليسانس 2' }));
 });
 
 test('teacher cannot read another teacher roster', async () => {
