@@ -20,6 +20,7 @@ import 'package:rafiq_app/screens/login.dart';
 import 'package:rafiq_app/screens/more.dart';
 import 'package:rafiq_app/screens/portal.dart';
 import 'package:rafiq_app/screens/research.dart';
+import 'package:rafiq_app/screens/research_tabs.dart';
 import 'package:rafiq_app/screens/shell.dart';
 import 'package:rafiq_app/store.dart';
 import 'package:rafiq_app/theme.dart';
@@ -433,6 +434,9 @@ void main() {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await t.pump();
     expect(app.course.researchTitles.length, 3);
+    // Collapse the titles tile, then distribute.
+    await t.tap(find.text('العناوين'));
+    await t.pumpAndSettle();
     await t.tap(find.text('توزيع تلقائي على الأفواج'));
     await t.pumpAndSettle();
     await t.tap(find.text('توزيع'));
@@ -440,11 +444,15 @@ void main() {
     await t.pump();
     final byReg = {for (final st in app.students) st.regNo: st.researchIndex};
     expect(byReg, {'100': 0, '101': 1, '102': 2, '200': 0, '201': 1});
-    expect(find.text('ملخص التوزيع'), findsOneWidget);
-    expect(find.textContaining('معيّن: 5'), findsOneWidget);
-    expect(find.textContaining('فوج 1: 3/3'), findsOneWidget);
-    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('التوزيع'), findsOneWidget);
+    expect(find.text('معيّن: 5'), findsOneWidget);
+    expect(find.text('غير معيّن: 0'), findsOneWidget);
+    expect(find.text('3/3 معيّن'), findsOneWidget);
+    // The group tiles were created expanded (students unassigned at first
+    // build); collapse فوج 2 for a tidy view and edit inside فوج 1.
+    await t.tap(find.text('فوج 2'));
     await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 400));
     await shot(t, '06_research');
     await t.tap(find.byType(DropdownButtonFormField<int>).first);
     await t.pumpAndSettle();
@@ -492,6 +500,45 @@ void main() {
     expect(find.text('تعديلات ستُطبق: 2'), findsOneWidget);
     await t.pump(const Duration(milliseconds: 400));
     await shot(t, '06b_research_import');
+  });
+
+  testWidgets('research tabs layout option', (t) async {
+    Future<AppState> fixture() async {
+      final store = MemoryStore();
+      final app = AppState(store);
+      await store.replaceStudents(const [
+        Student(id: '', regNo: '100', firstName: 'أمين', lastName: 'بن عيسى', group: 'فوج 1'),
+        Student(id: '', regNo: '101', firstName: 'سارة', lastName: 'حداد', group: 'فوج 1'),
+        Student(id: '', regNo: '102', firstName: 'يوسف', lastName: 'مزيان', group: 'فوج 1'),
+        Student(id: '', regNo: '200', firstName: 'ليلى', lastName: 'بلقاسم', group: 'فوج 2'),
+        Student(id: '', regNo: '201', firstName: 'كريم', lastName: 'عمراني', group: 'فوج 2'),
+      ], replace: true);
+      await store.saveCourse(app.course.copyWith(researchTitles: const ['المنهج التجريبي', 'المنهج الوصفي', 'دراسة حالة']));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      return app;
+    }
+
+    final app = (await t.runAsync(fixture))!;
+    await t.runAsync(() async {
+      final snap = await app.store.watch().first;
+      final plan = Calc.distributeTitles(snap);
+      for (final st in snap.students) {
+        await app.store.saveStudent(st.copyWith(researchIndex: plan[st.id]!));
+      }
+    });
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.0;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const ResearchTabsScreen())));
+    await t.pumpAndSettle();
+    expect(find.text('معيّن: 5'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, '07_research_tabs_dist');
+    await t.tap(find.text('الأفواج'));
+    await t.pumpAndSettle();
+    expect(find.byType(DropdownButtonFormField<int>), findsNWidgets(5));
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, '07b_research_tabs_groups');
   });
 }
 
