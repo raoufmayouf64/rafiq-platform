@@ -36,6 +36,7 @@ class Student {
   final String year;
   final String email;
   final String phone;
+  final int researchIndex; // index into Course.researchTitles, -1 = none
 
   const Student({
     required this.id,
@@ -47,7 +48,21 @@ class Student {
     this.year = '',
     this.email = '',
     this.phone = '',
+    this.researchIndex = -1,
   });
+
+  Student copyWith({int? researchIndex}) => Student(
+        id: id,
+        regNo: regNo,
+        firstName: firstName,
+        lastName: lastName,
+        group: group,
+        specialty: specialty,
+        year: year,
+        email: email,
+        phone: phone,
+        researchIndex: researchIndex ?? this.researchIndex,
+      );
 
   String get fullName => '$lastName $firstName'.trim();
 
@@ -87,6 +102,7 @@ class Student {
         'year': year,
         'email': email,
         'phone': phone,
+        'researchIndex': researchIndex,
       };
 
   factory Student.fromMap(String id, Map<String, dynamic> m) => Student(
@@ -99,6 +115,7 @@ class Student {
         year: (m['year'] ?? '').toString(),
         email: (m['email'] ?? '').toString(),
         phone: (m['phone'] ?? '').toString(),
+        researchIndex: (m['researchIndex'] as num?)?.toInt() ?? -1,
       );
 }
 
@@ -189,6 +206,7 @@ class Course {
   final List<String> axes;
   final List<Announcement> announcements;
   final String portalCode;
+  final List<String> researchTitles;
 
   const Course({
     this.name = 'اسم المقياس',
@@ -203,6 +221,7 @@ class Course {
     this.axes = const [],
     this.announcements = const [],
     this.portalCode = '',
+    this.researchTitles = const [],
   });
 
   Course copyWith({
@@ -218,6 +237,7 @@ class Course {
     List<String>? axes,
     List<Announcement>? announcements,
     String? portalCode,
+    List<String>? researchTitles,
   }) =>
       Course(
         name: name ?? this.name,
@@ -232,6 +252,7 @@ class Course {
         axes: axes ?? this.axes,
         announcements: announcements ?? this.announcements,
         portalCode: portalCode ?? this.portalCode,
+        researchTitles: researchTitles ?? this.researchTitles,
       );
 
   Map<String, dynamic> toMap() => {
@@ -247,6 +268,7 @@ class Course {
         'axes': axes,
         'announcements': announcements.map((a) => a.toMap()).toList(),
         'portalCode': portalCode,
+        'researchTitles': researchTitles,
       };
 
   factory Course.fromMap(Map<String, dynamic> m) => Course(
@@ -266,6 +288,9 @@ class Course {
             .map((e) => Announcement.fromMap(Map<String, dynamic>.from(e as Map)))
             .toList(),
         portalCode: (m['portalCode'] ?? '').toString(),
+        researchTitles: ((m['researchTitles'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(),
       );
 }
 

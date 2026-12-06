@@ -162,6 +162,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       year: yr.text.trim(),
                       email: email.text.trim(),
                       phone: phone.text.trim(),
+                      researchIndex: st?.researchIndex ?? -1,
                     );
                     Navigator.pop(c);
                     // Don't await the server ack here: on a slow connection

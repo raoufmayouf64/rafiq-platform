@@ -25,6 +25,9 @@ Map<String, dynamic> portalRecord(Snapshot s, Student st) {
     'participation': g.participation,
     'attendancePoints': Calc.attendancePoints(s, st.id),
     'average': Calc.average(s, st.id),
+    'researchTitle': st.researchIndex >= 0 && st.researchIndex < s.course.researchTitles.length
+        ? s.course.researchTitles[st.researchIndex]
+        : null,
   };
 }
 
@@ -102,7 +105,8 @@ class MemoryStore implements DataStore {
         specialty: st.specialty,
         year: st.year,
         email: st.email,
-        phone: st.phone));
+        phone: st.phone,
+        researchIndex: st.researchIndex));
     list.sort((a, b) => a.regNo.compareTo(b.regNo));
     _emit(_with(students: list));
   }
@@ -143,7 +147,8 @@ class MemoryStore implements DataStore {
           lastName: st.lastName,
           group: st.group,
           specialty: st.specialty,
-          year: st.year));
+          year: st.year,
+          researchIndex: st.researchIndex));
     }
     base.sort((a, b) => a.regNo.compareTo(b.regNo));
     _emit(_with(

@@ -177,4 +177,28 @@ void main() {
       expect(s2.grades, isEmpty);
     });
   });
+test('distributeTitles assigns titles round-robin within each group', () {
+  final s = Snapshot(
+    course: const Course(researchTitles: ['t1', 't2', 't3']),
+    students: const [
+      Student(id: 'a1', regNo: '3', firstName: 'x', lastName: 'x', group: 'فوج 1'),
+      Student(id: 'a2', regNo: '1', firstName: 'x', lastName: 'x', group: 'فوج 1'),
+      Student(id: 'a3', regNo: '2', firstName: 'x', lastName: 'x', group: 'فوج 1'),
+      Student(id: 'a4', regNo: '4', firstName: 'x', lastName: 'x', group: 'فوج 1'),
+      Student(id: 'b1', regNo: '9', firstName: 'x', lastName: 'x', group: 'فوج 2'),
+      Student(id: 'b2', regNo: '8', firstName: 'x', lastName: 'x', group: 'فوج 2'),
+    ],
+    sessions: const [], attendance: const {}, grades: const {},
+  );
+  final plan = Calc.distributeTitles(s);
+  expect(plan['a2'], 0);
+  expect(plan['a3'], 1);
+  expect(plan['a1'], 2);
+  expect(plan['a4'], 0);
+  expect(plan['b2'], 0);
+  expect(plan['b1'], 1);
+  expect(Calc.distributeTitles(make()), isEmpty);
+});
+
 }
+

@@ -9,6 +9,7 @@ import '../excel_io.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'research.dart';
 
 typedef SignOut = Future<void> Function();
 
@@ -27,6 +28,13 @@ class MoreScreen extends StatelessWidget {
           title: const Text('التعريف بالمقياس'),
           trailing: const Icon(Icons.chevron_left),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CourseScreen())),
+        ),
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.assignment_outlined, color: AppColors.primary),
+          title: const Text('مواضيع البحوث'),
+          trailing: const Icon(Icons.chevron_left),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ResearchScreen())),
         ),
         const Divider(),
         ListTile(
