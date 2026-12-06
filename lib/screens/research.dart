@@ -1,13 +1,8 @@
-import 'dart:async';
-import 'dart:io';
-
-import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
 import '../calc.dart';
-import '../excel_io.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -63,35 +58,6 @@ class _ResearchScreenState extends State<ResearchScreen> {
     }
   }
 
-  Future<void> _import(BuildContext context, AppState app) async {
-    final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['xlsx']);
-    if (f == null || f.path == null) return;
-    final p = parseResearch(await File(f.path!).readAsBytes(), app.snap);
-    if (!context.mounted) return;
-    if (p.assigns.isEmpty) {
-      toast(context, p.problems.isEmpty
-          ? 'لم أجد تعيينات في الملف. الصيغة: «رقم التسجيل» ثم «العنوان».'
-          : p.problems.first);
-      return;
-    }
-    final ok = await showDialog<bool>(context: context, builder: (_) => ResearchPreview(p: p));
-    if (ok != true || !context.mounted) return;
-    final byId = {for (final st in app.students) st.id: st};
-    final changed = p.assigns.where((a) => a.changed).toList();
-    if (changed.isEmpty) {
-      toast(context, 'لا جديد في الملف، التعيينات مطابقة.');
-      return;
-    }
-    toast(context, 'تم استيراد التعيينات: ${changed.length} تعديلاً');
-    unawaited(Future.wait([
-      for (final a in changed)
-        app.store.saveStudent(byId[a.studentId]!.copyWith(researchIndex: a.researchIndex)),
-    ]).catchError((Object e) {
-      if (context.mounted) toast(context, 'تعذر حفظ بعض التعديلات على الخادم ($e)');
-      return <void>[];
-    }));
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -108,28 +74,8 @@ class _ResearchScreenState extends State<ResearchScreen> {
     for (final list in groups.values) {
       list.sort((a, b) => a.regNo.compareTo(b.regNo));
     }
-    bool assigned(Student st) => st.researchIndex >= 0 && st.researchIndex < titles.length;
-    final assignedCount = app.students.where(assigned).length;
-    final perTitle = List<int>.filled(titles.length, 0);
-    for (final st in app.students) {
-      if (assigned(st)) perTitle[st.researchIndex]++;
-    }
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('مواضيع البحوث'),
-        actions: [
-          IconButton(
-            tooltip: 'استيراد Excel',
-            icon: const Icon(Icons.upload_file_outlined),
-            onPressed: titles.isEmpty || app.students.isEmpty ? null : () => _import(context, app),
-          ),
-          IconButton(
-            tooltip: 'تصدير Excel',
-            icon: const Icon(Icons.download_outlined),
-            onPressed: app.students.isEmpty ? null : () => shareBytes(researchXlsx(app.snap), 'research_topics.xlsx'),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('مواضيع البحوث')),
       body: ListView(padding: const EdgeInsets.all(14), children: [
         Panel(
           title: 'العناوين',
@@ -166,50 +112,12 @@ class _ResearchScreenState extends State<ResearchScreen> {
           style: TextStyle(color: AppColors.muted, fontSize: 12),
         ),
         const SizedBox(height: 10),
-        if (app.students.isNotEmpty)
-          Panel(
-            title: 'ملخص التوزيع',
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Wrap(spacing: 8, runSpacing: 6, children: [
-                _StatChip('معيّن: $assignedCount', AppColors.good),
-                _StatChip(
-                  'غير معيّن: ${app.students.length - assignedCount}',
-                  assignedCount == app.students.length ? AppColors.muted : AppColors.warn,
-                ),
-                for (final g in groupNames)
-                  _StatChip(
-                    '${g.isEmpty ? 'بلا فوج' : g}: ${groups[g]!.where(assigned).length}/${groups[g]!.length}',
-                    AppColors.primary,
-                  ),
-              ]),
-              if (titles.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                const Divider(),
-                const SizedBox(height: 6),
-                for (var i = 0; i < titles.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(children: [
-                      Expanded(
-                        child: Text(titles[i], overflow: TextOverflow.ellipsis, maxLines: 1,
-                            style: const TextStyle(fontSize: 13)),
-                      ),
-                      Text('${perTitle[i]}',
-                          style: numStyle(
-                              size: 13,
-                              color: perTitle[i] == 0 ? AppColors.muted : AppColors.text,
-                              weight: FontWeight.w700)),
-                    ]),
-                  ),
-              ],
-            ]),
-          ),
         if (app.students.isEmpty)
           const EmptyState(icon: Icons.groups_outlined, text: 'أضف الطلبة أولاً من تبويب «الطلبة».')
         else
           for (final g in groupNames)
             Panel(
-              title: '${g.isEmpty ? 'بلا فوج' : g} · ${groups[g]!.where(assigned).length}/${groups[g]!.length}',
+              title: g.isEmpty ? 'بلا فوج' : g,
               child: Column(children: [
                 for (final st in groups[g]!)
                   Padding(
@@ -249,65 +157,6 @@ class _ResearchScreenState extends State<ResearchScreen> {
               ]),
             ),
       ]),
-    );
-  }
-}
-
-class _StatChip extends StatelessWidget {
-  final String label;
-  final Color color;
-  const _StatChip(this.label, this.color);
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withValues(alpha: 0.35)),
-        ),
-        child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color)),
-      );
-}
-
-/// Preview of a parsed research-assignments import: what matches, what
-/// changes, and what was skipped, before anything is written.
-class ResearchPreview extends StatelessWidget {
-  final ResearchParse p;
-  const ResearchPreview({super.key, required this.p});
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('استيراد تعيينات البحوث'),
-      content: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('طلبة مطابقون: ${p.matchedStudents}'),
-          Text('أسطر فيها عنوان: ${p.rowsWithTitle}'),
-          Text('تعديلات ستُطبق: ${p.changedCells}',
-              style: const TextStyle(fontWeight: FontWeight.w700)),
-          if (p.problems.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            const Text('ملاحظات:', style: TextStyle(color: AppColors.muted, fontSize: 13)),
-            const SizedBox(height: 4),
-            for (final pr in p.problems.take(6))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 3),
-                child: Text(pr, style: const TextStyle(fontSize: 12, color: AppColors.warn)),
-              ),
-            if (p.problems.length > 6)
-              Text('و ${p.problems.length - 6} ملاحظات أخرى',
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-          ],
-        ]),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
-        FilledButton(
-          onPressed: p.changedCells == 0 ? null : () => Navigator.pop(context, true),
-          child: const Text('تطبيق'),
-        ),
-      ],
     );
   }
 }

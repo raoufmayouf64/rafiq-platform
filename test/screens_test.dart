@@ -423,7 +423,7 @@ void main() {
     }
 
     final app = (await t.runAsync(fixture))!;
-    t.view.physicalSize = const Size(1080, 2600);
+    t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.0;
     addTearDown(t.view.reset);
     await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const ResearchScreen())));
@@ -440,9 +440,6 @@ void main() {
     await t.pump();
     final byReg = {for (final st in app.students) st.regNo: st.researchIndex};
     expect(byReg, {'100': 0, '101': 1, '102': 2, '200': 0, '201': 1});
-    expect(find.text('ملخص التوزيع'), findsOneWidget);
-    expect(find.textContaining('معيّن: 5'), findsOneWidget);
-    expect(find.textContaining('فوج 1: 3/3'), findsOneWidget);
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
     await shot(t, '06_research');
@@ -452,46 +449,6 @@ void main() {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
     await t.pump();
     expect(app.students.firstWhere((s) => s.regNo == '100').researchIndex, 2);
-
-    // Export round-trip: the app's own export parses with zero changes.
-    final p0 = parseResearch(researchXlsx(app.snap), app.snap);
-    expect(p0.matchedStudents, 5);
-    expect(p0.rowsWithTitle, 5);
-    expect(p0.problems, isEmpty);
-    expect(p0.changedCells, 0);
-
-    // A hand-edited file: one change, one clear, one unknown student, one unknown title.
-    final book = Excel.createExcel();
-    final sheet = book[book.getDefaultSheet()!];
-    sheet.appendRow([TextCellValue('الفوج'), TextCellValue('رقم التسجيل'), TextCellValue('الطالب'), TextCellValue('العنوان')]);
-    sheet.appendRow([TextCellValue('فوج 1'), TextCellValue('100'), TextCellValue('أمين بن عيسى'), TextCellValue('المنهج الوصفي')]);
-    sheet.appendRow([TextCellValue('فوج 9'), TextCellValue('999999'), TextCellValue('مجهول'), TextCellValue('المنهج الوصفي')]);
-    sheet.appendRow([TextCellValue('فوج 1'), TextCellValue('101'), TextCellValue('سارة حداد'), TextCellValue('عنوان غير موجود')]);
-    sheet.appendRow([TextCellValue('فوج 1'), TextCellValue('102'), TextCellValue('يوسف مزيان'), TextCellValue('')]);
-    sheet.appendRow([TextCellValue('فوج 2'), TextCellValue('200'), TextCellValue('ليلى بلقاسم'), TextCellValue('المنهج التجريبي')]);
-    final p1 = parseResearch(Uint8List.fromList(book.encode()!), app.snap);
-    expect(p1.matchedStudents, 4);
-    expect(p1.rowsWithTitle, 3);
-    expect(p1.changedCells, 2);
-    expect(p1.problems.length, 2);
-    await t.runAsync(() async {
-      final byId = {for (final st in app.students) st.id: st};
-      for (final a in p1.assigns.where((a) => a.changed)) {
-        await app.store.saveStudent(byId[a.studentId]!.copyWith(researchIndex: a.researchIndex));
-      }
-    });
-    await t.pump();
-    expect(app.students.firstWhere((s) => s.regNo == '100').researchIndex, 1);
-    expect(app.students.firstWhere((s) => s.regNo == '102').researchIndex, -1);
-
-    // Preview dialog shows the counts and the problems before applying.
-    final ctx = t.element(find.text('مواضيع البحوث'));
-    unawaited(showDialog<bool>(context: ctx, builder: (_) => ResearchPreview(p: p1)));
-    await t.pumpAndSettle();
-    expect(find.text('استيراد تعيينات البحوث'), findsOneWidget);
-    expect(find.text('تعديلات ستُطبق: 2'), findsOneWidget);
-    await t.pump(const Duration(milliseconds: 400));
-    await shot(t, '06b_research_import');
   });
 }
 
