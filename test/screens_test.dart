@@ -402,6 +402,27 @@ void main() {
     expect(find.textContaining(st.lastName), findsNothing);
     await shot(t, '09_portal_view');
   });
+
+  testWidgets('teacher drawer: open, navigate, entries', (t) async {
+    final app = (await t.runAsync(seeded))!;
+    await pumpShell(t, app, 0);
+    await shot(t, '10_home_closed');
+    // Open via the AppBar hamburger (right side in RTL).
+    await t.tap(find.byIcon(Icons.menu));
+    await t.pumpAndSettle();
+    expect(find.text('الرفيق'), findsOneWidget);
+    expect(find.text('teacher@example.com'), findsOneWidget);
+    for (final label in ['الرئيسية', 'الطلبة', 'الحضور', 'النقاط', 'التعريف بالمقياس', 'الإعدادات', 'تسجيل الخروج']) {
+      expect(find.text(label), findsWidgets, reason: label);
+    }
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, '10b_drawer_open');
+    // Navigate to الطلبة from the drawer.
+    await t.tap(find.descendant(of: find.byType(Drawer), matching: find.text('الطلبة')));
+    await t.pumpAndSettle();
+    expect(find.byType(Drawer), findsNothing); // drawer closed
+    expect(find.text('بن عيسى أمين'), findsOneWidget); // students roster showing
+  });
 }
 
 class _Fake extends PortalSource {

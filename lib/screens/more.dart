@@ -15,11 +15,13 @@ typedef SignOut = Future<void> Function();
 class MoreScreen extends StatelessWidget {
   final SignOut? onSignOut;
   final String? email;
-  const MoreScreen({super.key, this.onSignOut, this.email});
+  final Widget? drawer;
+  const MoreScreen({super.key, this.onSignOut, this.email, this.drawer});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      drawer: drawer,
       appBar: AppBar(title: const Text('المزيد')),
       body: ListView(children: [
         ListTile(

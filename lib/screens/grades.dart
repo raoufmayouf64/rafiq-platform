@@ -9,7 +9,8 @@ import '../theme.dart';
 import '../widgets.dart';
 
 class GradesScreen extends StatefulWidget {
-  const GradesScreen({super.key});
+  final Widget? drawer;
+  const GradesScreen({super.key, this.drawer});
   @override
   State<GradesScreen> createState() => _GradesScreenState();
 }
@@ -100,6 +101,7 @@ class _GradesScreenState extends State<GradesScreen> {
       list.sort((a, b) => (Calc.average(s, b.id) ?? -1).compareTo(Calc.average(s, a.id) ?? -1));
     }
     return Scaffold(
+      drawer: widget.drawer,
       appBar: AppBar(
         title: const Text('النقاط والمعدلات'),
         actions: [

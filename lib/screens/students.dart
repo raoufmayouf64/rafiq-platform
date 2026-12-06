@@ -13,7 +13,8 @@ import '../theme.dart';
 import '../widgets.dart';
 
 class StudentsScreen extends StatefulWidget {
-  const StudentsScreen({super.key});
+  final Widget? drawer;
+  const StudentsScreen({super.key, this.drawer});
   @override
   State<StudentsScreen> createState() => _StudentsScreenState();
 }
@@ -194,6 +195,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
       return s.fullName.contains(q) || s.regNo.contains(q);
     }).toList();
     return Scaffold(
+      drawer: widget.drawer,
       appBar: AppBar(
         title: const Text('الطلبة'),
         actions: [

@@ -33,7 +33,8 @@ Color _fg(AttStatus s) => switch (s) {
     };
 
 class AttendanceScreen extends StatelessWidget {
-  const AttendanceScreen({super.key});
+  final Widget? drawer;
+  const AttendanceScreen({super.key, this.drawer});
 
   Future<void> _addSession(BuildContext context, AppState app) async {
     final d = await showDatePicker(
@@ -110,6 +111,7 @@ class AttendanceScreen extends StatelessWidget {
     final app = context.watch<AppState>();
     final s = app.snap;
     return Scaffold(
+      drawer: drawer,
       appBar: AppBar(
         title: const Text('سجل الحضور'),
         actions: [
