@@ -12,42 +12,6 @@ import '../widgets.dart';
 
 typedef SignOut = Future<void> Function();
 
-class MoreScreen extends StatelessWidget {
-  final SignOut? onSignOut;
-  final String? email;
-  final Widget? drawer;
-  const MoreScreen({super.key, this.onSignOut, this.email, this.drawer});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      drawer: drawer,
-      appBar: AppBar(title: const Text('المزيد')),
-      body: ListView(children: [
-        ListTile(
-          leading: const Icon(Icons.menu_book_outlined, color: AppColors.primary),
-          title: const Text('التعريف بالمقياس'),
-          trailing: const Icon(Icons.chevron_left),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CourseScreen())),
-        ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.settings_outlined, color: AppColors.primary),
-          title: const Text('الإعدادات'),
-          trailing: const Icon(Icons.chevron_left),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(onSignOut: onSignOut))),
-        ),
-        const Divider(),
-        if (email != null)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(email!, style: numStyle(size: 13, color: AppColors.muted)),
-          ),
-      ]),
-    );
-  }
-}
-
 class CourseScreen extends StatelessWidget {
   const CourseScreen({super.key});
 

@@ -20,11 +20,25 @@ Map<String, dynamic> portalRecord(Snapshot s, Student st) {
     'attendanceRate': Calc.attendanceRate(s, st.id),
     'sessions': sessions,
     'research': g.research,
+    'researchInfo': _researchInfo(s, st.id),
     'exam1': g.exam1,
     'exam2': g.exam2,
     'participation': g.participation,
     'attendancePoints': Calc.attendancePoints(s, st.id),
     'average': Calc.average(s, st.id),
+  };
+}
+
+
+Map<String, dynamic>? _researchInfo(Snapshot s, String studentId) {
+  final r = Calc.researchOfStudent(s, studentId);
+  if (r == null || !(r.notified || r.mark != null)) return null;
+  return {
+    'notified': r.notified,
+    'title': r.title,
+    'due': r.due,
+    'status': r.status.name,
+    'mark': r.mark,
   };
 }
 

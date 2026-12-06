@@ -5,6 +5,7 @@ import 'attendance.dart';
 import 'dashboard.dart';
 import 'grades.dart';
 import 'more.dart';
+import 'research_mgmt.dart';
 import 'students.dart';
 
 class TeacherShell extends StatefulWidget {
@@ -38,7 +39,6 @@ class _TeacherShellState extends State<TeacherShell> {
       StudentsScreen(drawer: _drawer(1)),
       AttendanceScreen(drawer: _drawer(2)),
       GradesScreen(drawer: _drawer(3)),
-      MoreScreen(onSignOut: widget.onSignOut, email: widget.email, drawer: _drawer(-1)),
     ];
     return Scaffold(
       body: IndexedStack(index: index, children: pages),
@@ -50,7 +50,6 @@ class _TeacherShellState extends State<TeacherShell> {
           NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups), label: 'الطلبة'),
           NavigationDestination(icon: Icon(Icons.fact_check_outlined), selectedIcon: Icon(Icons.fact_check), label: 'الحضور'),
           NavigationDestination(icon: Icon(Icons.grade_outlined), selectedIcon: Icon(Icons.grade), label: 'النقاط'),
-          NavigationDestination(icon: Icon(Icons.more_horiz), selectedIcon: Icon(Icons.more_horiz), label: 'المزيد'),
         ],
       ),
     );
@@ -63,7 +62,7 @@ class _TeacherShellState extends State<TeacherShell> {
 class TeacherDrawer extends StatelessWidget {
   final String? email;
   final SignOut? onSignOut;
-  final int current; // selected tab 0..3, -1 when opened from المزيد
+  final int current; // selected tab 0..3
   final ValueChanged<int> onSelectTab;
   const TeacherDrawer({
     super.key,
@@ -119,6 +118,9 @@ class TeacherDrawer extends StatelessWidget {
               ],
             ]),
           ),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
             child: Column(children: [
@@ -129,6 +131,14 @@ class TeacherDrawer extends StatelessWidget {
             ]),
           ),
           const Divider(),
+          ListTile(
+            leading: const Icon(Icons.assignment_outlined, color: AppColors.primary),
+            title: const Text('إدارة البحوث'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const ResearchMgmtScreen()));
+            },
+          ),
           ListTile(
             leading: const Icon(Icons.menu_book_outlined, color: AppColors.primary),
             title: const Text('التعريف بالمقياس'),
@@ -145,7 +155,9 @@ class TeacherDrawer extends StatelessWidget {
               Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(onSignOut: onSignOut)));
             },
           ),
-          const Spacer(),
+              ]),
+            ),
+          ),
           const Divider(),
           if (onSignOut != null)
             ListTile(

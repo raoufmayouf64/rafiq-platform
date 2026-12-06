@@ -1,0 +1,728 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../app_state.dart';
+import '../calc.dart';
+import '../excel_io.dart';
+import '../models.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+const _grad = LinearGradient(
+  colors: [Color(0xFF06639E), Color(0xFF0A7BA6), Color(0xFF1AB5A0)],
+  begin: Alignment.topRight,
+  end: Alignment.bottomLeft,
+);
+
+String fmtDueShort(String d) {
+  if (d.length != 10) return d;
+  return '${d.substring(8, 10)}/${d.substring(5, 7)}/${d.substring(0, 4)}';
+}
+
+BoxDecoration softCard({double radius = 18}) => BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(radius),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+          blurRadius: 14,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    );
+
+Widget statusPill(ResStatus s) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: statusColorOf(s).withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(s.label,
+          style: TextStyle(
+              color: statusColorOf(s), fontSize: 12, fontWeight: FontWeight.w700)),
+    );
+
+/// Research management. A progress card on top, quick actions, then one
+/// compact expandable card per research, grouped by فوج. Marks entered here
+/// (/6) flow directly into the students' grades.
+class ResearchMgmtScreen extends StatefulWidget {
+  const ResearchMgmtScreen({super.key});
+  @override
+  State<ResearchMgmtScreen> createState() => _ResearchMgmtScreenState();
+}
+
+class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
+  String? expandedId;
+
+  List<String> _groups(AppState app) {
+    final g = <String>{
+      for (final st in app.students)
+        if (st.group.trim().isNotEmpty) st.group.trim()
+    }.toList()
+      ..sort();
+    return g;
+  }
+
+  Future<void> _titles(AppState app) async {
+    final c = TextEditingController(text: app.course.researchTitles.join('\n'));
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('عناوين البحوث', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          const Text('اكتب كل عنوان في سطر. التوزيع التلقائي يوزعها على أفواجك.',
+              style: TextStyle(color: AppColors.muted, fontSize: 13)),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('titles-field'),
+            controller: c,
+            minLines: 5,
+            maxLines: 9,
+            decoration: const InputDecoration(hintText: 'عنوان في كل سطر'),
+          ),
+          const SizedBox(height: 14),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            const SizedBox(width: 8),
+            FilledButton(
+              key: const ValueKey('titles-save'),
+              onPressed: () {
+                final list = c.text
+                    .split('\n')
+                    .map((e) => e.trim())
+                    .where((e) => e.isNotEmpty)
+                    .toList();
+                app.store.saveCourse(app.course.copyWith(researchTitles: list));
+                Navigator.pop(ctx);
+                toast(context, 'تم حفظ ${list.length} عنوان');
+              },
+              child: const Text('حفظ'),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _distribute(AppState app) async {
+    if (app.course.researchTitles.isEmpty) {
+      toast(context, 'أضف عناوين البحوث أولاً');
+      await _titles(app);
+      return;
+    }
+    if (app.students.isEmpty) {
+      toast(context, 'لا يوجد طلبة لتوزيع العناوين عليهم');
+      return;
+    }
+    final ok = await confirmDialog(
+        context,
+        'توزيع ${app.course.researchTitles.length} عنوان على كل الأفواج تلقائياً؟ '
+        'البحوث التي بدأت أو قُيِّمت تبقى كما هي، وغيرها يُعاد توزيعها.',
+        ok: 'وزّع');
+    if (!ok || !mounted) return;
+    final list = Calc.distributeResearches(app.snap);
+    app.store.saveCourse(app.course.copyWith(researches: list));
+    toast(context, 'تم التوزيع، يمكنك تعديل أي بحث يدوياً');
+  }
+
+  Future<void> _notify(AppState app) async {
+    final withTeam = app.course.researches.where((r) => r.studentIds.isNotEmpty).toList();
+    if (withTeam.isEmpty) {
+      toast(context, 'لا توجد بحوث لإرسالها');
+      return;
+    }
+    final groups = _groups(app).where((g) => withTeam.any((r) => r.group == g)).toList();
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text('إرسال إشعار بالعناوين', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text('يظهر لكل طالب عنوان بحثه في بوابته.',
+                style: TextStyle(color: AppColors.muted, fontSize: 13)),
+          ),
+          ListTile(
+            key: const ValueKey('notify-all'),
+            leading: const Icon(Icons.send_outlined, color: AppColors.primary),
+            title: Text('كل الأفواج (${withTeam.length} بحث)'),
+            onTap: () => Navigator.pop(ctx, '*'),
+          ),
+          for (final g in groups)
+            ListTile(
+              key: ValueKey('notify-$g'),
+              leading: const Icon(Icons.groups_outlined, color: AppColors.primary),
+              title: Text('$g (${withTeam.where((r) => r.group == g).length} بحث)'),
+              onTap: () => Navigator.pop(ctx, g),
+            ),
+        ]),
+      ),
+    );
+    if (pick == null || !mounted) return;
+    final list = [
+      for (final r in app.course.researches)
+        (r.studentIds.isNotEmpty && (pick == '*' || r.group == pick))
+            ? r.copyWith(notified: true)
+            : r
+    ];
+    final course = app.course.copyWith(researches: list);
+    app.store.saveCourse(course);
+    try {
+      final n = await app.store.syncPortal(Snapshot(
+        course: course,
+        students: app.snap.students,
+        sessions: app.snap.sessions,
+        attendance: app.snap.attendance,
+        grades: app.snap.grades,
+      ));
+      if (!mounted) return;
+      toast(context, 'تم إرسال العناوين إلى $n طالب');
+    } catch (_) {
+      if (!mounted) return;
+      toast(context, 'تم الحفظ. فعّل بوابة الطلبة من الإعدادات ليصل الإشعار');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final rs = app.course.researches;
+    final groups = <String>{
+      ..._groups(app),
+      for (final r in rs)
+        if (r.group.trim().isNotEmpty) r.group.trim()
+    }.where((g) => rs.any((r) => r.group.trim() == g)).toList()
+      ..sort();
+    final done = rs.where((r) => r.status == ResStatus.submitted || r.status == ResStatus.graded).length;
+    final progress = rs.isEmpty ? 0.0 : done / rs.length;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF6F9FB),
+      appBar: AppBar(
+        title: const Text('إدارة البحوث'),
+        actions: [
+          IconButton(
+            tooltip: 'تصدير Excel',
+            icon: const Icon(Icons.file_download_outlined),
+            onPressed: () => shareBytes(researchesXlsx(app.snap), 'researches.xlsx'),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _editResearch(context, app, _groups(app)),
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
+        label: const Text('بحث جديد'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(gradient: _grad, borderRadius: BorderRadius.circular(22)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('نسبة الإنجاز', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                    const SizedBox(height: 4),
+                    Text('${(progress * 100).round()}%',
+                        style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text('$done من ${rs.length}',
+                      style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+                  const Text('سُلّم أو قُيِّم', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                ]),
+              ]),
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 7,
+                  backgroundColor: Colors.white.withValues(alpha: 0.25),
+                  valueColor: const AlwaysStoppedAnimation(Colors.white),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(children: [
+                for (final st in ResStatus.values) ...[
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(children: [
+                        Text('${rs.where((r) => r.status == st).length}',
+                            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+                        Text(st.label, style: const TextStyle(color: Colors.white70, fontSize: 10.5)),
+                      ]),
+                    ),
+                  ),
+                  if (st != ResStatus.values.last) const SizedBox(width: 8),
+                ],
+              ]),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            _action(const ValueKey('act-titles'), Icons.list_alt_outlined, 'عناوين البحوث',
+                () => _titles(app)),
+            _action(const ValueKey('act-distribute'), Icons.auto_awesome_outlined, 'توزيع تلقائي',
+                () => _distribute(app)),
+            _action(const ValueKey('act-notify'), Icons.notifications_active_outlined,
+                'إرسال إشعار بالعناوين', () => _notify(app)),
+          ]),
+          if (rs.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: EmptyState(
+                icon: Icons.assignment_outlined,
+                text: 'لا توجد بحوث بعد.\nأضف العناوين ثم اختر توزيع تلقائي، أو أضف بحثاً يدوياً.',
+              ),
+            ),
+          for (final g in groups) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
+              child: Row(children: [
+                Text(g, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                const SizedBox(width: 8),
+                Text('${rs.where((r) => r.group.trim() == g).length}',
+                    style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+              ]),
+            ),
+            for (final r in rs.where((r) => r.group.trim() == g))
+              _ResearchRow(
+                key: ValueKey('row-${r.id}'),
+                research: r,
+                open: expandedId == r.id,
+                onToggle: () => setState(() => expandedId = expandedId == r.id ? null : r.id),
+                groups: _groups(app),
+              ),
+          ],
+          if (rs.any((r) => r.group.trim().isEmpty)) ...[
+            const Padding(
+              padding: EdgeInsets.fromLTRB(4, 22, 4, 10),
+              child: Text('بدون فوج', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+            for (final r in rs.where((r) => r.group.trim().isEmpty))
+              _ResearchRow(
+                key: ValueKey('row-${r.id}'),
+                research: r,
+                open: expandedId == r.id,
+                onToggle: () => setState(() => expandedId = expandedId == r.id ? null : r.id),
+                groups: _groups(app),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _action(Key key, IconData icon, String label, VoidCallback onTap) => OutlinedButton.icon(
+        key: key,
+        onPressed: onTap,
+        icon: Icon(icon, size: 18),
+        label: Text(label),
+        style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: AppColors.primary,
+          side: const BorderSide(color: AppColors.border),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        ),
+      );
+}
+
+class _ResearchRow extends StatefulWidget {
+  final Research research;
+  final bool open;
+  final VoidCallback onToggle;
+  final List<String> groups;
+  const _ResearchRow({super.key, required this.research, required this.open, required this.onToggle, required this.groups});
+
+  @override
+  State<_ResearchRow> createState() => _ResearchRowState();
+}
+
+class _ResearchRowState extends State<_ResearchRow> {
+  late final TextEditingController markCtl;
+
+  @override
+  void initState() {
+    super.initState();
+    final m = widget.research.mark;
+    markCtl = TextEditingController(
+        text: m == null ? '' : (m == m.roundToDouble() ? m.toInt().toString() : '$m'));
+  }
+
+  @override
+  void dispose() {
+    markCtl.dispose();
+    super.dispose();
+  }
+
+  void _saveMark(AppState app) {
+    final t = markCtl.text.trim().replaceAll(',', '.');
+    final v = t.isEmpty ? null : double.tryParse(t);
+    if (t.isNotEmpty && (v == null || v < 0 || v > 6)) {
+      toast(context, 'العلامة بين 0 و 6');
+      return;
+    }
+    final r = widget.research;
+    final updated = r.copyWith(mark: v, status: v != null ? ResStatus.graded : r.status);
+    app.store.saveCourse(app.course.copyWith(researches: [
+      for (final x in app.course.researches) x.id == r.id ? updated : x
+    ]));
+    for (final sid in r.studentIds) {
+      final g = app.snap.grades[sid] ?? const ManualGrades();
+      app.store.saveGrades(sid, g.copyWith(research: v));
+    }
+    toast(context, v == null ? 'تم مسح العلامة' : 'تم حفظ العلامة وتمريرها إلى النقاط');
+  }
+
+  void _setStatus(AppState app, ResStatus s) {
+    final r = widget.research;
+    app.store.saveCourse(app.course.copyWith(researches: [
+      for (final x in app.course.researches) x.id == r.id ? r.copyWith(status: s) : x
+    ]));
+  }
+
+  Future<void> _delete(AppState app) async {
+    final ok = await confirmDialog(context, 'حذف بحث «${widget.research.title}»؟', ok: 'حذف', danger: true);
+    if (!ok || !mounted) return;
+    app.store.saveCourse(app.course.copyWith(researches: [
+      for (final x in app.course.researches)
+        if (x.id != widget.research.id) x
+    ]));
+    toast(context, 'تم حذف البحث');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.read<AppState>();
+    final r = widget.research;
+    final open = widget.open;
+    final byId = {for (final st in app.students) st.id: st};
+    final team = r.studentIds.map((id) => byId[id]?.fullName ?? '').where((n) => n.isNotEmpty).toList();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: softCard(radius: 16),
+      child: Column(children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: widget.onToggle,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(color: statusColorOf(r.status), shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(r.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 3),
+                  Text(
+                    [
+                      if (team.isNotEmpty) team.length == 1 ? team.first : 'فريق من ${team.length}',
+                      if (r.due.isNotEmpty) 'التسليم ${fmtDueShort(r.due)}',
+                    ].join(' · '),
+                    style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+                  ),
+                ]),
+              ),
+              if (r.notified)
+                const Padding(
+                  padding: EdgeInsetsDirectional.only(end: 6),
+                  child: Icon(Icons.mark_email_read_outlined, size: 18, color: AppColors.good),
+                ),
+              statusPill(r.status),
+              const SizedBox(width: 6),
+              Icon(open ? Icons.expand_less : Icons.expand_more, color: AppColors.muted, size: 22),
+            ]),
+          ),
+        ),
+        if (open) ...[
+          const Divider(height: 1, color: AppColors.border),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (team.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text('الفريق: ${team.join('، ')}',
+                      style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                ),
+              const Text('الحالة',
+                  style: TextStyle(fontSize: 12.5, color: AppColors.muted, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final s in ResStatus.values)
+                  GestureDetector(
+                    key: ValueKey('st-${r.id}-${s.name}'),
+                    onTap: () => _setStatus(app, s),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: s == r.status ? statusColorOf(s).withValues(alpha: 0.12) : Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: s == r.status ? statusColorOf(s) : AppColors.border),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (s == r.status) ...[
+                          Icon(Icons.check, size: 14, color: statusColorOf(s)),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(s.label,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: s == r.status ? statusColorOf(s) : AppColors.muted,
+                            )),
+                      ]),
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                SizedBox(
+                  width: 104,
+                  child: TextField(
+                    key: ValueKey('mark-${r.id}'),
+                    controller: markCtl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      hintText: 'العلامة',
+                      suffixText: '/6',
+                      isDense: true,
+                      filled: true,
+                      fillColor: const Color(0xFFF6F9FB),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  key: ValueKey('save-mark-${r.id}'),
+                  onPressed: () => _saveMark(app),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('حفظ'),
+                ),
+                const Spacer(),
+                IconButton(
+                    tooltip: 'تعديل',
+                    onPressed: () => _editResearch(context, app, widget.groups, existing: r),
+                    icon: const Icon(Icons.edit_outlined, size: 20)),
+                IconButton(
+                    tooltip: 'حذف',
+                    onPressed: () => _delete(app),
+                    icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.bad)),
+              ]),
+            ]),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+/// Add or edit a research in a bottom sheet.
+Future<void> _editResearch(BuildContext context, AppState app, List<String> groups,
+    {Research? existing}) async {
+  final titleCtl = TextEditingController(text: existing?.title ?? '');
+  String group = existing?.group ?? (groups.isNotEmpty ? groups.first : '');
+  ResStatus status = existing?.status ?? ResStatus.notStarted;
+  String due = existing?.due ?? '';
+  final selected = <String>{...?existing?.studentIds};
+  final key = GlobalKey<FormState>();
+
+  await showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.surface,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheet) {
+        final teamStudents = [
+          for (final st in app.students)
+            if (st.group.trim() == group) st,
+        ];
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+              16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: Form(
+            key: key,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(existing == null ? 'بحث جديد' : 'تعديل البحث',
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: titleCtl,
+                    decoration:
+                        const InputDecoration(labelText: 'عنوان البحث'),
+                    validator: (v) =>
+                        (v ?? '').trim().isEmpty ? 'أدخل العنوان' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('group-$group'),
+                    initialValue: group.isEmpty ? null : group,
+                    decoration: const InputDecoration(labelText: 'الفوج'),
+                    items: [
+                      for (final g in groups)
+                        DropdownMenuItem(value: g, child: Text(g)),
+                    ],
+                    onChanged: (g) => setSheet(() {
+                      group = g ?? group;
+                      selected.removeWhere(
+                          (id) => !teamStudents.any((st) => st.id == id));
+                    }),
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text('الفريق (طالب واحد أو أكثر)',
+                        style: TextStyle(
+                            color: AppColors.muted,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600)),
+                  ),
+                  if (teamStudents.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Text('لا يوجد طلبة في هذا الفوج',
+                          style: TextStyle(
+                              color: AppColors.muted, fontSize: 13)),
+                    )
+                  else
+                    for (final st in teamStudents)
+                      CheckboxListTile(
+                        key: ValueKey('pick-${st.id}'),
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(st.fullName,
+                            style: const TextStyle(fontSize: 14)),
+                        value: selected.contains(st.id),
+                        onChanged: (v) => setSheet(() => v == true
+                            ? selected.add(st.id)
+                            : selected.remove(st.id)),
+                      ),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('due-pick'),
+                        icon: const Icon(Icons.event, size: 18),
+                        label: Text(due.isEmpty
+                            ? 'تاريخ التسليم (اختياري)'
+                            : 'التسليم: $due'),
+                        onPressed: () async {
+                          final now = DateTime.now();
+                          final d = await showDatePicker(
+                            context: ctx,
+                            initialDate: now,
+                            firstDate: DateTime(now.year - 1),
+                            lastDate: DateTime(now.year + 2),
+                          );
+                          if (d != null) {
+                            setSheet(() => due =
+                                '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}');
+                          }
+                        },
+                      ),
+                    ),
+                    if (due.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      IconButton(
+                        tooltip: 'مسح التاريخ',
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () => setSheet(() => due = ''),
+                      ),
+                    ],
+                  ]),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<ResStatus>(
+                    key: ValueKey('sheet-status-$status'),
+                    initialValue: status,
+                    decoration: const InputDecoration(labelText: 'الحالة'),
+                    items: [
+                      for (final s in ResStatus.values)
+                        DropdownMenuItem(value: s, child: Text(s.label)),
+                    ],
+                    onChanged: (s) => setSheet(() => status = s ?? status),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('إلغاء'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      key: const ValueKey('save-research'),
+                      onPressed: () async {
+                        if (!key.currentState!.validate()) return;
+                        final base = existing ??
+                            Research(
+                              id: 'r${DateTime.now().microsecondsSinceEpoch}',
+                              title: '',
+                            );
+                        final updated = base.copyWith(
+                          title: titleCtl.text.trim(),
+                          group: group,
+                          studentIds: selected.toList(),
+                          due: due,
+                          status: status,
+                        );
+                        final list = [
+                          for (final x in app.course.researches)
+                            if (existing == null || x.id != existing.id) x,
+                          updated,
+                        ];
+                        app.store
+                            .saveCourse(app.course.copyWith(researches: list));
+                        if (ctx.mounted) {
+                          Navigator.pop(ctx);
+                          toast(
+                              context,
+                              existing == null
+                                  ? 'تمت إضافة البحث'
+                                  : 'تم حفظ التعديل');
+                        }
+                      },
+                      child: Text(existing == null ? 'إضافة' : 'حفظ'),
+                    ),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}

@@ -6,6 +6,7 @@ import '../calc.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'research_mgmt.dart' show softCard, statusPill, fmtDueShort;
 
 /// Reads the PII-free projection written by the teacher. Only `get` is allowed
 /// by the security rules, so a student can fetch exactly one record.
@@ -205,6 +206,54 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
               style: TextStyle(color: statusColor(label), fontWeight: FontWeight.w700)),
         ),
       ),
+      if (r['researchInfo'] != null)
+        Builder(builder: (_) {
+          final info = Map<String, dynamic>.from(r['researchInfo'] as Map);
+          final st = ResStatusX.parse((info['status'] ?? '').toString());
+          final mark = (info['mark'] as num?)?.toDouble();
+          final due = (info['due'] ?? '').toString();
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: softCard(radius: 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (info['notified'] == true)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(children: [
+                    const Icon(Icons.notifications_active_outlined, size: 16, color: AppColors.primary),
+                    const SizedBox(width: 6),
+                    const Expanded(
+                      child: Text('أرسل لك الأستاذ عنوان بحثك',
+                          style: TextStyle(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    ),
+                  ]),
+                ),
+              const Text('بحثك',
+                  style: TextStyle(color: AppColors.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Text('${info['title'] ?? ''}',
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              Row(children: [
+                statusPill(st),
+                const SizedBox(width: 10),
+                if (due.isNotEmpty)
+                  Text('التسليم: ${fmtDueShort(due)}',
+                      style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                const Spacer(),
+                if (mark != null)
+                  Text('${mark == mark.roundToDouble() ? mark.toInt() : mark.toStringAsFixed(2)} من 6',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary)),
+              ]),
+            ]),
+          );
+        }),
       Panel(
         title: 'النقاط',
         child: Column(children: [

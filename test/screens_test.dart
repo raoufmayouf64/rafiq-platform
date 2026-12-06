@@ -19,6 +19,7 @@ import 'package:rafiq_app/screens/attendance.dart';
 import 'package:rafiq_app/screens/login.dart';
 import 'package:rafiq_app/screens/more.dart';
 import 'package:rafiq_app/screens/portal.dart';
+import 'package:rafiq_app/screens/research_mgmt.dart';
 import 'package:rafiq_app/screens/shell.dart';
 import 'package:rafiq_app/store.dart';
 import 'package:rafiq_app/theme.dart';
@@ -374,11 +375,9 @@ void main() {
     await t.pump();
     expect(find.text('k7m2xq4p'), findsOneWidget);
     await shot(t, '07_settings');
-    await pumpShell(t, app, 4);
-    expect(find.text('التعريف بالمقياس'), findsOneWidget);
-    expect(find.text('مواضيع البحوث'), findsNothing);
-    await t.pump(const Duration(milliseconds: 400));
-    await shot(t, '07b_more');
+    await pumpShell(t, app, 0);
+    expect(find.text('المزيد'), findsNothing); // no More tab any more
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
   });
 
   testWidgets('student portal form and view', (t) async {
@@ -422,6 +421,201 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(Drawer), findsNothing); // drawer closed
     expect(find.text('بن عيسى أمين'), findsOneWidget); // students roster showing
+  });
+
+  Future<void> pumpResearch(WidgetTester t, AppState app) async {
+    t.view.physicalSize = const Size(1080, 2600);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(host(ChangeNotifierProvider.value(
+        value: app, child: const ResearchMgmtScreen())));
+    await t.pump(const Duration(milliseconds: 400));
+  }
+
+  Future<void> settle(WidgetTester t) async {
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('research management: design A, mark flows to grades, add', (t) async {
+    final app = (await t.runAsync(seeded))!;
+    await t.runAsync(() async {
+      final s = app.snap;
+      final g1 = s.students.where((x) => x.group == 'فوج 1').toList();
+      final g2 = s.students.where((x) => x.group == 'فوج 2').toList();
+      await app.store.saveCourse(s.course.copyWith(researches: [
+        Research(id: 'r1', title: 'المنهج التجريبي في التعليم', group: 'فوج 1',
+            studentIds: [g1[0].id, g1[1].id], due: '2026-12-20', status: ResStatus.inProgress),
+        Research(id: 'r2', title: 'دراسة حالة مؤسسة ناشئة', group: 'فوج 1',
+            studentIds: [g1[2].id], due: '2026-12-18', status: ResStatus.submitted),
+        Research(id: 'r3', title: 'المنهج الوصفي التحليلي', group: 'فوج 2',
+            studentIds: [g2[0].id, g2[1].id, g2[2].id], due: '2026-12-22',
+            status: ResStatus.graded, mark: 4.5),
+        Research(id: 'r4', title: 'قياس رضا الطلبة', group: 'فوج 2',
+            studentIds: [g2[3].id], status: ResStatus.notStarted),
+      ]));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    });
+    await pumpResearch(t, app);
+    expect(find.text('50%'), findsOneWidget);
+    expect(find.text('2 من 4'), findsOneWidget);
+    expect(find.text('توزيع تلقائي'), findsOneWidget);
+    expect(find.text('إرسال إشعار بالعناوين'), findsOneWidget);
+    expect(find.text('المنهج التجريبي في التعليم'), findsOneWidget);
+    expect(find.text('فريق من 2 · التسليم 20/12/2026'), findsOneWidget);
+    await shot(t, '11_research_mgmt');
+
+    // Expand the solo row, enter a mark: flows to grades and sets graded.
+    final solo = app.snap.students.where((x) => x.group == 'فوج 1').toList()[2];
+    await t.tap(find.text('دراسة حالة مؤسسة ناشئة'));
+    await t.pumpAndSettle();
+    await shot(t, '11a_research_expanded');
+    await t.enterText(find.byKey(const ValueKey('mark-r2')), '5');
+    await t.tap(find.byKey(const ValueKey('save-mark-r2')));
+    await settle(t);
+    expect(app.snap.grades[solo.id]!.research, 5.0);
+    final r2 = app.course.researches.firstWhere((x) => x.id == 'r2');
+    expect(r2.mark, 5.0);
+    expect(r2.status, ResStatus.graded);
+
+    // Out-of-range mark is rejected.
+    await t.enterText(find.byKey(const ValueKey('mark-r2')), '7');
+    await t.tap(find.byKey(const ValueKey('save-mark-r2')));
+    await t.pumpAndSettle();
+    expect(find.text('العلامة بين 0 و 6'), findsOneWidget);
+    expect(app.course.researches.firstWhere((x) => x.id == 'r2').mark, 5.0);
+
+    // Status chip tap.
+    await t.tap(find.byKey(const ValueKey('st-r2-submitted')));
+    await settle(t);
+    expect(app.course.researches.firstWhere((x) => x.id == 'r2').status, ResStatus.submitted);
+
+    // Add dialog.
+    await t.tap(find.text('بحث جديد'));
+    await t.pumpAndSettle();
+    expect(find.text('عنوان البحث'), findsOneWidget);
+    await t.enterText(
+        find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextFormField)),
+        'بحث ميداني جديد');
+    final g1ids = app.snap.students.where((x) => x.group == 'فوج 1').toList();
+    await t.tap(find.byKey(ValueKey('pick-${g1ids[4].id}')));
+    await t.pump();
+    await shot(t, '11b_research_add');
+    await t.ensureVisible(find.byKey(const ValueKey('save-research')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('save-research')));
+    await settle(t);
+    expect(app.course.researches.length, 5);
+    expect(app.course.researches.last.studentIds, [g1ids[4].id]);
+
+    final book = Excel.decodeBytes(researchesXlsx(app.snap));
+    expect(book.tables.values.first.rows.length, 5 + 1);
+  });
+
+  testWidgets('research titles, auto distribution across groups, notice', (t) async {
+    final app = (await t.runAsync(seeded))!;
+    await pumpResearch(t, app);
+    // Distribute with no titles asks for titles first.
+    await t.tap(find.byKey(const ValueKey('act-distribute')));
+    await t.pumpAndSettle();
+    expect(find.text('عناوين البحوث'), findsWidgets);
+    await t.enterText(find.byKey(const ValueKey('titles-field')),
+        'العنوان الأول\nالعنوان الثاني\nالعنوان الثالث');
+    await t.tap(find.byKey(const ValueKey('titles-save')));
+    await settle(t);
+    expect(app.course.researchTitles.length, 3);
+    // Distribute.
+    await t.tap(find.byKey(const ValueKey('act-distribute')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('وزّع'));
+    await settle(t);
+    final rs = app.course.researches;
+    final students = app.snap.students;
+    expect(rs.length, students.length);
+    expect(rs.every((r) => r.studentIds.length == 1), isTrue);
+    // Round robin by registration number within each فوج.
+    for (final g in ['فوج 1', 'فوج 2']) {
+      final list = students.where((x) => x.group == g).toList()
+        ..sort((a, b) => a.regNo.compareTo(b.regNo));
+      for (var i = 0; i < list.length; i++) {
+        final r = rs.firstWhere((x) => x.studentIds.first == list[i].id);
+        expect(r.title, app.course.researchTitles[i % 3], reason: '$g $i');
+        expect(r.group, g);
+      }
+    }
+    // Re-running keeps graded work and does not duplicate.
+    await t.runAsync(() async {
+      final first = app.course.researches.first;
+      await app.store.saveCourse(app.course.copyWith(researches: [
+        for (final r in app.course.researches)
+          r.id == first.id ? r.copyWith(mark: 4.0, status: ResStatus.graded) : r
+      ]));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    });
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('act-distribute')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('وزّع'));
+    await settle(t);
+    expect(app.course.researches.length, students.length);
+    expect(app.course.researches.where((r) => r.mark == 4.0).length, 1);
+    await shot(t, '11d_research_distributed');
+
+    // Notice: per group. Portal records only show the title once sent.
+    expect(app.course.researches.any((r) => r.notified), isFalse);
+    await t.tap(find.byKey(const ValueKey('act-notify')));
+    await t.pumpAndSettle();
+    await shot(t, '11e_research_notify_sheet');
+    await t.tap(find.byKey(const ValueKey('notify-فوج 1')));
+    await settle(t);
+    expect(app.course.researches.where((r) => r.group == 'فوج 1').every((r) => r.notified), isTrue);
+    expect(app.course.researches.where((r) => r.group == 'فوج 2').any((r) => r.notified), isFalse);
+    final s1 = students.firstWhere((x) => x.group == 'فوج 1');
+    final s2 = students.where((x) => x.group == 'فوج 2').toList()[1];
+    expect(portalRecord(app.snap, s1)['researchInfo'], isNotNull);
+    expect(portalRecord(app.snap, s2)['researchInfo'], isNull);
+    expect(portalRecord(app.snap, s1)['researchInfo']['notified'], isTrue);
+  });
+
+  testWidgets('student portal shows the research card', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    final app = (await t.runAsync(seeded))!;
+    final st = app.snap.students[0];
+    await t.runAsync(() async {
+      final mate = app.snap.students[1];
+      await app.store.saveCourse(app.snap.course.copyWith(researches: [
+        Research(
+          id: 'r1',
+          title: 'المنهج التجريبي في التعليم',
+          group: 'فوج 1',
+          studentIds: [st.id, mate.id],
+          due: '2026-12-20',
+          status: ResStatus.graded,
+          mark: 4.5,
+          notified: true,
+        ),
+      ]));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    });
+    final rec = portalRecord(app.snap, st);
+    final data = PortalData(
+        course: 'منهجية البحث العلمي',
+        announcements: app.snap.course.announcements,
+        record: rec);
+    await t.pumpWidget(host(StudentPortalScreen(source: _Fake(data))));
+    await t.enterText(find.byType(TextField).at(0), 'k7m2xq4p');
+    await t.enterText(find.byType(TextField).at(1), st.regNo);
+    await t.tap(find.text('عرض نتائجي'));
+    await t.pumpAndSettle();
+    expect(find.text('بحثك'), findsOneWidget);
+    expect(find.text('المنهج التجريبي في التعليم'), findsOneWidget);
+    expect(find.text('مُقيَّم'), findsOneWidget);
+    expect(find.text('التسليم: 20/12/2026'), findsOneWidget);
+    expect(find.textContaining('من 6'), findsOneWidget);
+    expect(find.text('أرسل لك الأستاذ عنوان بحثك'), findsOneWidget);
+    await shot(t, '11c_portal_research');
   });
 }
 

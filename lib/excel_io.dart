@@ -233,6 +233,45 @@ Uint8List gradesXlsx(Snapshot s) {
   return _encode(book);
 }
 
+
+Uint8List researchesXlsx(Snapshot s) {
+  final book = Excel.createExcel();
+  final sheet = book[book.getDefaultSheet()!];
+  sheet.appendRow([
+    for (final h in [
+      'الفوج', 'عنوان البحث', 'الطلبة', 'تاريخ التسليم', 'الحالة', 'العلامة /6'
+    ])
+      TextCellValue(h)
+  ]);
+  final byId = {for (final st in s.students) st.id: st};
+  String fmtDue(String d) {
+    if (d.length != 10) return d;
+    return '${d.substring(8, 10)}/${d.substring(5, 7)}/${d.substring(0, 4)}';
+  }
+  final sorted = [...s.course.researches]
+    ..sort((a, b) {
+      final g = a.group.compareTo(b.group);
+      return g != 0 ? g : a.title.compareTo(b.title);
+    });
+  for (final r in sorted) {
+    final team = r.studentIds
+        .map((id) => byId[id]?.fullName ?? '')
+        .where((n) => n.isNotEmpty)
+        .join('، ');
+    sheet.appendRow([
+      TextCellValue(r.group),
+      TextCellValue(r.title),
+      TextCellValue(team),
+      TextCellValue(fmtDue(r.due)),
+      TextCellValue(r.status.label),
+      r.mark == null
+          ? TextCellValue('')
+          : DoubleCellValue(double.parse(r.mark!.toStringAsFixed(2))),
+    ]);
+  }
+  return _encode(book);
+}
+
 /// Saves bytes to a temp file and opens the system share sheet.
 Future<void> shareBytes(Uint8List bytes, String filename) async {
   final dir = await getTemporaryDirectory();

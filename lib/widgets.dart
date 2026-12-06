@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'models.dart';
+
 import 'theme.dart';
 
 class Panel extends StatelessWidget {
@@ -170,4 +172,11 @@ Color statusColor(String label) => switch (label) {
       'استدراك' || 'غائب' || 'منقطع' => AppColors.bad,
       'متأخر' || 'مبرر' => AppColors.warn,
       _ => AppColors.muted,
+    };
+
+Color statusColorOf(ResStatus s) => switch (s) {
+      ResStatus.notStarted => AppColors.muted,
+      ResStatus.inProgress => AppColors.primary,
+      ResStatus.submitted => AppColors.warn,
+      ResStatus.graded => AppColors.good,
     };

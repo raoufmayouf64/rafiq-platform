@@ -119,4 +119,45 @@ class Calc {
   }
 
   static String fmt(double? v) => v == null ? '—' : v.toStringAsFixed(2);
+  /// Automatic title distribution. Returns the new research list: assignments
+  /// already started or graded are kept; every other student gets one
+  /// individual research, titles handed out in turn within each فوج (sorted
+  /// by registration number) so groups get the same even spread.
+  static List<Research> distributeResearches(Snapshot s, {int Function()? seed}) {
+    final titles = s.course.researchTitles;
+    if (titles.isEmpty) return s.course.researches;
+    final kept = [
+      for (final r in s.course.researches)
+        if (r.status != ResStatus.notStarted || r.mark != null) r
+    ];
+    final taken = {for (final r in kept) ...r.studentIds};
+    final groups = <String, List<Student>>{};
+    for (final st in s.students) {
+      groups.putIfAbsent(st.group.trim(), () => []).add(st);
+    }
+    final keys = groups.keys.toList()..sort();
+    final out = [...kept];
+    var n = 0;
+    for (final g in keys) {
+      final list = groups[g]!..sort((a, b) => a.regNo.compareTo(b.regNo));
+      for (var i = 0; i < list.length; i++) {
+        if (taken.contains(list[i].id)) continue;
+        out.add(Research(
+          id: 'a${DateTime.now().microsecondsSinceEpoch}_${n++}',
+          title: titles[i % titles.length],
+          group: g,
+          studentIds: [list[i].id],
+        ));
+      }
+    }
+    return out;
+  }
+
+  /// The research a student belongs to, or null.
+  static Research? researchOfStudent(Snapshot s, String studentId) {
+    for (final r in s.course.researches) {
+      if (r.studentIds.contains(studentId)) return r;
+    }
+    return null;
+  }
 }

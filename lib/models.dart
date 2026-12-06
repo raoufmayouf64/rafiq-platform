@@ -176,6 +176,88 @@ class Announcement {
       Announcement((m['text'] ?? '').toString(), (m['date'] ?? '').toString());
 }
 
+
+/// Workflow status of one research assignment.
+enum ResStatus { notStarted, inProgress, submitted, graded }
+
+extension ResStatusX on ResStatus {
+  String get label =>
+      const ['لم يبدأ', 'قيد الإنجاز', 'سُلّم', 'مُقيَّم'][index];
+
+  static ResStatus parse(String v) => ResStatus.values
+      .firstWhere((s) => s.name == v, orElse: () => ResStatus.notStarted);
+}
+
+/// One research assignment inside a فوج: a title, a team (one student or a
+/// group), an optional due date, a workflow status, and its mark out of 6.
+class Research {
+  final String id;
+  final String title;
+  final String group;
+  final List<String> studentIds;
+  final String due; // yyyy-mm-dd or ''
+  final ResStatus status;
+  final double? mark; // out of 6
+  final bool notified; // title sent to the student's portal
+
+  const Research({
+    required this.id,
+    required this.title,
+    this.group = '',
+    this.studentIds = const [],
+    this.due = '',
+    this.status = ResStatus.notStarted,
+    this.mark,
+    this.notified = false,
+  });
+
+  Research copyWith({
+    String? title,
+    String? group,
+    List<String>? studentIds,
+    String? due,
+    ResStatus? status,
+    Object? mark = _keep,
+    bool? notified,
+  }) =>
+      Research(
+        id: id,
+        title: title ?? this.title,
+        group: group ?? this.group,
+        studentIds: studentIds ?? this.studentIds,
+        due: due ?? this.due,
+        status: status ?? this.status,
+        mark: identical(mark, _keep) ? this.mark : mark as double?,
+        notified: notified ?? this.notified,
+      );
+
+  static const Object _keep = Object();
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'title': title,
+        'group': group,
+        'studentIds': studentIds,
+        'due': due,
+        'status': status.name,
+        'mark': mark,
+        'notified': notified,
+      };
+
+  factory Research.fromMap(Map<String, dynamic> m) => Research(
+        id: (m['id'] ?? '').toString(),
+        title: (m['title'] ?? '').toString(),
+        group: (m['group'] ?? '').toString(),
+        studentIds: ((m['studentIds'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(),
+        due: (m['due'] ?? '').toString(),
+        status: ResStatusX.parse((m['status'] ?? '').toString()),
+        mark: (m['mark'] as num?)?.toDouble(),
+        notified: m['notified'] == true,
+      );
+}
+
 class Course {
   final String name;
   final String level;
@@ -188,6 +270,8 @@ class Course {
   final List<String> objectives;
   final List<String> axes;
   final List<Announcement> announcements;
+  final List<Research> researches;
+  final List<String> researchTitles;
   final String portalCode;
 
   const Course({
@@ -202,6 +286,8 @@ class Course {
     this.objectives = const [],
     this.axes = const [],
     this.announcements = const [],
+    this.researches = const [],
+    this.researchTitles = const [],
     this.portalCode = '',
   });
 
@@ -217,6 +303,8 @@ class Course {
     List<String>? objectives,
     List<String>? axes,
     List<Announcement>? announcements,
+    List<Research>? researches,
+    List<String>? researchTitles,
     String? portalCode,
   }) =>
       Course(
@@ -231,6 +319,8 @@ class Course {
         objectives: objectives ?? this.objectives,
         axes: axes ?? this.axes,
         announcements: announcements ?? this.announcements,
+        researches: researches ?? this.researches,
+        researchTitles: researchTitles ?? this.researchTitles,
         portalCode: portalCode ?? this.portalCode,
       );
 
@@ -246,6 +336,8 @@ class Course {
         'objectives': objectives,
         'axes': axes,
         'announcements': announcements.map((a) => a.toMap()).toList(),
+        'researches': researches.map((r) => r.toMap()).toList(),
+        'researchTitles': researchTitles,
         'portalCode': portalCode,
       };
 
@@ -264,6 +356,12 @@ class Course {
         axes: ((m['axes'] as List?) ?? const []).map((e) => e.toString()).toList(),
         announcements: ((m['announcements'] as List?) ?? const [])
             .map((e) => Announcement.fromMap(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        researches: ((m['researches'] as List?) ?? const [])
+            .map((e) => Research.fromMap(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        researchTitles: ((m['researchTitles'] as List?) ?? const [])
+            .map((e) => e.toString())
             .toList(),
         portalCode: (m['portalCode'] ?? '').toString(),
       );
