@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'sample.dart';
+import 'package:rafiq_app/main.dart' show profileGate, ProfileGate;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rafiq_app/app_state.dart';
@@ -157,6 +158,14 @@ void main() {
     await choose('المقياس', 'منهجية البحث العلمي');
     await choose('الفوج', 'فوج 1');
     await shot(t, '01c_signup_student');
+  });
+
+  test('profile gate: no endless spinner for an account without profile', () {
+    expect(profileGate(loading: true, hasProfile: false), ProfileGate.loading);
+    expect(profileGate(loading: false, hasProfile: false, accountAge: const Duration(seconds: 5)), ProfileGate.loading);
+    expect(profileGate(loading: false, hasProfile: false, accountAge: const Duration(days: 40)), ProfileGate.missing);
+    expect(profileGate(loading: false, hasProfile: false), ProfileGate.missing);
+    expect(profileGate(loading: false, hasProfile: true), ProfileGate.ok);
   });
 
   test('matching keys', () {

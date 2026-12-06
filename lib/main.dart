@@ -37,6 +37,20 @@ class RafiqApp extends StatelessWidget {
   }
 }
 
+enum ProfileGate { loading, missing, ok }
+
+/// Decides what to show while the profile (accounts/{uid}) loads. A brand-new
+/// account gets a short grace period because the profile is written just after
+/// the sign-up call returns. After that a missing profile is a real problem
+/// (for example a session left over from the first version), so say so
+/// instead of spinning forever.
+ProfileGate profileGate({required bool loading, required bool hasProfile, Duration? accountAge}) {
+  if (hasProfile) return ProfileGate.ok;
+  if (loading) return ProfileGate.loading;
+  if (accountAge != null && accountAge < const Duration(seconds: 45)) return ProfileGate.loading;
+  return ProfileGate.missing;
+}
+
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
   @override
@@ -82,7 +96,20 @@ class _AuthGateState extends State<AuthGate> {
           builder: (c, acc) {
             final a = acc.data;
             if (acc.hasError) return _notice('تعذر قراءة الحساب. تحقق من الاتصال ثم أعد المحاولة.');
-            if (a == null || a.role.isEmpty) return _waiting(signOut: true);
+            final created = user.metadata.creationTime;
+            switch (profileGate(
+              loading: acc.connectionState == ConnectionState.waiting,
+              hasProfile: a != null && a.role.isNotEmpty,
+              accountAge: created == null ? null : DateTime.now().difference(created),
+            )) {
+              case ProfileGate.loading:
+                return _waiting();
+              case ProfileGate.missing:
+                return _notice('هذا الحساب ليس له ملف في النسخة الجديدة (ربما سُجّل بجوجل في النسخة القديمة). سجّل الخروج ثم أنشئ حساباً جديداً بالبريد وكلمة السر.');
+              case ProfileGate.ok:
+                break;
+            }
+            if (a == null) return _waiting();
             if (!user.emailVerified) {
               return VerifyEmailScreen(service: service, email: user.email ?? '');
             }
