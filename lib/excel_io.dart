@@ -37,6 +37,123 @@ List<Student> parseStudents(Uint8List bytes) {
   return out;
 }
 
+/// One attendance cell parsed from a register file.
+class RegisterCell {
+  final String studentId;
+  final String sessionId;
+  final AttStatus status;
+  final bool changed;
+  const RegisterCell(this.studentId, this.sessionId, this.status, this.changed);
+}
+
+/// Result of parsing an attendance register .xlsx against the current data.
+class RegisterParse {
+  final List<RegisterCell> cells;
+  final List<String> problems;
+  final int matchedStudents;
+  final int matchedSessions;
+  final int filledCells;
+  final int changedCells;
+  const RegisterParse({
+    required this.cells,
+    required this.problems,
+    required this.matchedStudents,
+    required this.matchedSessions,
+    required this.filledCells,
+    required this.changedCells,
+  });
+}
+
+String _digits(String v) {
+  const ar = '٠١٢٣٤٥٦٧٨٩';
+  final b = StringBuffer();
+  for (final ch in v.split('')) {
+    final i = ar.indexOf(ch);
+    b.write(i >= 0 ? '$i' : ch);
+  }
+  return b.toString();
+}
+
+AttStatus? _statusOf(String v) {
+  final t = v.trim();
+  for (final st in AttStatus.values) {
+    if (t == st.label || t == st.short || t.toLowerCase() == st.name) return st;
+  }
+  return null;
+}
+
+/// Parses an attendance register .xlsx in the export format: a header row
+/// with 'حصة N' columns, then one row per student keyed by registration
+/// number, cells holding a status label (حاضر، غائب، متأخر، مبرر، منقطع).
+/// Empty cells are left unchanged. Nothing is written here; the caller
+/// previews and applies.
+RegisterParse parseRegister(Uint8List bytes, Snapshot s) {
+  final problems = <String>[];
+  final cells = <RegisterCell>[];
+  var matchedStudents = 0, matchedSessions = 0, filledCells = 0;
+  final book = Excel.decodeBytes(bytes);
+  if (book.tables.isEmpty || book.tables.values.first.rows.length < 2) {
+    problems.add('الملف فارغ أو بلا صفوف.');
+    return RegisterParse(cells: cells, problems: problems, matchedStudents: 0,
+        matchedSessions: 0, filledCells: 0, changedCells: 0);
+  }
+  final sheet = book.tables.values.first;
+  final byReg = {for (final st in s.students) st.regNo.trim(): st};
+  final byNumber = {for (final x in s.sessions) x.number: x};
+
+  // Header: map column index to a session.
+  final colSession = <int, Session>{};
+  final header = sheet.rows.first;
+  for (var c = 0; c < header.length; c++) {
+    final h = _digits(_cell(header[c])).replaceAll(' ', '');
+    final m = RegExp(r'^(?:حصة|ح)?(\d+)$').firstMatch(h);
+    if (m == null) continue;
+    final x = byNumber[int.parse(m.group(1)!)];
+    if (x != null) {
+      colSession[c] = x;
+      matchedSessions++;
+    } else {
+      problems.add('عمود «حصة ${m.group(1)}» بلا حصة مطابقة في التطبيق، تم تجاهله.');
+    }
+  }
+  if (colSession.isEmpty) {
+    problems.add('لم أجد أعمدة حصص («حصة 1»، «حصة 2»…).');
+  }
+
+  for (var r = 1; r < sheet.rows.length; r++) {
+    final row = sheet.rows[r];
+    var reg = row.isNotEmpty ? _cell(row[0]) : '';
+    if (reg.endsWith('.0')) reg = reg.substring(0, reg.length - 2);
+    if (reg.isEmpty) continue;
+    final st = byReg[reg];
+    if (st == null) {
+      problems.add('سطر ${r + 1}: رقم التسجيل «$reg» غير موجود في قائمة الطلبة.');
+      continue;
+    }
+    matchedStudents++;
+    for (final e in colSession.entries) {
+      if (e.key >= row.length) continue;
+      final v = _cell(row[e.key]);
+      if (v.isEmpty) continue;
+      filledCells++;
+      final status = _statusOf(v);
+      if (status == null) {
+        problems.add('سطر ${r + 1}، حصة ${e.value.number}: قيمة غير مفهومة «$v».');
+        continue;
+      }
+      cells.add(RegisterCell(st.id, e.value.id, status, status != Calc.statusOf(s, st.id, e.value.id)));
+    }
+  }
+  return RegisterParse(
+    cells: cells,
+    problems: problems,
+    matchedStudents: matchedStudents,
+    matchedSessions: matchedSessions,
+    filledCells: filledCells,
+    changedCells: cells.where((c) => c.changed).length,
+  );
+}
+
 Uint8List _encode(Excel book) {
   final bytes = book.encode();
   return Uint8List.fromList(bytes ?? const []);

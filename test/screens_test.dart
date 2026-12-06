@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
+import 'package:excel/excel.dart';
 import 'package:flutter/rendering.dart';
 
 import 'package:flutter/services.dart';
@@ -9,8 +11,11 @@ import 'package:rafiq_app/main.dart' show profileGate, ProfileGate;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rafiq_app/app_state.dart';
+import 'package:rafiq_app/calc.dart';
+import 'package:rafiq_app/excel_io.dart';
 import 'package:rafiq_app/models.dart';
 import 'package:rafiq_app/auth_service.dart';
+import 'package:rafiq_app/screens/attendance.dart';
 import 'package:rafiq_app/screens/login.dart';
 import 'package:rafiq_app/screens/more.dart';
 import 'package:rafiq_app/screens/portal.dart';
@@ -252,6 +257,53 @@ void main() {
     await t.pump(const Duration(milliseconds: 50));
     expect(app.snap.attendance.isNotEmpty, isTrue);
     await shot(t, '04_attendance');
+  });
+
+  testWidgets('attendance register Excel import: parse, preview, apply', (t) async {
+    final app = (await t.runAsync(seeded))!;
+    final snap = app.snap;
+    // Round trip: the app's own export parses cleanly with zero changes.
+    final p0 = parseRegister(attendanceXlsx(snap), snap);
+    expect(p0.matchedStudents, snap.students.length);
+    expect(p0.matchedSessions, snap.sessions.length);
+    expect(p0.problems, isEmpty);
+    expect(p0.changedCells, 0);
+
+    // A hand-edited file: one changed status, one bad value, one unknown student.
+    final st0 = snap.students.first;
+    final x0 = snap.sessions.first;
+    final cur = Calc.statusOf(snap, st0.id, x0.id);
+    final newStatus = cur == AttStatus.present ? AttStatus.absent : AttStatus.present;
+    final book = Excel.createExcel();
+    final sheet = book[book.getDefaultSheet()!];
+    sheet.appendRow([TextCellValue('رقم التسجيل'), TextCellValue('الاسم الكامل'), TextCellValue('حصة 1')]);
+    sheet.appendRow([TextCellValue(st0.regNo), TextCellValue(st0.fullName), TextCellValue(newStatus.label)]);
+    sheet.appendRow([TextCellValue('999999'), TextCellValue('مجهول'), TextCellValue('حاضر')]);
+    sheet.appendRow([TextCellValue(snap.students[1].regNo), TextCellValue('x'), TextCellValue('xyz')]);
+    final p1 = parseRegister(Uint8List.fromList(book.encode()!), snap);
+    expect(p1.matchedStudents, 2);
+    expect(p1.matchedSessions, 1);
+    expect(p1.changedCells, 1);
+    expect(p1.problems.length, 2);
+
+    // Apply the changed cells through the store.
+    await t.runAsync(() async {
+      for (final c in p1.cells.where((c) => c.changed)) {
+        await app.store.setAttendance(c.studentId, c.sessionId, c.status);
+      }
+    });
+    await t.pump();
+    expect(Calc.statusOf(app.snap, st0.id, x0.id), newStatus);
+
+    // Preview dialog shows the counts and the problems before applying.
+    await pumpShell(t, app, 2);
+    final ctx = t.element(find.text('سجل الحضور'));
+    unawaited(showDialog<bool>(context: ctx, builder: (_) => RegisterPreview(p: p1)));
+    await t.pumpAndSettle();
+    expect(find.text('استيراد سجل الحضور'), findsOneWidget);
+    expect(find.text('تعديلات ستُطبق: 1'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, '04b_register_import');
   });
 
   testWidgets('grades list and editor rejects out-of-range', (t) async {

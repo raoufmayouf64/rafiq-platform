@@ -37,13 +37,18 @@ class AppState extends ChangeNotifier {
   List<Student> get students => snap.students;
   List<Session> get sessions => snap.sessions;
 
-  Future<void> addSession(DateTime date) {
-    final next = sessions.isEmpty
+  Future<void> addSession(DateTime date) async {
+    // Number from the store's latest committed state, not the widget
+    // snapshot: stream delivery can lag a quick succession of adds, and two
+    // sessions must never share a number (the register export/import and
+    // the grid key on it).
+    final cur = await store.watch().first;
+    final next = cur.sessions.isEmpty
         ? 1
-        : sessions.map((s) => s.number).reduce((a, b) => a > b ? a : b) + 1;
+        : cur.sessions.map((s) => s.number).reduce((a, b) => a > b ? a : b) + 1;
     final d = '${date.year.toString().padLeft(4, '0')}-'
         '${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-    return store.addSession(Session(id: '', number: next, date: d));
+    await store.addSession(Session(id: '', number: next, date: d));
   }
 
   Future<void> cycleAttendance(String studentId, String sessionId) {

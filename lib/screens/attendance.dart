@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -72,6 +76,35 @@ class AttendanceScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _import(BuildContext context, AppState app) async {
+    final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['xlsx']);
+    if (f == null || f.path == null) return;
+    final p = parseRegister(await File(f.path!).readAsBytes(), app.snap);
+    if (!context.mounted) return;
+    if (p.cells.isEmpty) {
+      toast(context, p.problems.isEmpty
+          ? 'لم أجد بيانات حضور في الملف. الصيغة: رقم التسجيل ثم أعمدة «حصة 1»، «حصة 2»…'
+          : p.problems.first);
+      return;
+    }
+    final ok = await showDialog<bool>(context: context, builder: (_) => RegisterPreview(p: p));
+    if (ok != true || !context.mounted) return;
+    final cells = p.cells.where((c) => c.changed).toList();
+    if (cells.isEmpty) {
+      toast(context, 'لا جديد في الملف، السجل مطابق.');
+      return;
+    }
+    toast(context, 'تم استيراد السجل: ${cells.length} تعديلاً');
+    // Fire-and-report, like the student save: the grid updates locally at
+    // once through the stream, and a server rejection is surfaced.
+    unawaited(Future.wait([
+      for (final c in cells) app.store.setAttendance(c.studentId, c.sessionId, c.status),
+    ]).catchError((Object e) {
+      if (context.mounted) toast(context, 'تعذر حفظ بعض التعديلات على الخادم ($e)');
+      return <void>[];
+    }));
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -80,6 +113,11 @@ class AttendanceScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('سجل الحضور'),
         actions: [
+          IconButton(
+            tooltip: 'استيراد Excel',
+            icon: const Icon(Icons.upload_file_outlined),
+            onPressed: () => _import(context, app),
+          ),
           IconButton(
             tooltip: 'تصدير Excel',
             icon: const Icon(Icons.download_outlined),
@@ -107,6 +145,49 @@ class AttendanceScreen extends StatelessWidget {
                       const _Legend(),
                       Expanded(child: _Grid(app: app, onSession: (x) => _sessionMenu(context, app, x))),
                     ]),
+    );
+  }
+}
+
+/// Preview of a parsed register import: what matches, what changes, and
+/// what was skipped, before anything is written.
+class RegisterPreview extends StatelessWidget {
+  final RegisterParse p;
+  const RegisterPreview({super.key, required this.p});
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('استيراد سجل الحضور'),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('طلبة مطابقون: ${p.matchedStudents}'),
+          Text('حصص مطابقة: ${p.matchedSessions}'),
+          Text('خانات معبأة في الملف: ${p.filledCells}'),
+          Text('تعديلات ستُطبق: ${p.changedCells}',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          if (p.problems.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            const Text('ملاحظات:', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+            const SizedBox(height: 4),
+            for (final pr in p.problems.take(6))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text(pr, style: const TextStyle(fontSize: 12, color: AppColors.warn)),
+              ),
+            if (p.problems.length > 6)
+              Text('و ${p.problems.length - 6} ملاحظات أخرى',
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          ],
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+        FilledButton(
+          onPressed: p.changedCells == 0 ? null : () => Navigator.pop(context, true),
+          child: const Text('تطبيق'),
+        ),
+      ],
     );
   }
 }
