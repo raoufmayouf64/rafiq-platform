@@ -49,7 +49,7 @@ class DashboardScreen extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Panel(
-          title: 'متوسط المعايير الخمسة',
+          title: 'المعايير الخمسة مرجّحة (مساهمة كل معيار في المعدل)',
           child: SizedBox(
             height: 190,
             child: s.students.isEmpty
@@ -88,13 +88,13 @@ class _Chart extends StatelessWidget {
   final List<double> means;
   const _Chart({required this.means});
 
-  static const labels = ['بحوث', 'امتحان 1', 'امتحان 2', 'مشاركة', 'حضور'];
+  static const labels = ['بحوث (6)', 'امتحان 1 (5)', 'امتحان 2 (5)', 'مشاركة (2)', 'حضور (2)'];
 
   @override
   Widget build(BuildContext context) {
     return BarChart(
       BarChartData(
-        maxY: 20,
+        maxY: 6,
         minY: 0,
         gridData: const FlGridData(show: true, drawVerticalLine: false),
         borderData: FlBorderData(show: false),
@@ -105,7 +105,7 @@ class _Chart extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 28,
-              interval: 5,
+              interval: 2,
               getTitlesWidget: (v, m) => Text(v.toInt().toString(), style: numStyle(size: 11, color: AppColors.muted)),
             ),
           ),
@@ -114,7 +114,7 @@ class _Chart extends StatelessWidget {
               showTitles: true,
               getTitlesWidget: (v, m) => Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text(labels[v.toInt()], style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                child: Text(labels[v.toInt()], style: const TextStyle(fontSize: 10, color: AppColors.muted)),
               ),
             ),
           ),
@@ -123,7 +123,7 @@ class _Chart extends StatelessWidget {
           for (var i = 0; i < means.length; i++)
             BarChartGroupData(x: i, barRods: [
               BarChartRodData(
-                toY: means[i],
+                toY: means[i] * Calc.criteriaWeights[i] / 20,
                 color: AppColors.primary,
                 width: 22,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),

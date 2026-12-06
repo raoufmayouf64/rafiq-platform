@@ -277,6 +277,38 @@ void main() {
     expect(find.text('قيد الرصد'), findsNothing);
   });
 
+  testWidgets('weighted module average: worked example 13.20', (t) async {
+    Future<AppState> fixture() async {
+      final store = MemoryStore();
+      final app = AppState(store);
+      await store.replaceStudents(const [
+        Student(id: '', regNo: '99001122', firstName: 'ياسين', lastName: 'بوقرة', group: 'فوج 1'),
+      ], replace: true);
+      final now = DateTime.now();
+      for (var i = 0; i < 4; i++) {
+        await app.addSession(now.subtract(Duration(days: 7 * (3 - i))));
+      }
+      final id = app.snap.students.first.id;
+      // Unmarked sessions count as present, so attendance is 20/20.
+      await store.saveGrades(id, const ManualGrades(research: 14, exam1: 12, exam2: 10, participation: 15));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      return app;
+    }
+
+    final app = (await t.runAsync(fixture))!;
+    await pumpShell(t, app, 3);
+    // (6*14 + 5*12 + 5*10 + 4*(15+20)/2) / 20 = 13.20
+    expect(find.text('13.20'), findsOneWidget);
+    expect(find.text('14.00 · 12.00 · 10.00 · 15.00 · 20.00'), findsOneWidget);
+    await shot(t, '05b_weighted_average');
+    await t.tap(find.text('بوقرة ياسين'));
+    await t.pumpAndSettle();
+    expect(find.text('البحوث (من 20، الوزن 6)'), findsOneWidget);
+    expect(find.text('المشاركة (من 20، الوزن 2)'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, '05c_grade_weights');
+  });
+
   testWidgets('course screen and settings', (t) async {
     final app = (await t.runAsync(seeded))!;
     t.view.physicalSize = const Size(1080, 2000);

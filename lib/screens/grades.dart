@@ -24,6 +24,7 @@ class _GradesScreenState extends State<GradesScreen> {
         .map((v) => TextEditingController(text: f(v)))
         .toList();
     const labels = ['البحوث', 'الامتحان 1', 'الامتحان 2', 'المشاركة'];
+    const weights = ['6', '5', '5', '2'];
     final key = GlobalKey<FormState>();
     String? validate(String? v) {
       final t = (v ?? '').trim().replaceAll(',', '.');
@@ -50,14 +51,14 @@ class _GradesScreenState extends State<GradesScreen> {
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(st.fullName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-              Text('درجة الحضور: ${Calc.fmt(Calc.attendanceScore(app.snap, st.id))} / 20 (تلقائية)',
+              Text('درجة الحضور: ${Calc.fmt(Calc.attendanceScore(app.snap, st.id))} / 20 (تلقائية، الوزن 2)',
                   style: const TextStyle(color: AppColors.muted)),
               const SizedBox(height: 12),
               for (var i = 0; i < 4; i++) ...[
                 TextFormField(
                   controller: c[i],
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: '${labels[i]} (من 20)'),
+                  decoration: InputDecoration(labelText: '${labels[i]} (من 20، الوزن ${weights[i]})'),
                   validator: validate,
                 ),
                 const SizedBox(height: 10),

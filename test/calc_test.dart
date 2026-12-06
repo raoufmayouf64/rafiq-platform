@@ -66,15 +66,35 @@ void main() {
       expect(Calc.statusLabel(null), 'قيد الرصد');
     });
 
-    test('average is the mean of five criteria incl. attendance', () {
+    test('weights sum to 20', () {
+      expect(Calc.criteriaWeights.reduce((a, b) => a + b), 20.0);
+    });
+
+    test('average is weighted: research 6, exams 5+5, participation+attendance 4', () {
       final s = make(grades: {
-        'a': const ManualGrades(research: 12, exam1: 14, exam2: 10, participation: 16)
+        'a': const ManualGrades(research: 14, exam1: 12, exam2: 10, participation: 15)
       });
-      // attendance 20 -> (12+14+10+16+20)/5 = 14.4
-      expect(Calc.average(s, 'a'), closeTo(14.4, 1e-9));
-      expect(Calc.statusLabel(14.4), 'ناجح');
+      // attendance 20 -> (6*14 + 5*12 + 5*10 + 4*(15+20)/2) / 20
+      //                = (84 + 60 + 50 + 70) / 20 = 13.20
+      expect(Calc.average(s, 'a'), closeTo(13.2, 1e-9));
+      expect(Calc.statusLabel(13.2), 'ناجح');
       expect(Calc.statusLabel(9.99), 'استدراك');
       expect(Calc.statusLabel(10), 'ناجح');
+    });
+
+    test('attendance contributes exactly its 2 points from the records', () {
+      // Same four manual marks (10 each = 8 weighted points), attendance
+      // full vs all absent: only the 2 attendance points move.
+      final full = make(grades: {
+        'a': const ManualGrades(research: 10, exam1: 10, exam2: 10, participation: 10)
+      });
+      final none = make(att: {
+        'a': {'s1': AttStatus.absent, 's2': AttStatus.absent, 's3': AttStatus.absent, 's4': AttStatus.absent}
+      }, grades: {
+        'a': const ManualGrades(research: 10, exam1: 10, exam2: 10, participation: 10)
+      });
+      expect(Calc.average(full, 'a'), closeTo(11, 1e-9)); // 9 + 2x(4/4)
+      expect(Calc.average(none, 'a'), closeTo(9, 1e-9)); // 9 + 2x(0/4)
     });
 
     test('range validation is 0..20 inclusive', () {
