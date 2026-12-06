@@ -18,6 +18,7 @@ import 'package:rafiq_app/auth_service.dart';
 import 'package:rafiq_app/screens/attendance.dart';
 import 'package:rafiq_app/screens/login.dart';
 import 'package:rafiq_app/screens/more.dart';
+import 'package:rafiq_app/screens/onboarding.dart';
 import 'package:rafiq_app/screens/portal.dart';
 import 'package:rafiq_app/screens/research_mgmt.dart';
 import 'package:rafiq_app/screens/shell.dart';
@@ -620,6 +621,28 @@ void main() {
     expect(find.text('أدخل لك الأستاذ علامة بحثك'), findsOneWidget);
     await shot(t, '11c_portal_research');
   });
+
+  testWidgets('onboarding pages', (t) async {
+    t.view.physicalSize = const Size(1080, 2200);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    var done = false;
+    await t.pumpWidget(host(OnboardingScreen(onDone: () => done = true)));
+    await t.pump(const Duration(milliseconds: 100));
+    for (var i = 0; i < 4; i++) {
+      await shot(t, '12_onboarding_${i + 1}');
+      if (i < 3) {
+        await t.tap(find.byKey(const ValueKey('onb-next')));
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+      }
+    }
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('ابدأ الآن'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('onb-next')));
+    expect(done, true);
+  });
+
 }
 
 class _Fake extends PortalSource {
