@@ -229,10 +229,25 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
           ]),
         );
     return ListView(padding: const EdgeInsets.all(14), children: [
-      Text('${r['firstName'] ?? ''}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-      Text([d.course, '${r['group'] ?? ''}'].where((e) => e.isNotEmpty).join(' · '),
-          style: const TextStyle(color: AppColors.muted)),
-      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF06639E), Color(0xFF0A7BA6), Color(0xFF1AB5A0)],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${r['firstName'] ?? ''}',
+              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text([d.course, '${r['group'] ?? ''}'].where((e) => e.isNotEmpty).join(' · '),
+              style: const TextStyle(color: Colors.white70)),
+        ]),
+      ),
+      const SizedBox(height: 14),
       Row(children: [
         Expanded(child: Kpi(label: 'نسبة حضورك', value: rate == null ? '—' : '${(rate * 100).round()}%', icon: Icons.fact_check_outlined)),
         const SizedBox(width: 10),
@@ -385,68 +400,175 @@ class _StudentHomeState extends State<StudentHome> {
   Widget build(BuildContext context) {
     final a = widget.account;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('بوابة الطالب'),
-        actions: [
-          IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: _reload),
-          if (widget.onSignOut != null) IconButton(icon: const Icon(Icons.logout), onPressed: widget.onSignOut),
-        ],
-      ),
+      backgroundColor: AppColors.bg,
       body: FutureBuilder<List<ModuleCard>>(
         future: cards,
         builder: (c, snap) {
-          return ListView(padding: const EdgeInsets.all(16), children: [
-            Text(a.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 2),
-            Text([a.specialty, a.year, a.group].where((e) => e.isNotEmpty).join(' · '),
-                style: const TextStyle(color: AppColors.muted)),
-            const SizedBox(height: 16),
-            if (snap.connectionState != ConnectionState.done)
-              const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
-            else if (snap.hasError)
-              const Text('تعذر تحميل المقاييس. تحقق من الاتصال ثم اضغط تحديث.', style: TextStyle(color: AppColors.bad))
-            else if (snap.data!.isEmpty)
-              const Text('لا توجد مقاييس منشورة لتخصصك وسنتك وفوجك بعد.', style: TextStyle(color: AppColors.muted))
-            else
-              for (final m in snap.data!) _card(m),
+          final done = snap.connectionState == ConnectionState.done;
+          return ListView(padding: EdgeInsets.zero, children: [
+            _header(a),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 22, 16, 24),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Text('مقاييسي', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(width: 8),
+                  if (done && !snap.hasError && snap.data!.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                      decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
+                      child: Text('${snap.data!.length}', style: numStyle(size: 13, weight: FontWeight.w700, color: AppColors.primary)),
+                    ),
+                ]),
+                const SizedBox(height: 12),
+                if (!done)
+                  const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+                else if (snap.hasError)
+                  _empty(Icons.wifi_off_rounded, 'تعذر تحميل المقاييس. تحقق من الاتصال ثم اضغط تحديث.')
+                else if (snap.data!.isEmpty)
+                  _empty(Icons.menu_book_outlined, 'لا توجد مقاييس منشورة لتخصصك وسنتك وفوجك بعد.')
+                else
+                  for (final m in snap.data!) _card(m),
+              ]),
+            ),
           ]);
         },
       ),
     );
   }
 
-  Widget _card(ModuleCard m) {
-    final (label, color) = switch (m.state) {
-      CardState.approved => ('تمت الموافقة', AppColors.good),
-      CardState.pending => ('في انتظار موافقة الأستاذ', AppColors.warn),
-      CardState.none => ('لم تطلب بعد', AppColors.muted),
-    };
+  Widget _header(Account a) {
+    final initial = a.first.trim().isEmpty ? '؟' : a.first.trim().substring(0, 1);
+    Widget chip(String t) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
+          child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+        );
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: softCard(radius: 16),
+      padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 10, 18, 26),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF06639E), Color(0xFF0A7BA6), Color(0xFF1AB5A0)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(m.entry.module, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        Row(children: [
+          const Text('Alrafiq', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
+          const Spacer(),
+          IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh, color: Colors.white), onPressed: _reload),
+          if (widget.onSignOut != null)
+            IconButton(tooltip: 'خروج', icon: const Icon(Icons.logout, color: Colors.white), onPressed: widget.onSignOut),
+        ]),
         const SizedBox(height: 6),
-        Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13)),
-        if (m.state != CardState.pending) ...[
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: busyCode == m.entry.code
-                ? null
-                : m.state == CardState.approved
-                    ? () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => StudentPortalScreen(
-                            source: widget.source,
-                            regNo: widget.account.bac,
-                            code: m.entry.code,
-                          ),
-                        ))
-                    : () => _request(m),
-            child: Text(m.state == CardState.approved ? 'عرض نتائجي' : 'طلب الانضمام'),
+        Row(children: [
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: Colors.white,
+            child: Text(initial, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.primary)),
           ),
-        ],
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(a.name, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text('رقم التسجيل ${a.bac}', style: numStyle(size: 12.5, color: Colors.white70)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final t in [a.specialty, a.year, a.group]) if (t.isNotEmpty) chip(t),
+        ]),
       ]),
+    );
+  }
+
+  Widget _empty(IconData icon, String text) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+        decoration: softCard(radius: 18),
+        child: Column(children: [
+          Icon(icon, size: 40, color: AppColors.muted),
+          const SizedBox(height: 10),
+          Text(text, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+        ]),
+      );
+
+  Widget _card(ModuleCard m) {
+    final (label, color, icon) = switch (m.state) {
+      CardState.approved => ('تمت الموافقة', AppColors.good, Icons.check_circle_rounded),
+      CardState.pending => ('في انتظار موافقة الأستاذ', AppColors.warn, Icons.hourglass_top_rounded),
+      CardState.none => ('لم تطلب بعد', AppColors.muted, Icons.lock_outline_rounded),
+    };
+    final busy = busyCode == m.entry.code;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: softCard(radius: 18),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(width: 5, color: color),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.menu_book_rounded, color: AppColors.primary),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(m.entry.module, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+                  ),
+                ]),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(icon, size: 15, color: color),
+                    const SizedBox(width: 6),
+                    Flexible(child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12.5))),
+                  ]),
+                ),
+                if (m.state == CardState.pending)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Text('وصل طلبك إلى الأستاذ. ستظهر نتائجك هنا بمجرد موافقته.',
+                        style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                  ),
+                if (m.state != CardState.pending) ...[
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      icon: Icon(m.state == CardState.approved ? Icons.insights_rounded : Icons.send_rounded, size: 18),
+                      onPressed: busy
+                          ? null
+                          : m.state == CardState.approved
+                              ? () => Navigator.of(context).push(MaterialPageRoute(
+                                    builder: (_) => StudentPortalScreen(
+                                      source: widget.source,
+                                      regNo: widget.account.bac,
+                                      code: m.entry.code,
+                                    ),
+                                  ))
+                              : () => _request(m),
+                      label: Text(m.state == CardState.approved ? 'عرض نتائجي' : 'طلب الانضمام'),
+                    ),
+                  ),
+                ],
+              ]),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }

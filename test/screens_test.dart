@@ -659,7 +659,7 @@ void emptyCatalogTests() {
 
 void cardShotTests() {
   testWidgets('student cards and teacher requests render', (t) async {
-    t.view.physicalSize = const Size(1080, 2000);
+    t.view.physicalSize = const Size(1080, 2500);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
     CatalogEntry e(String i, String m) => CatalogEntry(id: i, module: m, specialty: 'علم الاجتماع', year: 'ليسانس 2', groups: const ['فوج 1'], code: 'c$i');
