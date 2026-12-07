@@ -12,7 +12,7 @@ class PdfApi {
   static PdfApi instance = PdfApi();
 
   /// Gatekeeper endpoint (public URL, not a secret).
-  static const endpoint = String.fromEnvironment('PDF_API', defaultValue: '');
+  static const endpoint = String.fromEnvironment('PDF_API', defaultValue: 'https://xabuoumcviblhprrsnhv.supabase.co/functions/v1/pdf-gate');
 
   Future<Map<String, dynamic>> _call(Map<String, dynamic> body) async {
     if (endpoint.isEmpty) throw StateError('PDF storage is not configured');
