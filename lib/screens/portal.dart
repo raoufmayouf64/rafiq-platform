@@ -1,13 +1,17 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../auth_service.dart';
 import '../calc.dart';
 import '../models.dart';
+import '../pdf_service.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'research_mgmt.dart' show softCard, statusPill, fmtDueShort, kBrandGradient;
+import 'research_mgmt.dart' show softCard, kBrandGradient;
 
 enum CardState { none, pending, approved }
 
@@ -30,6 +34,10 @@ abstract class PortalSource {
 
   /// Asks the teacher of this module to approve the student.
   Future<void> requestJoin(String code, String bac, String name) async {}
+
+  /// The student's own submitted-file record for this module, if any.
+  Future<Submission?> submission(String code, String reg) async => null;
+  Future<void> saveSubmission(String code, String reg, Submission s) async {}
 }
 
 class FirestorePortalSource extends PortalSource {
@@ -78,6 +86,21 @@ class FirestorePortalSource extends PortalSource {
         .doc(user.uid)
         .set({'uid': user.uid, 'bac': bac, 'name': name});
   }
+
+  @override
+  Future<Submission?> submission(String code, String reg) async {
+    try {
+      final d = await FirebaseFirestore.instance.collection('portals').doc(code.trim()).collection('submissions').doc(reg.trim()).get();
+      return d.exists ? Submission.fromMap(d.data()!) : null;
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') return null;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> saveSubmission(String code, String reg, Submission s) =>
+      FirebaseFirestore.instance.collection('portals').doc(code.trim()).collection('submissions').doc(reg.trim()).set(s.toMap());
 
   @override
   Future<PortalData?> fetch(String code, String regNo) async {
@@ -139,6 +162,52 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
   bool loading = false;
   String? error;
   PortalData? data;
+  Submission? submission;
+  bool uploading = false;
+
+  Future<void> _loadSubmission() async {
+    final c = widget.code, r = widget.regNo;
+    if (c == null || r == null) return;
+    try {
+      final sb = await widget.source.submission(c, r);
+      if (mounted) setState(() => submission = sb);
+    } catch (_) {}
+  }
+
+  Future<void> _pick() async {
+    final c = widget.code, r = widget.regNo;
+    if (c == null || r == null) return;
+    final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['pdf']);
+    if (f == null || f.path == null || !mounted) return;
+    final bytes = await File(f.path!).readAsBytes();
+    if (!mounted) return;
+    if (bytes.isEmpty) {
+      toast(context, 'تعذر قراءة الملف');
+      return;
+    }
+    if (bytes.length > kMaxPdfMb * 1024 * 1024) {
+      toast(context, 'الملف أكبر من $kMaxPdfMb ميغا');
+      return;
+    }
+    if (bytes.length < 5 || String.fromCharCodes(bytes.sublist(0, 5)) != '%PDF-') {
+      toast(context, 'اختر ملف PDF صالح');
+      return;
+    }
+    setState(() => uploading = true);
+    try {
+      await PdfApi.instance.upload(c, bytes);
+      final sb = Submission(name: f.name, bytes: bytes.length, at: DateTime.now());
+      await widget.source.saveSubmission(c, r, sb);
+      if (mounted) {
+        setState(() => submission = sb);
+        toast(context, 'تم تسليم بحثك');
+      }
+    } catch (_) {
+      if (mounted) toast(context, 'تعذر رفع الملف. حاول مرة أخرى.');
+    } finally {
+      if (mounted) setState(() => uploading = false);
+    }
+  }
 
   @override
   void initState() {
@@ -166,6 +235,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         data = d;
         if (d == null) error = 'لم نجد هذا الرقم. تحقق من الرمز ورقم التسجيل.';
       });
+      if (d != null) _loadSubmission();
     } on PortalDenied {
       setState(() => error = 'لم يوافق الأستاذ على طلبك بعد.');
     } catch (_) {
@@ -259,7 +329,12 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         ),
       ),
       if (r['researchInfo'] != null)
-        StudentResearchCard(info: Map<String, dynamic>.from(r['researchInfo'] as Map)),
+        StudentResearchCard(
+          info: Map<String, dynamic>.from(r['researchInfo'] as Map),
+          submission: submission,
+          uploading: uploading,
+          onPick: widget.code == null ? null : _pick,
+        ),
       Panel(
         title: 'النقاط',
         child: Column(children: [
@@ -523,33 +598,57 @@ class _StudentHomeState extends State<StudentHome> {
   }
 }
 
-/// The student's research card: assigned title, status, mark and the PDF
-/// submission box.
+/// The student's research card (design F): notification banner, title with a
+/// deadline chip, the submitted file card and the upload / replace button.
 class StudentResearchCard extends StatelessWidget {
   final Map<String, dynamic> info;
   final Submission? submission;
   final bool uploading;
   final VoidCallback? onPick;
-  const StudentResearchCard({super.key, required this.info, this.submission, this.uploading = false, this.onPick});
+  final DateTime? today;
+  const StudentResearchCard({super.key, required this.info, this.submission, this.uploading = false, this.onPick, this.today});
+
+  Widget _chip(String t, Color c) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+        child: Text(t, style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w700)),
+      );
+
+  Widget? _deadline(String due, bool graded) {
+    final d = DateTime.tryParse(due);
+    if (d == null || graded) return null;
+    final now = today ?? DateTime.now();
+    final left = DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+    if (left < 0) return _chip('انتهى الأجل', AppColors.bad);
+    if (left == 0) return _chip('آخر يوم', AppColors.warn);
+    return _chip('باقي $left يوم', AppColors.warn);
+  }
+
+  Widget _page() => Container(
+        width: 62,
+        height: 84,
+        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(6)),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < 5; i++) Container(margin: const EdgeInsets.symmetric(vertical: 3, horizontal: 8), height: 3, color: AppColors.border),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
-    final st = ResStatusX.parse((info['status'] ?? '').toString());
     final mark = (info['mark'] as num?)?.toDouble();
-    final due = (info['due'] ?? '').toString();
+    final sub = submission;
+    final dl = _deadline((info['due'] ?? '').toString(), mark != null);
+    final canChange = mark == null && !uploading;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
-      decoration: softCard(radius: 16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      decoration: softCard(radius: 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (info['notified'] == true || mark != null)
           Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(10),
-            ),
+            decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
             child: Row(children: [
               const Icon(Icons.notifications_active_outlined, size: 16, color: AppColors.primary),
               const SizedBox(width: 6),
@@ -559,114 +658,64 @@ class StudentResearchCard extends StatelessWidget {
               ),
             ]),
           ),
-        const Text('بحثك',
-            style: TextStyle(color: AppColors.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
-        Text('${info['title'] ?? ''}',
-            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 10),
         Row(children: [
-          statusPill(st),
-          const SizedBox(width: 10),
-          if (due.isNotEmpty)
-            Text('التسليم: ${fmtDueShort(due)}',
-                style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
-          const Spacer(),
+          Expanded(child: Text('${info['title'] ?? ''}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800))),
+          ?dl,
           if (mark != null)
             Text('${mark == mark.roundToDouble() ? mark.toInt() : mark.toStringAsFixed(2)} من 6',
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary)),
         ]),
-        const SizedBox(height: 14),
-        const Divider(height: 1, color: AppColors.border),
-        const SizedBox(height: 14),
-        if (uploading)
-          const _UploadingRow()
-        else if (submission == null)
-          _UploadEmpty(onPick: onPick)
-        else
-          _UploadDone(sub: submission!, canReplace: mark == null, onPick: onPick),
-      ]),
-    );
-  }
-}
-
-class _UploadingRow extends StatelessWidget {
-  const _UploadingRow();
-  @override
-  Widget build(BuildContext context) => Row(children: const [
-        SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4)),
-        SizedBox(width: 12),
-        Text('جاري رفع الملف...', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
-      ]);
-}
-
-class _UploadEmpty extends StatelessWidget {
-  final VoidCallback? onPick;
-  const _UploadEmpty({this.onPick});
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
+        const SizedBox(height: 12),
+        Container(
+          height: 112,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: const Color(0xFFF6F9FB), borderRadius: BorderRadius.circular(14)),
+          child: uploading
+              ? Row(mainAxisAlignment: MainAxisAlignment.center, children: const [
+                  SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4)),
+                  SizedBox(width: 12),
+                  Text('جاري رفع الملف...', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
+                ])
+              : sub == null
+                  ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      const Icon(Icons.picture_as_pdf_outlined, size: 34, color: AppColors.muted),
+                      const SizedBox(height: 6),
+                      const Text('لم يُرفع ملف بعد', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
+                      Text('PDF فقط، حتى $kMaxPdfMb ميغا. يراه أستاذك فقط.', style: const TextStyle(color: AppColors.muted, fontSize: 11.5)),
+                    ])
+                  : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      _page(),
+                      const SizedBox(width: 14),
+                      Flexible(
+                        child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(sub.name, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr,
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                          Text('${sub.sizeLabel} · ${sub.dateLabel}', style: const TextStyle(color: AppColors.muted, fontSize: 11.5)),
+                          const Text('تم التسليم ✓', style: TextStyle(color: AppColors.good, fontSize: 12, fontWeight: FontWeight.w700)),
+                        ]),
+                      ),
+                    ]),
+        ),
+        if (mark != null && sub != null)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('تم تقييم البحث، لا يمكن استبدال الملف.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+          )
+        else ...[
+          const SizedBox(height: 10),
+          FilledButton.icon(
             key: const ValueKey('upload-pdf'),
-            onPressed: onPick,
-            icon: const Icon(Icons.upload_file_outlined, size: 20),
-            label: const Text('رفع البحث (PDF)'),
+            onPressed: canChange ? onPick : null,
+            icon: Icon(sub == null ? Icons.upload_file_outlined : Icons.swap_horiz, size: 20),
+            label: Text(sub == null ? 'رفع البحث (PDF)' : 'استبدال الملف'),
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.primary,
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
-        ),
-        const SizedBox(height: 8),
-        const Text('ملف PDF فقط، حتى $kMaxPdfMb ميغا. يراه أستاذك فقط.',
-            style: TextStyle(color: AppColors.muted, fontSize: 12)),
-      ]);
-}
-
-class _UploadDone extends StatelessWidget {
-  final Submission sub;
-  final bool canReplace;
-  final VoidCallback? onPick;
-  const _UploadDone({required this.sub, required this.canReplace, this.onPick});
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Icon(Icons.check_circle, color: AppColors.good, size: 20),
-          const SizedBox(width: 8),
-          const Text('تم التسليم', style: TextStyle(color: AppColors.good, fontWeight: FontWeight.w700)),
-          const Spacer(),
-          Text(sub.dateLabel, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
-        ]),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: const Color(0xFFF6F9FB), borderRadius: BorderRadius.circular(12)),
-          child: Row(children: [
-            const Icon(Icons.picture_as_pdf_outlined, color: AppColors.bad, size: 24),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(sub.name, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr,
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
-                Text(sub.sizeLabel, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-              ]),
-            ),
-          ]),
-        ),
-        if (canReplace) ...[
-          const SizedBox(height: 8),
-          TextButton.icon(
-            onPressed: onPick,
-            icon: const Icon(Icons.swap_horiz, size: 18),
-            label: const Text('استبدال الملف'),
-          ),
-        ] else
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text('تم تقييم البحث، لا يمكن استبدال الملف.',
-                style: TextStyle(color: AppColors.muted, fontSize: 12)),
-          ),
-      ]);
+        ],
+      ]),
+    );
+  }
 }

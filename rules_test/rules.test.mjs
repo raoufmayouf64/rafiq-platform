@@ -164,3 +164,35 @@ test('catalog: public read, only the owning teacher writes own entry', async () 
 });
 
 test.after(() => env.cleanup());
+
+// ---- research submissions
+const SUB = (over = {}) => ({ name: 'b.pdf', bytes: 1000, at: 1765000000000, ...over });
+test('submissions: only the approved student writes own, only owner lists', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' });
+    await setDoc(doc(d, 'portals/code1/claims/r2'), { uid: 'stu3', name: 'a' });
+  });
+  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/submissions/r1'), SUB()));
+  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/submissions/r1'), SUB({ name: 'new.pdf' }))); // replace
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/submissions/r2'), SUB()));      // not his number
+  await assertFails(setDoc(doc(S('stu2'), 'portals/code1/submissions/r1'), SUB()));      // same bac declared, not claimed
+  await assertFails(setDoc(doc(S('stu4'), 'portals/code1/submissions/r1'), SUB()));      // no claim
+  await assertFails(setDoc(doc(Su('stu1'), 'portals/code1/submissions/r1'), SUB()));     // unverified mailbox
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code2/submissions/r1'), SUB()));      // other module
+  await assertFails(setDoc(doc(T('t1'), 'portals/code1/submissions/r1'), SUB()));        // teacher cannot forge
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/submissions/r1'), SUB({ x: 1 })));
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/submissions/r1'), SUB({ bytes: 20000000 })));
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/submissions/r1'), SUB({ bytes: 0 })));
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/submissions/r1'), SUB({ name: 'x'.repeat(121) })));
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/submissions/r1'), SUB({ at: 'today' })));
+  await assertSucceeds(getDoc(doc(S('stu1'), 'portals/code1/submissions/r1')));
+  await assertFails(getDoc(doc(S('stu3'), 'portals/code1/submissions/r1')));            // other student
+  await assertSucceeds(getDoc(doc(T('t1'), 'portals/code1/submissions/r1')));
+  await assertFails(getDoc(doc(T('t2'), 'portals/code1/submissions/r1')));
+  await assertSucceeds(getDocs(collection(T('t1'), 'portals/code1/submissions')));
+  await assertFails(getDocs(collection(T('t2'), 'portals/code1/submissions')));
+  await assertFails(getDocs(collection(S('stu1'), 'portals/code1/submissions')));
+  await assertFails(deleteDoc(doc(S('stu1'), 'portals/code1/submissions/r1')));
+  await assertSucceeds(deleteDoc(doc(T('t1'), 'portals/code1/submissions/r1')));
+});

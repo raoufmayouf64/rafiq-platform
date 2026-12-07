@@ -7,6 +7,7 @@ import '../excel_io.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'submissions.dart';
 
 const kBrandGradient = LinearGradient(
   colors: [Color(0xFF06639E), Color(0xFF0A7BA6), Color(0xFF1AB5A0)],
@@ -300,6 +301,8 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
           Wrap(spacing: 8, runSpacing: 8, children: [
             _action(const ValueKey('act-titles'), Icons.list_alt_outlined, 'عناوين البحوث',
                 () => _titles(app)),
+            _action(const ValueKey('act-subs'), Icons.picture_as_pdf_outlined, 'تسليمات PDF',
+                () => pushApp(context, const SubmissionsScreen())),
             _action(const ValueKey('act-distribute'), Icons.auto_awesome_outlined, 'توزيع تلقائي',
                 () => _distribute(app)),
             _action(const ValueKey('act-notify'), Icons.notifications_active_outlined,
@@ -436,10 +439,6 @@ class _ResearchRowState extends State<_ResearchRow> {
     final r = widget.research;
     final open = widget.open;
     final byId = {for (final st in app.students) st.id: st};
-    Submission? sub;
-    for (final id in r.studentIds) {
-      sub ??= app.submissions[id];
-    }
     final team = r.studentIds.map((id) => byId[id]?.fullName ?? '').where((n) => n.isNotEmpty).toList();
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -492,9 +491,7 @@ class _ResearchRowState extends State<_ResearchRow> {
                   child: Text('الفريق: ${team.join('، ')}',
                       style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                 ),
-              _PdfTile(sub: sub, onOpen: () => toast(context, 'سيفتح الملف عند ربط التخزين')),
-              const SizedBox(height: 14),
-              const Text('الحالة',
+                            const Text('الحالة',
                   style: TextStyle(fontSize: 12.5, color: AppColors.muted, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
@@ -750,49 +747,4 @@ Future<void> _editResearch(BuildContext context, AppState app, List<String> grou
       },
     ),
   );
-}
-
-/// Teacher side: the student's submitted PDF, with an open button.
-class _PdfTile extends StatelessWidget {
-  final Submission? sub;
-  final VoidCallback onOpen;
-  const _PdfTile({required this.sub, required this.onOpen});
-
-  @override
-  Widget build(BuildContext context) {
-    final s = sub;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: const Color(0xFFF6F9FB), borderRadius: BorderRadius.circular(12)),
-      child: Row(children: [
-        Icon(Icons.picture_as_pdf_outlined, color: s == null ? AppColors.muted : AppColors.bad, size: 26),
-        const SizedBox(width: 10),
-        Expanded(
-          child: s == null
-              ? const Text('لم يسلّم الطالب الملف بعد', style: TextStyle(color: AppColors.muted, fontSize: 13))
-              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(s.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: TextDirection.ltr,
-                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
-                  Text('${s.sizeLabel} · ${s.dateLabel}',
-                      style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-                ]),
-        ),
-        if (s != null)
-          FilledButton.icon(
-            key: const ValueKey('open-pdf'),
-            onPressed: onOpen,
-            icon: const Icon(Icons.open_in_new, size: 16),
-            label: const Text('فتح'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-      ]),
-    );
-  }
 }

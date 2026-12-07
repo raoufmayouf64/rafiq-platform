@@ -158,6 +158,33 @@ service cloud.firestore {
         allow delete: if portalOwner();
       }
 
+      // The student's submitted research file (metadata only; the PDF itself
+      // is in private storage behind a gatekeeper). Keyed by registration
+      // number. Only the approved student holding that number writes it; only
+      // the owning teacher lists or deletes.
+      function claimedBy(reg) {
+        return exists(/databases/$(database)/documents/portals/$(code)/claims/$(reg))
+          && get(/databases/$(database)/documents/portals/$(code)/claims/$(reg)).data.uid == request.auth.uid;
+      }
+
+      match /submissions/{reg} {
+        allow get: if request.auth != null && (portalOwner() || claimedBy(reg));
+        allow list: if portalOwner();
+        allow create, update: if request.auth != null
+          && request.auth.token.email_verified == true
+          && acct(request.auth.uid).role == 'student'
+          && acct(request.auth.uid).bac == reg
+          && claimedBy(reg)
+          && request.resource.data.keys().hasOnly(['name', 'bytes', 'at'])
+          && short(request.resource.data.get('name', ''), 120)
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.bytes is int
+          && request.resource.data.bytes > 0
+          && request.resource.data.bytes <= 10485760
+          && request.resource.data.at is int;
+        allow delete: if portalOwner();
+      }
+
       match /records/{reg} {
         allow get: if request.auth != null
           && (portalOwner()

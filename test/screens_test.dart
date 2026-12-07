@@ -429,39 +429,6 @@ void main() {
     expect(find.text('بن عيسى أمين'), findsOneWidget); // students roster showing
   });
 
-  testWidgets('preview: student research upload + teacher pdf', (t) async {
-    t.view.physicalSize = const Size(1080, 2400);
-    t.view.devicePixelRatio = 2.75;
-    addTearDown(t.view.reset);
-    final info = {'notified': true, 'title': 'المنهج التجريبي في التعليم', 'due': '2026-12-20', 'status': 'inProgress', 'mark': null};
-    final sub = Submission(name: 'بحث_المنهج_التجريبي.pdf', bytes: 3400000, at: DateTime(2026, 12, 7));
-    Widget col(Widget c) => host(Scaffold(backgroundColor: Colors.white, body: Padding(padding: const EdgeInsets.all(16), child: SingleChildScrollView(child: c))));
-    await t.pumpWidget(col(Column(children: [
-      StudentResearchCard(info: info, onPick: () {}),
-      StudentResearchCard(info: {...info, 'title': 'دراسة حالة مؤسسة ناشئة'}, uploading: true),
-      StudentResearchCard(info: {...info, 'status': 'submitted'}, submission: sub, onPick: () {}),
-    ])));
-    await t.pump();
-    await shot(t, '30_student_upload');
-    final app = (await t.runAsync(seeded))!;
-    await t.runAsync(() async {
-      final s = app.snap;
-      final g1 = s.students.where((x) => x.group == 'فوج 1').toList();
-      await app.store.saveCourse(s.course.copyWith(researches: [
-        Research(id: 'r1', title: 'المنهج التجريبي في التعليم', group: 'فوج 1', studentIds: [g1[0].id], due: '2026-12-20', status: ResStatus.submitted, notified: true),
-        Research(id: 'r2', title: 'دراسة حالة مؤسسة ناشئة', group: 'فوج 1', studentIds: [g1[1].id], due: '2026-12-18', status: ResStatus.inProgress),
-      ]));
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-      app.submissions = {g1[0].id: sub};
-    });
-    t.view.physicalSize = const Size(1080, 2000);
-    await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const ResearchMgmtScreen())));
-    await t.pump(const Duration(milliseconds: 400));
-    await t.tap(find.text('المنهج التجريبي في التعليم'));
-    await t.pumpAndSettle();
-    await shot(t, '31_teacher_pdf');
-  });
-
   Future<void> pumpResearch(WidgetTester t, AppState app) async {
     t.view.physicalSize = const Size(1080, 2600);
     t.view.devicePixelRatio = 2.75;
@@ -651,10 +618,7 @@ void main() {
     await t.enterText(find.byType(TextField).at(1), st.regNo);
     await t.tap(find.text('عرض نتائجي'));
     await t.pumpAndSettle();
-    expect(find.text('بحثك'), findsOneWidget);
     expect(find.text('المنهج التجريبي في التعليم'), findsOneWidget);
-    expect(find.text('مُقيَّم'), findsOneWidget);
-    expect(find.text('التسليم: 20/12/2026'), findsOneWidget);
     expect(find.textContaining('من 6'), findsOneWidget);
     expect(find.text('أدخل لك الأستاذ علامة بحثك'), findsOneWidget);
     await shot(t, '11c_portal_research');

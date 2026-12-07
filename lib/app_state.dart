@@ -35,6 +35,16 @@ class AppState extends ChangeNotifier {
     super.dispose();
   }
 
+  /// Reloads the submitted research files (teacher side).
+  Future<void> refreshSubmissions() async {
+    final byReg = await store.listSubmissions(snap.course.portalCode);
+    submissions = {
+      for (final st in snap.students)
+        if (byReg[st.regNo] != null) st.id: byReg[st.regNo]!
+    };
+    notifyListeners();
+  }
+
   Course get course => snap.course;
   List<Student> get students => snap.students;
   List<Session> get sessions => snap.sessions;

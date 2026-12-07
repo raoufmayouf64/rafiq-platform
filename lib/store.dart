@@ -62,6 +62,9 @@ abstract class DataStore {
   Future<void> saveGrades(String studentId, ManualGrades g);
   Future<void> clearRecords();
 
+  /// Teacher: submitted research files of this module, by registration number.
+  Future<Map<String, Submission>> listSubmissions(String code);
+
   /// Writes the PII-free projection. Returns the number of records written.
   Future<int> syncPortal(Snapshot s);
 
@@ -97,6 +100,10 @@ class MemoryStore implements DataStore {
   }
 
   String _id() => 'm${_n++}';
+
+  final Map<String, Submission> submissionsByReg = {};
+  @override
+  Future<Map<String, Submission>> listSubmissions(String code) async => Map.of(submissionsByReg);
 
   @override
   Stream<Snapshot> watch() async* {
@@ -259,6 +266,13 @@ class FirestoreStore implements DataStore {
   CollectionReference<Map<String, dynamic>> _col(String n) => _root.collection(n);
   DocumentReference<Map<String, dynamic>> get _courseDoc =>
       _col('private').doc('course');
+
+  @override
+  Future<Map<String, Submission>> listSubmissions(String code) async {
+    if (code.isEmpty) return {};
+    final q = await FirebaseFirestore.instance.collection('portals').doc(code).collection('submissions').get();
+    return {for (final d in q.docs) d.id: Submission.fromMap(d.data())};
+  }
 
   @override
   Stream<Snapshot> watch() {
