@@ -446,3 +446,13 @@ class JoinRequest {
   final String uid, bac, name;
   const JoinRequest({required this.uid, required this.bac, required this.name});
 }
+
+/// One module a teacher runs. Counts are filled when the list is loaded.
+class ModuleInfo {
+  final String id, name, specialty, level, code;
+  final int students;
+  const ModuleInfo({required this.id, this.name = '', this.specialty = '', this.level = '', this.code = '', this.students = 0});
+
+  String get title => (name.isEmpty || name == 'اسم المقياس') ? 'مقياس بدون اسم' : name;
+  String get subtitle => [level, specialty].where((e) => e.isNotEmpty).join(' · ');
+}

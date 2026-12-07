@@ -49,6 +49,10 @@ class FirestorePortalSource extends PortalSource {
       for (final d in q.docs) CatalogEntry.fromMap(d.id, d.data())
     ].where((e) => e.code.isNotEmpty && e.matches(specialty: a.specialty, year: a.year, group: a.group)).toList()
       ..sort((x, y) => x.module.compareTo(y.module));
+    // An entry can exist under both the old (teacher) and new (code) key
+    // while a teacher migrates; show each module once.
+    final seen = <String>{};
+    entries.retainWhere((e) => seen.add(e.code));
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final out = <ModuleCard>[];
     for (final e in entries) {

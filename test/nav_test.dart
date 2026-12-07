@@ -21,6 +21,8 @@ void main() {
       await t.tap(find.byIcon(Icons.menu).first);
       await t.pump(const Duration(milliseconds: 400));
       await t.pump(const Duration(milliseconds: 400));
+      await t.ensureVisible(find.text(entry));
+      await t.pump(const Duration(milliseconds: 300));
       await t.tap(find.text(entry));
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));

@@ -163,6 +163,33 @@ test('catalog: public read, only the owning teacher writes own entry', async () 
   await assertFails(deleteDoc(doc(T('t2'), 'catalog/t1')));
 });
 
+test('catalog per module: keyed by code, owner tagged, joinable, not hijackable', async () => {
+  await assertSucceeds(setDoc(doc(T('t1'), 'portals/code5'), { ownerUid: 't1', courseName: 'second' }));
+  const e = { module: 'M2', specialty: 'S', year: 'Y', groups: ['1'], code: 'code5', ownerUid: 't1' };
+  await assertSucceeds(setDoc(doc(T('t1'), 'catalog/code5'), e));
+  await assertFails(setDoc(doc(T('t2'), 'catalog/code5'), e));                         // other teacher cannot write it
+  await assertFails(setDoc(doc(T('t2'), 'catalog/code5'), { ...e, ownerUid: 't2' }));  // nor take it over
+  await assertFails(setDoc(doc(T('t1'), 'catalog/code6'), e));                          // key must equal code
+  await assertFails(setDoc(doc(T('t1'), 'catalog/code7'), { ...e, code: 'code7', ownerUid: 't2' })); // cannot tag another owner
+  await assertFails(setDoc(doc(S('stu1'), 'catalog/code8'), { ...e, code: 'code8', ownerUid: 'stu1' })); // student
+  await assertSucceeds(setDoc(doc(T('t1'), 'catalog/code5'), { ...e, module: 'M2b' }));  // owner updates
+  await assertFails(setDoc(doc(T('t1'), 'catalog/code5'), { ...e, ownerUid: 't2' }));    // cannot hand it over
+  await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'catalog/code5')));
+  // students can join the second module through its code-keyed entry
+  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code5/requests/stu1'), REQ('stu1', 'r1')));
+  await assertFails(setDoc(doc(S('stu7'), 'portals/code5/requests/stu7'), REQ('stu7', 'r7'))); // other specialty
+  // an entry tagged for another teacher does not open a portal it does not own
+  await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'catalog/code9'), { module: 'X', specialty: 'S', year: 'Y', groups: ['1'], code: 'code9', ownerUid: 't2' }); await setDoc(doc(c.firestore(), 'portals/code9'), { ownerUid: 't1' }); });
+  await assertFails(setDoc(doc(S('stu3'), 'portals/code9/requests/stu3'), REQ('stu3', 'r2')));
+  await assertFails(deleteDoc(doc(T('t2'), 'catalog/code5')));
+  await assertSucceeds(deleteDoc(doc(T('t1'), 'catalog/code5')));
+  // module list and per-module course documents live in the teacher's private area
+  await assertSucceeds(setDoc(doc(T('t1'), 'users/t1/private/modules'), { ids: ['main', 'mx'], active: 'mx' }));
+  await assertSucceeds(setDoc(doc(T('t1'), 'users/t1/private/course_mx'), { name: 'M2', portalCode: '' }));
+  await assertFails(getDoc(doc(T('t2'), 'users/t1/private/course_mx')));
+  await assertSucceeds(setDoc(doc(T('t1'), 'users/t1/students/s9'), { regNo: '9', firstName: 'a', lastName: 'b', group: 'g', mid: 'mx' }));
+});
+
 test.after(() => env.cleanup());
 
 // ---- research submissions

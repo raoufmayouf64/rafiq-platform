@@ -45,17 +45,30 @@ service cloud.firestore {
 
     // Public, PII-free list of published courses for student sign-up. Only
     // the owning teacher can write their own entry.
-    match /catalog/{tid} {
-      allow read: if true;
-      allow create, update: if isOwner(tid)
-        && request.resource.data.keys().hasOnly(['module', 'specialty', 'year', 'groups', 'code'])
+    // One entry per published module, keyed by its portal code and tagged with
+    // the owning teacher. Older builds wrote one entry per teacher under his
+    // uid; those stay valid until the teacher publishes again.
+    function okCatalog() {
+      return request.resource.data.keys().hasOnly(['module', 'specialty', 'year', 'groups', 'code', 'ownerUid'])
         && short(request.resource.data.get('module', ''), 80)
         && short(request.resource.data.get('specialty', ''), 80)
         && short(request.resource.data.get('year', ''), 40)
         && short(request.resource.data.get('code', ''), 32)
         && request.resource.data.groups is list
         && request.resource.data.groups.size() <= 60;
-      allow delete: if isOwner(tid);
+    }
+
+    match /catalog/{tid} {
+      allow read: if true;
+      allow create: if okCatalog()
+        && (isOwner(tid)
+          || (isOwner(request.resource.data.get('ownerUid', '-')) && request.resource.data.code == tid));
+      allow update: if okCatalog()
+        && (isOwner(tid)
+          || (isOwner(resource.data.get('ownerUid', '-'))
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && request.resource.data.code == tid));
+      allow delete: if isOwner(tid) || isOwner(resource.data.get('ownerUid', '-'));
     }
 
     // Teacher data
@@ -116,11 +129,14 @@ service cloud.firestore {
       // student's own profile (specialty, year, group) matches the teacher's
       // published catalog entry for this portal.
       function catalogMatches(uid) {
-        return exists(/databases/$(database)/documents/catalog/$(get(/databases/$(database)/documents/portals/$(code)).data.ownerUid))
-          && get(/databases/$(database)/documents/catalog/$(get(/databases/$(database)/documents/portals/$(code)).data.ownerUid)).data.code == code
-          && get(/databases/$(database)/documents/catalog/$(get(/databases/$(database)/documents/portals/$(code)).data.ownerUid)).data.specialty == acct(uid).specialty
-          && get(/databases/$(database)/documents/catalog/$(get(/databases/$(database)/documents/portals/$(code)).data.ownerUid)).data.year == acct(uid).year
-          && acct(uid).group in get(/databases/$(database)/documents/catalog/$(get(/databases/$(database)/documents/portals/$(code)).data.ownerUid)).data.groups;
+        let owner = get(/databases/$(database)/documents/portals/$(code)).data.ownerUid;
+        let byCode = /databases/$(database)/documents/catalog/$(code);
+        let byOwner = /databases/$(database)/documents/catalog/$(owner);
+        let cat = (exists(byCode) && get(byCode).data.get('ownerUid', '') == owner) ? get(byCode).data : get(byOwner).data;
+        return cat.code == code
+          && cat.specialty == acct(uid).specialty
+          && cat.year == acct(uid).year
+          && acct(uid).group in cat.groups;
       }
 
       match /requests/{uid} {

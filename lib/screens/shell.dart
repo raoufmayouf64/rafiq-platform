@@ -1,13 +1,12 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
-import '../app_state.dart';
 
 import '../theme.dart';
 import '../widgets.dart';
 import 'attendance.dart';
 import 'dashboard.dart';
 import 'grades.dart';
+import 'modules.dart';
 import 'more.dart';
 import 'requests.dart';
 import 'research_mgmt.dart';
@@ -78,32 +77,32 @@ class TeacherDrawer extends StatelessWidget {
   });
 
   Widget _header(BuildContext context) {
-    final course = context.read<AppState>().course;
-    final module = (course.name == 'اسم المقياس' || course.name.isEmpty) ? '' : course.name;
     final initial = (email ?? '').trim().isEmpty ? '?' : email!.trim().substring(0, 1).toUpperCase();
     return Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
         decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0)))),
-        child: Row(children: [
-          Container(
-            width: 56,
-            height: 56,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF06639E), Color(0xFF1AB5A0)]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Container(
+              width: 56,
+              height: 56,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF06639E), Color(0xFF1AB5A0)]),
+              ),
+              child: Text(initial, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
             ),
-            child: Text(initial, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              if (email != null) Text(email!, maxLines: 1, overflow: TextOverflow.ellipsis, style: numStyle(size: 13.5, color: AppColors.text)),
-              const SizedBox(height: 4),
-              Text(module.isEmpty ? 'أستاذ' : module, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700, fontSize: 13)),
-            ]),
-          ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: email != null
+                  ? Text(email!, maxLines: 1, overflow: TextOverflow.ellipsis, style: numStyle(size: 13.5, color: AppColors.text))
+                  : const SizedBox.shrink(),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          ModulePill(email: email, onClose: () => Navigator.pop(context)),
         ]),
       );
   }
@@ -163,6 +162,14 @@ class TeacherDrawer extends StatelessWidget {
             onTap: () {
               Navigator.pop(context);
               pushApp(context, const CourseScreen());
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.library_books_outlined, color: AppColors.primary),
+            title: const Text('مقاييسي'),
+            onTap: () {
+              Navigator.pop(context);
+              pushApp(context, const ModulesScreen());
             },
           ),
           ListTile(

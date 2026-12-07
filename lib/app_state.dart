@@ -45,6 +45,38 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  String get activeModule => store.activeModule;
+  Future<List<ModuleInfo>> listModules() => store.listModules();
+
+  /// Switches the whole app to another module. The store re-emits for it.
+  Future<void> switchModule(String id) async {
+    if (id == store.activeModule) return;
+    loading = true;
+    submissions = {};
+    notifyListeners();
+    try {
+      await store.switchModule(id);
+    } catch (e) {
+      loading = false;
+      error = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> addModule({required String name, required String specialty, required String level}) async {
+    loading = true;
+    submissions = {};
+    notifyListeners();
+    try {
+      await store.addModule(name: name, specialty: specialty, level: level);
+    } catch (e) {
+      loading = false;
+      error = e.toString();
+      notifyListeners();
+      rethrow;
+    }
+  }
+
   Course get course => snap.course;
   List<Student> get students => snap.students;
   List<Session> get sessions => snap.sessions;

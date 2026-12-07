@@ -83,16 +83,61 @@ abstract class DataStore {
 
   /// Rejects (deletes) a request. The student may ask again.
   Future<void> rejectRequest(String code, String uid);
+
+  /// Modules this teacher runs (first one is the original, id "main").
+  String get activeModule;
+  Future<List<ModuleInfo>> listModules();
+  Future<void> switchModule(String id);
+
+  /// Creates a module and makes it the current one. Returns its id.
+  Future<String> addModule({required String name, required String specialty, required String level});
 }
 
 /// In-memory store used by tests and screenshot renders.
 class MemoryStore implements DataStore {
-  Snapshot _s;
+  final Map<String, Snapshot> _mods = {};
+  String _active = 'main';
   final _c = StreamController<Snapshot>.broadcast();
   int _n = 0;
   int portalWrites = 0;
 
-  MemoryStore([Snapshot? initial]) : _s = initial ?? const Snapshot();
+  Snapshot get _s => _mods[_active]!;
+  set _s(Snapshot v) => _mods[_active] = v;
+
+  MemoryStore([Snapshot? initial]) {
+    _mods['main'] = initial ?? const Snapshot();
+  }
+
+  @override
+  String get activeModule => _active;
+
+  @override
+  Future<List<ModuleInfo>> listModules() async => [
+        for (final e in _mods.entries)
+          ModuleInfo(
+              id: e.key,
+              name: e.value.course.name,
+              specialty: e.value.course.specialty,
+              level: e.value.course.level,
+              code: e.value.course.portalCode,
+              students: e.value.students.length)
+      ];
+
+  @override
+  Future<void> switchModule(String id) async {
+    if (!_mods.containsKey(id)) return;
+    _active = id;
+    _c.add(_s);
+  }
+
+  @override
+  Future<String> addModule({required String name, required String specialty, required String level}) async {
+    final id = 'mod${_mods.length}';
+    _mods[id] = Snapshot(course: Course(name: name, specialty: specialty, level: level));
+    _active = id;
+    _c.add(_s);
+    return id;
+  }
 
   void _emit(Snapshot s) {
     _s = s;
@@ -253,8 +298,11 @@ class MemoryStore implements DataStore {
 }
 
 /// Firestore-backed store. Layout:
-/// users/{uid}/private/course, users/{uid}/students|sessions|attendance|grades/{id}
-/// portals/{code} and portals/{code}/records/{regKey}
+/// users/{uid}/private/course (first module) or course_{mid} (others),
+/// users/{uid}/private/modules (list and current module),
+/// users/{uid}/students|sessions|attendance|grades/{id} (students and sessions
+/// carry a "mid" field; a missing one means the first module "main"),
+/// portals/{code}, portals/{code}/records/{regKey}, catalog/{code}
 class FirestoreStore implements DataStore {
   final String uid;
   final FirebaseFirestore db;
@@ -262,10 +310,79 @@ class FirestoreStore implements DataStore {
   FirestoreStore(this.uid, {FirebaseFirestore? firestore})
       : db = firestore ?? FirebaseFirestore.instance;
 
+  String _active = 'main';
+  List<String> _ids = ['main'];
+  Future<void>? _loaded;
+  final _switches = StreamController<void>.broadcast();
+
   DocumentReference<Map<String, dynamic>> get _root => db.collection('users').doc(uid);
   CollectionReference<Map<String, dynamic>> _col(String n) => _root.collection(n);
-  DocumentReference<Map<String, dynamic>> get _courseDoc =>
-      _col('private').doc('course');
+  DocumentReference<Map<String, dynamic>> _courseDocOf(String id) =>
+      _col('private').doc(id == 'main' ? 'course' : 'course_$id');
+  DocumentReference<Map<String, dynamic>> get _courseDoc => _courseDocOf(_active);
+  DocumentReference<Map<String, dynamic>> get _registry => _col('private').doc('modules');
+
+  Future<void> _ensureLoaded() => _loaded ??= _loadRegistry();
+
+  Future<void> _loadRegistry() async {
+    try {
+      final d = await _registry.get();
+      if (d.exists) {
+        final ids = ((d.data()?['ids'] as List?) ?? const []).map((e) => e.toString()).toList();
+        if (ids.isNotEmpty) _ids = ids;
+        final a = (d.data()?['active'] ?? 'main').toString();
+        _active = _ids.contains(a) ? a : _ids.first;
+      }
+    } catch (_) {
+      _loaded = null; // retry next time
+      rethrow;
+    }
+  }
+
+  Future<void> _saveRegistry() => _registry.set({'ids': _ids, 'active': _active});
+
+  bool _inModule(Map<String, dynamic> d) => (d['mid'] ?? 'main').toString() == _active;
+
+  @override
+  String get activeModule => _active;
+
+  @override
+  Future<List<ModuleInfo>> listModules() async {
+    await _ensureLoaded();
+    final counts = <String, int>{};
+    for (final d in (await _col('students').get()).docs) {
+      final m = (d.data()['mid'] ?? 'main').toString();
+      counts[m] = (counts[m] ?? 0) + 1;
+    }
+    final out = <ModuleInfo>[];
+    for (final id in _ids) {
+      final c = await _courseDocOf(id).get();
+      final course = c.exists ? Course.fromMap(c.data()!) : const Course();
+      out.add(ModuleInfo(id: id, name: course.name, specialty: course.specialty, level: course.level, code: course.portalCode, students: counts[id] ?? 0));
+    }
+    return out;
+  }
+
+  @override
+  Future<void> switchModule(String id) async {
+    await _ensureLoaded();
+    if (!_ids.contains(id) || id == _active) return;
+    _active = id;
+    await _saveRegistry();
+    _switches.add(null);
+  }
+
+  @override
+  Future<String> addModule({required String name, required String specialty, required String level}) async {
+    await _ensureLoaded();
+    final id = 'm${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
+    await _courseDocOf(id).set(Course(name: name, specialty: specialty, level: level).toMap());
+    _ids = [..._ids, id];
+    _active = id;
+    await _saveRegistry();
+    _switches.add(null);
+    return id;
+  }
 
   @override
   Future<Map<String, Submission>> listSubmissions(String code) async {
@@ -278,6 +395,8 @@ class FirestoreStore implements DataStore {
   Stream<Snapshot> watch() {
     late StreamController<Snapshot> ctl;
     final subs = <StreamSubscription>[];
+    StreamSubscription? sw;
+    var gen = 0;
     var course = const Course();
     var students = <Student>[];
     var sessions = <Session>[];
@@ -285,7 +404,8 @@ class FirestoreStore implements DataStore {
     var grades = <String, ManualGrades>{};
     final ready = <String>{};
 
-    void emit(String part) {
+    void emit(int g, String part) {
+      if (g != gen) return;
       ready.add(part);
       if (ready.length < 5 || ctl.isClosed) return;
       ctl.add(Snapshot(
@@ -297,41 +417,65 @@ class FirestoreStore implements DataStore {
       ));
     }
 
+    Future<void> stop() async {
+      gen++;
+      for (final s in subs) {
+        await s.cancel();
+      }
+      subs.clear();
+      ready.clear();
+    }
+
+    Future<void> start() async {
+      try {
+        await _ensureLoaded();
+      } catch (e) {
+        if (!ctl.isClosed) ctl.addError(e);
+        return;
+      }
+      if (ctl.isClosed) return;
+      final g = ++gen;
+      subs.add(_courseDoc.snapshots().listen((d) {
+        course = d.exists ? Course.fromMap(d.data()!) : const Course();
+        emit(g, 'course');
+      }, onError: ctl.addError));
+      subs.add(_col('students').snapshots().listen((q) {
+        students = q.docs.where((d) => _inModule(d.data())).map((d) => Student.fromMap(d.id, d.data())).toList()
+          ..sort((a, b) => a.regNo.compareTo(b.regNo));
+        emit(g, 'students');
+      }, onError: ctl.addError));
+      subs.add(_col('sessions').snapshots().listen((q) {
+        sessions = q.docs.where((d) => _inModule(d.data())).map((d) => Session.fromMap(d.id, d.data())).toList()
+          ..sort((a, b) => a.number.compareTo(b.number));
+        emit(g, 'sessions');
+      }, onError: ctl.addError));
+      subs.add(_col('attendance').snapshots().listen((q) {
+        attendance = {
+          for (final d in q.docs)
+            d.id: {
+              for (final e in Map<String, dynamic>.from(d.data()['s'] ?? {}).entries)
+                e.key: AttStatusX.parse(e.value as String?)
+            }
+        };
+        emit(g, 'attendance');
+      }, onError: ctl.addError));
+      subs.add(_col('grades').snapshots().listen((q) {
+        grades = {for (final d in q.docs) d.id: ManualGrades.fromMap(d.data())};
+        emit(g, 'grades');
+      }, onError: ctl.addError));
+    }
+
     ctl = StreamController<Snapshot>(
       onListen: () {
-        subs.add(_courseDoc.snapshots().listen((d) {
-          course = d.exists ? Course.fromMap(d.data()!) : const Course();
-          emit('course');
-        }, onError: ctl.addError));
-        subs.add(_col('students').snapshots().listen((q) {
-          students = q.docs.map((d) => Student.fromMap(d.id, d.data())).toList()
-            ..sort((a, b) => a.regNo.compareTo(b.regNo));
-          emit('students');
-        }, onError: ctl.addError));
-        subs.add(_col('sessions').snapshots().listen((q) {
-          sessions = q.docs.map((d) => Session.fromMap(d.id, d.data())).toList()
-            ..sort((a, b) => a.number.compareTo(b.number));
-          emit('sessions');
-        }, onError: ctl.addError));
-        subs.add(_col('attendance').snapshots().listen((q) {
-          attendance = {
-            for (final d in q.docs)
-              d.id: {
-                for (final e in Map<String, dynamic>.from(d.data()['s'] ?? {}).entries)
-                  e.key: AttStatusX.parse(e.value as String?)
-              }
-          };
-          emit('attendance');
-        }, onError: ctl.addError));
-        subs.add(_col('grades').snapshots().listen((q) {
-          grades = {for (final d in q.docs) d.id: ManualGrades.fromMap(d.data())};
-          emit('grades');
-        }, onError: ctl.addError));
+        sw = _switches.stream.listen((_) async {
+          await stop();
+          await start();
+        });
+        start();
       },
       onCancel: () async {
-        for (final s in subs) {
-          await s.cancel();
-        }
+        await sw?.cancel();
+        await stop();
       },
     );
     return ctl.stream;
@@ -343,7 +487,22 @@ class FirestoreStore implements DataStore {
   @override
   Future<void> saveStudent(Student s) {
     final ref = s.id.isEmpty ? _col('students').doc() : _col('students').doc(s.id);
-    return ref.set(s.toMap());
+    return ref.set({...s.toMap(), 'mid': _active});
+  }
+
+  Future<List<String>> _moduleStudentIds() async {
+    final q = await _col('students').get();
+    return [for (final d in q.docs) if (_inModule(d.data())) d.id];
+  }
+
+  Future<void> _deleteIds(String col, List<String> ids) async {
+    for (var i = 0; i < ids.length; i += 400) {
+      final b = db.batch();
+      for (final id in ids.skip(i).take(400)) {
+        b.delete(_col(col).doc(id));
+      }
+      await b.commit();
+    }
   }
 
   @override
@@ -355,43 +514,33 @@ class FirestoreStore implements DataStore {
     await b.commit();
   }
 
-  Future<void> _deleteAll(String col) async {
-    final q = await _col(col).get();
-    for (var i = 0; i < q.docs.length; i += 400) {
-      final b = db.batch();
-      for (final d in q.docs.skip(i).take(400)) {
-        b.delete(d.reference);
-      }
-      await b.commit();
-    }
-  }
-
   @override
   Future<void> replaceStudents(List<Student> list, {required bool replace}) async {
     if (replace) {
-      await _deleteAll('students');
-      await _deleteAll('attendance');
-      await _deleteAll('grades');
+      final ids = await _moduleStudentIds();
+      await _deleteIds('students', ids);
+      await _deleteIds('attendance', ids);
+      await _deleteIds('grades', ids);
     }
     final existing = replace
         ? <String, String>{}
         : {
             for (final d in (await _col('students').get()).docs)
-              (d.data()['regNo'] ?? '').toString(): d.id
+              if (_inModule(d.data())) (d.data()['regNo'] ?? '').toString(): d.id
           };
     for (var i = 0; i < list.length; i += 400) {
       final b = db.batch();
       for (final st in list.skip(i).take(400)) {
         final id = existing[st.regNo];
         final ref = id != null ? _col('students').doc(id) : _col('students').doc();
-        b.set(ref, st.toMap());
+        b.set(ref, {...st.toMap(), 'mid': _active});
       }
       await b.commit();
     }
   }
 
   @override
-  Future<void> addSession(Session s) => _col('sessions').doc().set(s.toMap());
+  Future<void> addSession(Session s) => _col('sessions').doc().set({...s.toMap(), 'mid': _active});
 
   @override
   Future<void> deleteSession(String id) async {
@@ -435,9 +584,11 @@ class FirestoreStore implements DataStore {
 
   @override
   Future<void> clearRecords() async {
-    await _deleteAll('sessions');
-    await _deleteAll('attendance');
-    await _deleteAll('grades');
+    final sq = await _col('sessions').get();
+    await _deleteIds('sessions', [for (final d in sq.docs) if (_inModule(d.data())) d.id]);
+    final ids = await _moduleStudentIds();
+    await _deleteIds('attendance', ids);
+    await _deleteIds('grades', ids);
   }
 
   DocumentReference<Map<String, dynamic>> _portal(String code) =>
@@ -455,13 +606,21 @@ class FirestoreStore implements DataStore {
     });
     final groups = {for (final st in s.students) if (st.group.trim().isNotEmpty) st.group.trim()}.toList()..sort();
     if (s.course.name != 'اسم المقياس' && s.course.specialty.isNotEmpty && s.course.level.isNotEmpty && groups.isNotEmpty) {
-      await db.collection('catalog').doc(uid).set({
+      await db.collection('catalog').doc(code).set({
         'module': s.course.name,
         'specialty': s.course.specialty,
         'year': s.course.level,
         'groups': groups,
         'code': code,
+        'ownerUid': uid,
       });
+      // Older builds listed one entry per teacher under his uid. Move it.
+      try {
+        final legacy = await db.collection('catalog').doc(uid).get();
+        if (legacy.exists && (legacy.data()?['code'] ?? '') == code) {
+          await db.collection('catalog').doc(uid).delete();
+        }
+      } catch (_) {}
     }
     final recs = _portal(code).collection('records');
     var n = 0;
@@ -518,6 +677,15 @@ class FirestoreStore implements DataStore {
         await b.commit();
       }
       await _portal(old).delete();
+      try {
+        await db.collection('catalog').doc(old).delete();
+      } catch (_) {}
+      try {
+        final legacy = await db.collection('catalog').doc(uid).get();
+        if (legacy.exists && (legacy.data()?['code'] ?? '') == old) {
+          await db.collection('catalog').doc(uid).delete();
+        }
+      } catch (_) {}
     }
     await saveCourse(s.course.copyWith(portalCode: code));
     return code;
