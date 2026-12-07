@@ -8,7 +8,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-const _grad = LinearGradient(
+const kBrandGradient = LinearGradient(
   colors: [Color(0xFF06639E), Color(0xFF0A7BA6), Color(0xFF1AB5A0)],
   begin: Alignment.topRight,
   end: Alignment.bottomLeft,
@@ -247,7 +247,7 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
         children: [
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(gradient: _grad, borderRadius: BorderRadius.circular(22)),
+            decoration: BoxDecoration(gradient: kBrandGradient, borderRadius: BorderRadius.circular(22)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(

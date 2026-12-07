@@ -7,7 +7,7 @@ import '../calc.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'research_mgmt.dart' show softCard, statusPill, fmtDueShort;
+import 'research_mgmt.dart' show softCard, statusPill, fmtDueShort, kBrandGradient;
 
 enum CardState { none, pending, approved }
 
@@ -232,11 +232,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF06639E), Color(0xFF0A7BA6), Color(0xFF1AB5A0)],
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-          ),
+          gradient: kBrandGradient,
           borderRadius: BorderRadius.circular(22),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -441,40 +437,40 @@ class _StudentHomeState extends State<StudentHome> {
     final initial = a.first.trim().isEmpty ? '؟' : a.first.trim().substring(0, 1);
     Widget chip(String t) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
-          child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+          decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(20)),
+          child: Text(t, style: const TextStyle(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w700)),
         );
+    // Same identity as the teacher drawer header: white card, gradient circle
+    // with the initial, primary-blue accents.
     return Container(
-      padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 10, 18, 26),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF06639E), Color(0xFF0A7BA6), Color(0xFF1AB5A0)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-      ),
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 8, 16, 16),
+      decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: AppColors.border))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Text('Alrafiq', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
+          const Text('بوابة الطالب', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const Spacer(),
-          IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh, color: Colors.white), onPressed: _reload),
-          if (widget.onSignOut != null)
-            IconButton(tooltip: 'خروج', icon: const Icon(Icons.logout, color: Colors.white), onPressed: widget.onSignOut),
+          IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: _reload),
+          if (widget.onSignOut != null) IconButton(tooltip: 'خروج', icon: const Icon(Icons.logout), onPressed: widget.onSignOut),
         ]),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Row(children: [
-          CircleAvatar(
-            radius: 28,
-            backgroundColor: Colors.white,
-            child: Text(initial, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.primary)),
+          Container(
+            width: 56,
+            height: 56,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF06639E), Color(0xFF1AB5A0)]),
+            ),
+            child: Text(initial, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(a.name, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 2),
-              Text('رقم التسجيل ${a.bac}', style: numStyle(size: 12.5, color: Colors.white70)),
+              Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text('رقم التسجيل ${a.bac}', style: numStyle(size: 13, color: AppColors.muted)),
             ]),
           ),
         ]),
