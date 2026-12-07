@@ -230,6 +230,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
             ]),
+            _PublishChecklist(app: app),
             const SizedBox(height: 10),
             FilledButton(
               onPressed: busy
@@ -247,10 +248,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     },
               child: Text(code.isEmpty ? 'إنشاء رمز البوابة' : 'رمز جديد'),
             ),
-            if (code.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: busy
+            const SizedBox(height: 8),
+            OutlinedButton(
+                onPressed: (busy || code.isEmpty)
                     ? null
                     : () async {
                     var n = 0;
@@ -291,7 +291,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       },
                 child: const Text('إعادة تعيين ربط طالب'),
               ),
-            ],
           ]),
         ),
         Panel(
@@ -331,5 +330,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
       ]),
     );
+  }
+}
+
+
+/// Shows a teacher what is still missing before students can see the module
+/// on the sign-up screen.
+class _PublishChecklist extends StatelessWidget {
+  final AppState app;
+  const _PublishChecklist({required this.app});
+  @override
+  Widget build(BuildContext context) {
+    final c = app.course;
+    final groups = app.snap.students.where((s) => s.group.trim().isNotEmpty).length;
+    final items = <(String, bool)>[
+      ('اسم المقياس (القائمة > التعريف بالمقياس)', c.name.isNotEmpty && c.name != 'اسم المقياس'),
+      ('التخصص (التعريف بالمقياس)', c.specialty.isNotEmpty),
+      ('المستوى / السنة (التعريف بالمقياس)', c.level.isNotEmpty),
+      ('طلبة لهم فوج (القائمة > الطلبة)', groups > 0),
+      ('رمز البوابة (الزر أدناه)', c.portalCode.isNotEmpty),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('شروط ظهور المقياس للطلبة:', style: TextStyle(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 6),
+      for (final i in items)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(children: [
+            Icon(i.$2 ? Icons.check_circle : Icons.radio_button_unchecked, size: 18, color: i.$2 ? AppColors.good : AppColors.bad),
+            const SizedBox(width: 8),
+            Expanded(child: Text(i.$1)),
+          ]),
+        ),
+    ]);
   }
 }

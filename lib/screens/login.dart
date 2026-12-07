@@ -125,7 +125,7 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
       );
 
-  Widget _dd(String label, String? value, List<(String, String)> items, void Function(String?) on) => Padding(
+  Widget _dd(String label, String? value, List<(String, String)> items, void Function(String?)? on) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: DropdownButtonFormField<String>(
           key: ValueKey('$label-${items.length}-$value'),
@@ -147,11 +147,17 @@ class _AuthScreenState extends State<AuthScreen> {
         }
         final all = snap.data ?? const <CatalogEntry>[];
         if (snap.hasError || all.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.only(bottom: 12),
-            child: Text('لا توجد مقاييس منشورة بعد. يجب أن يسجّل الأستاذ أولاً (بريد جامعي)، ويؤكد بريده، ويُنشئ مقياسه ويضيف الطلبة ثم يضغط مزامنة. بعدها ترجع هنا وتختار.',
-                style: TextStyle(color: AppColors.muted)),
-          );
+          return Column(children: [
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text('لا توجد مقاييس منشورة بعد. يجب أن يسجّل الأستاذ أولاً (بريد جامعي)، ويؤكد بريده، ويُنشئ مقياسه ويضيف الطلبة ثم يضغط مزامنة. بعدها ترجع هنا وتختار.',
+                  style: TextStyle(color: AppColors.muted)),
+            ),
+            _dd('التخصص', null, const [], null),
+            _dd('السنة', null, const [], null),
+            _dd('المقياس', null, const [], null),
+            _dd('الفوج', null, const [], null),
+          ]);
         }
         final specs = {for (final e in all) e.specialty}.toList()..sort();
         final years = [for (final y in kYears) if (all.any((e) => e.specialty == specialty && e.year == y)) y];

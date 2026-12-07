@@ -103,6 +103,7 @@ Future<AppState> seeded() async {
 }
 
 void main() {
+  emptyCatalogTests();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(loadFonts);
@@ -374,6 +375,8 @@ void main() {
     await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: SettingsScreen(onSignOut: () async {}))));
     await t.pump();
     expect(find.text('k7m2xq4p'), findsOneWidget);
+    expect(find.text('شروط ظهور المقياس للطلبة:'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsWidgets);
     await shot(t, '07_settings');
     await pumpShell(t, app, 0);
     expect(find.text('المزيد'), findsNothing); // no More tab any more
@@ -628,4 +631,24 @@ class _Fake extends PortalSource {
   _Fake(this.d);
   @override
   Future<PortalData?> fetch(String code, String regNo) async => d;
+}
+
+
+void emptyCatalogTests() {
+  testWidgets('student sign-up shows disabled fields when nothing is published', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(host(AuthScreen(service: AuthService(catalogLoader: () async => const []))));
+    await t.tap(find.text('إنشاء حساب جديد'));
+    await t.pump();
+    await t.tap(find.text('طالب'));
+    await t.pump();
+    await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+    await t.pump();
+    expect(find.textContaining('لا توجد مقاييس منشورة'), findsOneWidget);
+    for (final l in ['التخصص', 'السنة', 'المقياس', 'الفوج']) {
+      expect(find.text(l), findsOneWidget);
+    }
+  });
 }
