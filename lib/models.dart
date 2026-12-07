@@ -398,7 +398,8 @@ class CatalogEntry {
   final String id; // teacher uid (opaque)
   final String module, specialty, year;
   final List<String> groups;
-  const CatalogEntry({required this.id, required this.module, required this.specialty, required this.year, required this.groups});
+  final String code; // portal code of the module
+  const CatalogEntry({required this.id, required this.module, required this.specialty, required this.year, required this.groups, this.code = ''});
 
   factory CatalogEntry.fromMap(String id, Map<String, dynamic> m) => CatalogEntry(
         id: id,
@@ -406,5 +407,17 @@ class CatalogEntry {
         specialty: (m['specialty'] ?? '').toString(),
         year: (m['year'] ?? '').toString(),
         groups: ((m['groups'] as List?) ?? const []).map((e) => e.toString()).toList(),
+        code: (m['code'] ?? '').toString(),
       );
+
+  /// A student sees this module's card when specialty, year and group match.
+  bool matches({required String specialty, required String year, required String group}) =>
+      this.specialty == specialty && this.year == year && groups.contains(group);
+}
+
+/// A student's request to see a module's results. It grants nothing until the
+/// teacher approves it.
+class JoinRequest {
+  final String uid, bac, name;
+  const JoinRequest({required this.uid, required this.bac, required this.name});
 }

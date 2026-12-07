@@ -9,6 +9,7 @@ import 'attendance.dart';
 import 'dashboard.dart';
 import 'grades.dart';
 import 'more.dart';
+import 'requests.dart';
 import 'research_mgmt.dart';
 import 'students.dart';
 
@@ -146,6 +147,14 @@ class TeacherDrawer extends StatelessWidget {
             onTap: () {
               Navigator.pop(context);
               pushApp(context, const ResearchMgmtScreen());
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.how_to_reg_outlined, color: AppColors.primary),
+            title: const Text('طلبات الطلبة'),
+            onTap: () {
+              Navigator.pop(context);
+              pushApp(context, const RequestsScreen());
             },
           ),
           ListTile(

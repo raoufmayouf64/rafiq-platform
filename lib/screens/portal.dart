@@ -2,26 +2,81 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../auth_service.dart';
 import '../calc.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'research_mgmt.dart' show softCard, statusPill, fmtDueShort;
 
+enum CardState { none, pending, approved }
+
+/// One module card on a student's home: published by a teacher for his
+/// specialty, year and group, with where the student stands.
+class ModuleCard {
+  final CatalogEntry entry;
+  final CardState state;
+  const ModuleCard(this.entry, this.state);
+}
+
 /// Reads the PII-free projection written by the teacher. Only `get` is allowed
-/// by the security rules, so a student can fetch exactly one record.
+/// by the security rules, so a student can fetch exactly one record, and only
+/// after the teacher approved his request for that module.
 abstract class PortalSource {
   Future<PortalData?> fetch(String code, String regNo);
 
-  /// Current portal code of the teacher the student picked at sign-up.
-  Future<String> codeFor(String tid) async => tid;
+  /// Module cards that match the student's specialty, year and group.
+  Future<List<ModuleCard>> cards(Account a) async => const [];
+
+  /// Asks the teacher of this module to approve the student.
+  Future<void> requestJoin(String code, String bac, String name) async {}
 }
 
 class FirestorePortalSource extends PortalSource {
   @override
-  Future<String> codeFor(String tid) async {
-    final d = await FirebaseFirestore.instance.collection('catalog').doc(tid).get();
-    return (d.data()?['code'] ?? '').toString();
+  Future<List<ModuleCard>> cards(Account a) async {
+    final db = FirebaseFirestore.instance;
+    final q = await db.collection('catalog').limit(300).get();
+    final entries = [
+      for (final d in q.docs) CatalogEntry.fromMap(d.id, d.data())
+    ].where((e) => e.code.isNotEmpty && e.matches(specialty: a.specialty, year: a.year, group: a.group)).toList()
+      ..sort((x, y) => x.module.compareTo(y.module));
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final out = <ModuleCard>[];
+    for (final e in entries) {
+      final portal = db.collection('portals').doc(e.code);
+      var st = CardState.none;
+      try {
+        final r = await portal.collection('records').doc(a.bac).get();
+        st = r.exists ? CardState.approved : CardState.none;
+        if (!r.exists) st = await _pendingOrNone(portal, uid);
+      } on FirebaseException catch (ex) {
+        if (ex.code != 'permission-denied') rethrow;
+        st = await _pendingOrNone(portal, uid);
+      }
+      out.add(ModuleCard(e, st));
+    }
+    return out;
+  }
+
+  Future<CardState> _pendingOrNone(DocumentReference<Map<String, dynamic>> portal, String uid) async {
+    try {
+      final d = await portal.collection('requests').doc(uid).get();
+      return d.exists ? CardState.pending : CardState.none;
+    } on FirebaseException {
+      return CardState.none;
+    }
+  }
+
+  @override
+  Future<void> requestJoin(String code, String bac, String name) async {
+    final user = FirebaseAuth.instance.currentUser!;
+    await FirebaseFirestore.instance
+        .collection('portals')
+        .doc(code)
+        .collection('requests')
+        .doc(user.uid)
+        .set({'uid': user.uid, 'bac': bac, 'name': name});
   }
 
   @override
@@ -29,16 +84,6 @@ class FirestorePortalSource extends PortalSource {
     final db = FirebaseFirestore.instance;
     final portal = db.collection('portals').doc(code.trim());
     final key = Student.regKeyOf(regNo);
-    // First claim: bind this account to its bac number in this course. The
-    // rules make the claim create-only, so a second account is refused.
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      try {
-        await portal.collection('claims').doc(key).set({'uid': user.uid, 'name': user.displayName ?? ''});
-      } on FirebaseException catch (_) {
-        // Already claimed (maybe by this account): the read below decides.
-      }
-    }
     final DocumentSnapshot<Map<String, dynamic>> rec;
     try {
       rec = await portal.collection('records').doc(key).get();
@@ -80,9 +125,9 @@ class StudentPortalScreen extends StatefulWidget {
   /// only types the course code.
   final String? regNo;
 
-  /// Teacher chosen at sign-up. When set, no code is typed.
-  final String? tid;
-  const StudentPortalScreen({super.key, required this.source, this.onSignOut, this.preview, this.regNo, this.tid});
+  /// Module code from a card. When set, no code is typed and results load at once.
+  final String? code;
+  const StudentPortalScreen({super.key, required this.source, this.onSignOut, this.preview, this.regNo, this.code});
 
   @override
   State<StudentPortalScreen> createState() => _StudentPortalScreenState();
@@ -99,18 +144,14 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
   void initState() {
     super.initState();
     data = widget.preview;
+    if (widget.code != null && widget.regNo != null && widget.preview == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _go());
+    }
   }
 
   Future<void> _go() async {
     final regValue = widget.regNo ?? reg.text;
-    var codeValue = code.text;
-    if (widget.tid != null) {
-      try {
-        codeValue = await widget.source.codeFor(widget.tid!);
-      } catch (_) {
-        codeValue = '';
-      }
-    }
+    final codeValue = widget.code ?? code.text;
     if (codeValue.trim().isEmpty || regValue.trim().isEmpty) {
       setState(() => error = 'أدخل رمز المقياس${widget.regNo == null ? ' ورقم التسجيل' : ''}');
       return;
@@ -126,7 +167,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         if (d == null) error = 'لم نجد هذا الرقم. تحقق من الرمز ورقم التسجيل.';
       });
     } on PortalDenied {
-      setState(() => error = 'تعذر ربط حسابك. تأكد أن المقياس والتخصص والسنة والفوج في حسابك تطابق سجل الأستاذ، أو أن رقمك غير مرتبط بحساب آخر (اطلب من الأستاذ إعادة التعيين).');
+      setState(() => error = 'لم يوافق الأستاذ على طلبك بعد.');
     } catch (_) {
       setState(() => error = 'تعذر الاتصال أو الرمز غير صحيح.');
     } finally {
@@ -152,9 +193,9 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         const SizedBox(height: 12),
         const Text('اعرف حضورك ونقاطك', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
-        Text(widget.tid == null ? 'أدخل الرمز الذي أعطاك إياه الأستاذ ورقم تسجيلك.' : 'نتائج المقياس الذي اخترته عند التسجيل، مرتبطة برقم تسجيلك.', style: TextStyle(color: AppColors.muted)),
+        Text(widget.code == null ? 'أدخل الرمز الذي أعطاك إياه الأستاذ ورقم تسجيلك.' : 'نتائج هذا المقياس، مرتبطة برقم تسجيلك.', style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 16),
-        if (widget.tid == null) TextField(controller: code, decoration: const InputDecoration(labelText: 'رمز المقياس')),
+        if (widget.code == null) TextField(controller: code, decoration: const InputDecoration(labelText: 'رمز المقياس')),
         if (widget.regNo == null) ...[
           const SizedBox(height: 10),
           TextField(
@@ -298,7 +339,114 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
               ]),
       ),
       if (widget.preview == null)
-        TextButton(onPressed: () => setState(() => data = null), child: const Text('بحث آخر')),
+        if (widget.code == null)
+          TextButton(onPressed: () => setState(() => data = null), child: const Text('بحث آخر')),
     ]);
+  }
+}
+
+
+/// What a student sees after sign-in: one card per module published for his
+/// specialty, year and group. Results open only after the teacher approves.
+class StudentHome extends StatefulWidget {
+  final PortalSource source;
+  final Account account;
+  final Future<void> Function()? onSignOut;
+  const StudentHome({super.key, required this.source, required this.account, this.onSignOut});
+  @override
+  State<StudentHome> createState() => _StudentHomeState();
+}
+
+class _StudentHomeState extends State<StudentHome> {
+  late Future<List<ModuleCard>> cards = widget.source.cards(widget.account);
+  String? busyCode;
+
+  void _reload() {
+    final f = widget.source.cards(widget.account);
+    setState(() {
+      cards = f;
+    });
+  }
+
+  Future<void> _request(ModuleCard c) async {
+    setState(() => busyCode = c.entry.code);
+    try {
+      await widget.source.requestJoin(c.entry.code, widget.account.bac, widget.account.name);
+      if (mounted) toast(context, 'أُرسل طلبك إلى الأستاذ');
+    } catch (_) {
+      if (mounted) toast(context, 'تعذر إرسال الطلب. تأكد أن بريدك مؤكد وأن بياناتك تطابق المقياس.');
+    } finally {
+      if (mounted) setState(() => busyCode = null);
+      _reload();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.account;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('بوابة الطالب'),
+        actions: [
+          IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: _reload),
+          if (widget.onSignOut != null) IconButton(icon: const Icon(Icons.logout), onPressed: widget.onSignOut),
+        ],
+      ),
+      body: FutureBuilder<List<ModuleCard>>(
+        future: cards,
+        builder: (c, snap) {
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            Text(a.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            Text([a.specialty, a.year, a.group].where((e) => e.isNotEmpty).join(' · '),
+                style: const TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 16),
+            if (snap.connectionState != ConnectionState.done)
+              const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+            else if (snap.hasError)
+              const Text('تعذر تحميل المقاييس. تحقق من الاتصال ثم اضغط تحديث.', style: TextStyle(color: AppColors.bad))
+            else if (snap.data!.isEmpty)
+              const Text('لا توجد مقاييس منشورة لتخصصك وسنتك وفوجك بعد.', style: TextStyle(color: AppColors.muted))
+            else
+              for (final m in snap.data!) _card(m),
+          ]);
+        },
+      ),
+    );
+  }
+
+  Widget _card(ModuleCard m) {
+    final (label, color) = switch (m.state) {
+      CardState.approved => ('تمت الموافقة', AppColors.good),
+      CardState.pending => ('في انتظار موافقة الأستاذ', AppColors.warn),
+      CardState.none => ('لم تطلب بعد', AppColors.muted),
+    };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: softCard(radius: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(m.entry.module, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13)),
+        if (m.state != CardState.pending) ...[
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: busyCode == m.entry.code
+                ? null
+                : m.state == CardState.approved
+                    ? () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => StudentPortalScreen(
+                            source: widget.source,
+                            regNo: widget.account.bac,
+                            code: m.entry.code,
+                          ),
+                        ))
+                    : () => _request(m),
+            child: Text(m.state == CardState.approved ? 'عرض نتائجي' : 'طلب الانضمام'),
+          ),
+        ],
+      ]),
+    );
   }
 }

@@ -115,11 +115,10 @@ class _AuthGateState extends State<AuthGate> {
               return VerifyEmailScreen(service: service, email: user.email ?? '');
             }
             if (a.isStudent) {
-              return StudentPortalScreen(
+              return StudentHome(
                 source: FirestorePortalSource(),
+                account: a,
                 onSignOut: service.signOut,
-                regNo: a.bac,
-                tid: a.tid,
               );
             }
             if (!(user.email ?? '').toLowerCase().endsWith('.dz')) {

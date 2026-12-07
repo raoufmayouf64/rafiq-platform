@@ -7,7 +7,7 @@ import 'package:rafiq_app/store.dart';
 import 'package:rafiq_app/models.dart';
 
 void main() {
-  for (final entry in ['إدارة البحوث', 'التعريف بالمقياس', 'الإعدادات']) {
+  for (final entry in ['إدارة البحوث', 'طلبات الطلبة', 'التعريف بالمقياس', 'الإعدادات']) {
     testWidgets('drawer opens $entry (provider inside home, like production)', (t) async {
       t.view.physicalSize = const Size(1080, 2200);
       t.view.devicePixelRatio = 2.75;

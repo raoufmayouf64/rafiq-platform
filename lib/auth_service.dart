@@ -126,7 +126,8 @@ class AuthService {
     required String email,
     required String password,
     String bac = '',
-    CatalogEntry? pick,
+    String specialty = '',
+    String year = '',
     String group = '',
   }) async {
     final cred = await auth.createUserWithEmailAndPassword(email: email.trim().toLowerCase(), password: password);
@@ -138,11 +139,9 @@ class AuthService {
       'last': last.trim(),
       if (role == 'student') ...{
         'bac': Student.regKeyOf(bac),
-        'module': pick!.module,
-        'specialty': pick.specialty,
-        'year': pick.year,
+        'specialty': specialty,
+        'year': year,
         'group': group,
-        'tid': pick.id,
         'gk': Student.groupKey(group),
       },
     });

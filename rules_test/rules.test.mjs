@@ -22,6 +22,11 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(d, 'accounts/stu4'), { role: 'student', first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
   await setDoc(doc(d, 'accounts/stu5'), { role: 'student', first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1', gk: '2' });
   await setDoc(doc(d, 'accounts/stu6'), { role: 'student', first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1', tid: 't2' });
+  await setDoc(doc(d, 'accounts/stu7'), { role: 'student', first: 'a', last: 'b', bac: 'r7', gk: '1', specialty: 'Other', year: 'Y', group: '1' });  // other specialty
+  await setDoc(doc(d, 'accounts/stu8'), { role: 'student', first: 'a', last: 'b', bac: 'r8', gk: '9', specialty: 'S', year: 'Y', group: '9' });      // group not published
+  await setDoc(doc(d, 'catalog/t1'), { module: 'M', specialty: 'S', year: 'Y', groups: ['1'], code: 'code1' });
+  await setDoc(doc(d, 'portals/code2'), { ownerUid: 't2', courseName: 'c2' });
+  await setDoc(doc(d, 'portals/code2/records/r1'), { firstName: 'a', gk: '1' });
   await setDoc(doc(d, 'users/t1/students/s1'), { regNo: '1', firstName: 'a', lastName: 'b', group: 'g' });
   await setDoc(doc(d, 'users/t1/grades/s1'), { research: 5 });
   await setDoc(doc(d, 'portals/code1'), { ownerUid: 't1', courseName: 'c' });
@@ -78,33 +83,72 @@ test('no record access without a claim; listing closed', async () => {
   await assertFails(getDocs(collection(T('t1'), 'portals/code1/records')));
 });
 
-test('claim: needs verified student with matching bac; first wins', async () => {
-  await assertFails(setDoc(doc(Su('stu1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' })); // unverified
-  await assertFails(setDoc(doc(S('stu3'), 'portals/code1/claims/r1'), { uid: 'stu3', name: 'a' }));   // bac mismatch
-  await assertFails(setDoc(doc(S('stu5'), 'portals/code1/claims/r1'), { uid: 'stu5', name: 'a' }));   // wrong group
-  await assertFails(setDoc(doc(S('stu6'), 'portals/code1/claims/r1'), { uid: 'stu6', name: 'a' }));   // other teacher's course
-  await assertFails(setDoc(doc(T('t2'), 'portals/code1/claims/r1'), { uid: 't2', name: 'a' }));       // teacher
-  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r1'), { uid: 'someone', name: 'a' })); // other uid
-  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' }));
-  await assertSucceeds(getDoc(doc(S('stu1'), 'portals/code1/records/r1')));
-  await assertFails(getDoc(doc(S('stu1'), 'portals/code1/records/r2')));          // not own record
-  await assertFails(setDoc(doc(S('stu2'), 'portals/code1/claims/r1'), { uid: 'stu2', name: 'a' })); // second account refused
-  await assertFails(getDoc(doc(S('stu2'), 'portals/code1/records/r1')));
-  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'x' })); // no update
-  await assertFails(setDoc(doc(S('stu3'), 'portals/code1/claims/r9'), { uid: 'stu3', name: 'a' })); // missing record
+const REQ = (uid, bac, over = {}) => ({ uid, bac, name: 'a', ...over });
+
+test('accounts: student profile no longer needs a module or teacher', async () => {
+  await assertSucceeds(setDoc(doc(ctx('m1', 'm1@x.com'), 'accounts/m1'), { role: 'student', first: 'a', last: 'b', bac: 'abcd', gk: '1', specialty: 'S', year: 'Y', group: '1' }));
+  await assertFails(setDoc(doc(ctx('m2', 'm2@x.com'), 'accounts/m2'), { role: 'student', first: 'a', last: 'b', bac: 'abcd', gk: '1', year: 'Y', group: '1' + 'x'.repeat(50) }));
 });
 
-test('owner reads records and resets a claim; others cannot write', async () => {
+test('request: only a verified student whose specialty, year and group match the catalog', async () => {
+  await assertFails(setDoc(doc(Su('stu1'), 'portals/code1/requests/stu1'), REQ('stu1', 'r1')));          // unverified
+  await assertFails(setDoc(doc(S('stu7'), 'portals/code1/requests/stu7'), REQ('stu7', 'r7')));          // other specialty
+  await assertFails(setDoc(doc(S('stu8'), 'portals/code1/requests/stu8'), REQ('stu8', 'r8')));          // group not published
+  await assertFails(setDoc(doc(S('stu3'), 'portals/code1/requests/stu3'), REQ('stu3', 'r1')));          // bac differs from profile
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/requests/stu3'), REQ('stu3', 'r2')));          // someone else's uid
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/requests/stu1'), REQ('stu1', 'r1', { extra: 1 })));
+  await assertFails(setDoc(doc(T('t2'), 'portals/code1/requests/t2'), REQ('t2', 'r1')));                // teacher
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code2/requests/stu1'), REQ('stu1', 'r1')));          // module with no catalog entry
+  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/requests/stu1'), REQ('stu1', 'r1')));
+  await assertSucceeds(setDoc(doc(S('stu3'), 'portals/code1/requests/stu3'), REQ('stu3', 'r2')));
+  await assertSucceeds(setDoc(doc(S('stu5'), 'portals/code1/requests/stu5'), REQ('stu5', 'r1')));       // profile group 1, record group key differs
+});
+
+test('matching selectors and a pending request reveal nothing; no self-made claim', async () => {
+  await assertFails(getDoc(doc(S('stu1'), 'portals/code1/records/r1')));
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' }));
+  await assertFails(getDocs(collection(S('stu1'), 'portals/code1/requests')));                          // listing is teacher only
+  await assertSucceeds(getDoc(doc(S('stu1'), 'portals/code1/requests/stu1')));                          // own request
+  await assertFails(getDoc(doc(S('stu3'), 'portals/code1/requests/stu1')));                             // not someone else's
+  await assertSucceeds(getDocs(collection(T('t1'), 'portals/code1/requests')));
+  await assertFails(getDocs(collection(T('t2'), 'portals/code1/requests')));
+});
+
+test('approval: only the owning teacher, only for the requesting student and the matching record', async () => {
+  await assertFails(setDoc(doc(T('t2'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' }));       // other teacher
+  await assertFails(setDoc(doc(T('t1'), 'portals/code1/claims/r1'), { uid: 'stu2', name: 'a' }));       // no request from stu2
+  await assertFails(setDoc(doc(T('t1'), 'portals/code1/claims/r2'), { uid: 'stu1', name: 'a' }));       // stu1 asked for r1, not r2
+  await assertFails(setDoc(doc(T('t1'), 'portals/code1/claims/r1'), { uid: 'stu5', name: 'a' }));       // group key mismatch
+  await assertFails(setDoc(doc(T('t1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a', x: 1 }));
+  await assertSucceeds(setDoc(doc(T('t1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' }));
+  await assertSucceeds(getDoc(doc(S('stu1'), 'portals/code1/records/r1')));                             // now unlocked
+  await assertFails(getDoc(doc(S('stu1'), 'portals/code1/records/r2')));                                // only his own record
+  await assertFails(getDoc(doc(S('stu3'), 'portals/code1/records/r1')));
+  await assertFails(setDoc(doc(T('t1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'x' }));       // no update
+});
+
+test('approval in one module does not unlock another', async () => {
+  await assertFails(getDoc(doc(S('stu1'), 'portals/code2/records/r1')));
+  await assertFails(setDoc(doc(T('t2'), 'portals/code2/claims/r1'), { uid: 'stu1', name: 'a' }));       // no request in module 2
+});
+
+test('teacher can reject or reset; student can withdraw own request', async () => {
+  await assertFails(deleteDoc(doc(T('t2'), 'portals/code1/requests/stu3')));
+  await assertFails(deleteDoc(doc(S('stu1'), 'portals/code1/requests/stu3')));
+  await assertSucceeds(deleteDoc(doc(T('t1'), 'portals/code1/requests/stu3')));
+  await assertSucceeds(deleteDoc(doc(S('stu5'), 'portals/code1/requests/stu5')));
+  await assertFails(deleteDoc(doc(S('stu1'), 'portals/code1/claims/r1')));
+  await assertSucceeds(getDoc(doc(T('t1'), 'portals/code1/claims/r1')));
+  await assertSucceeds(deleteDoc(doc(T('t1'), 'portals/code1/claims/r1')));
+  await assertFails(getDoc(doc(S('stu1'), 'portals/code1/records/r1')));                                // access gone with the claim
+});
+
+test('owner reads records; others cannot write; portal ownership', async () => {
   await assertSucceeds(getDoc(doc(T('t1'), 'portals/code1/records/r1')));
   await assertFails(getDoc(doc(T('t2'), 'portals/code1/records/r1')));
-  await assertSucceeds(getDoc(doc(T('t1'), 'portals/code1/claims/r1')));
-  await assertFails(deleteDoc(doc(T('t2'), 'portals/code1/claims/r1')));
-  await assertFails(deleteDoc(doc(S('stu1'), 'portals/code1/claims/r1')));
-  await assertSucceeds(deleteDoc(doc(T('t1'), 'portals/code1/claims/r1')));
-  await assertSucceeds(setDoc(doc(S('stu4'), 'portals/code1/claims/r1'), { uid: 'stu4', name: 'real' })); // real student re-claims
-  await assertFails(setDoc(doc(S('stu4'), 'portals/code1/records/r1'), { firstName: 'x' }));
-  await assertFails(setDoc(doc(T('t2'), 'portals/code1'), { ownerUid: 't2' }) .then(()=>setDoc(doc(T('t2'),'portals/code1'),{ownerUid:'t2'})));
-  await assertSucceeds(setDoc(doc(T('t2'), 'portals/code2'), { ownerUid: 't2' }));
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/records/r1'), { firstName: 'x' }));
+  await assertFails(setDoc(doc(T('t2'), 'portals/code1'), { ownerUid: 't2' }));
+  await assertSucceeds(setDoc(doc(T('t2'), 'portals/code4'), { ownerUid: 't2' }));
   await assertFails(setDoc(doc(T('t2'), 'portals/code3'), { ownerUid: 't1' }));
 });
 

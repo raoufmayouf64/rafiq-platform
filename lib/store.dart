@@ -71,6 +71,15 @@ abstract class DataStore {
   /// Removes the account binding of one registration number so the real
   /// student can claim it again.
   Future<void> resetClaim(String code, String regNo);
+
+  /// Students waiting for the teacher's approval on this module.
+  Future<List<JoinRequest>> listRequests(String code);
+
+  /// Approves a request: binds the student's account to his record.
+  Future<void> approveRequest(String code, JoinRequest r);
+
+  /// Rejects (deletes) a request. The student may ask again.
+  Future<void> rejectRequest(String code, String uid);
 }
 
 /// In-memory store used by tests and screenshot renders.
@@ -210,6 +219,19 @@ class MemoryStore implements DataStore {
     portalWrites = s.students.length;
     return s.students.length;
   }
+
+  final List<JoinRequest> requests = [];
+  final List<String> approved = [];
+  @override
+  Future<List<JoinRequest>> listRequests(String code) async => List.of(requests);
+  @override
+  Future<void> approveRequest(String code, JoinRequest r) async {
+    approved.add(r.bac);
+    requests.removeWhere((e) => e.uid == r.uid);
+  }
+
+  @override
+  Future<void> rejectRequest(String code, String uid) async => requests.removeWhere((e) => e.uid == uid);
 
   final List<String> claimResets = [];
   @override
@@ -444,6 +466,29 @@ class FirestoreStore implements DataStore {
   @override
   Future<void> resetClaim(String code, String regNo) =>
       _portal(code).collection('claims').doc(Student.regKeyOf(regNo)).delete();
+
+  @override
+  Future<List<JoinRequest>> listRequests(String code) async {
+    final q = await _portal(code).collection('requests').get();
+    return [
+      for (final d in q.docs)
+        JoinRequest(
+          uid: d.id,
+          bac: (d.data()['bac'] ?? '').toString(),
+          name: (d.data()['name'] ?? '').toString(),
+        )
+    ];
+  }
+
+  @override
+  Future<void> approveRequest(String code, JoinRequest r) async {
+    // The claim is checked against the request, so create it first.
+    await _portal(code).collection('claims').doc(r.bac).set({'uid': r.uid, 'name': r.name});
+    await _portal(code).collection('requests').doc(r.uid).delete();
+  }
+
+  @override
+  Future<void> rejectRequest(String code, String uid) => _portal(code).collection('requests').doc(uid).delete();
 
   @override
   Future<String> regeneratePortalCode(Snapshot s) async {

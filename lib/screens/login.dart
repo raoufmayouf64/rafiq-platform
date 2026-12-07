@@ -5,13 +5,6 @@ import '../brand.dart';
 import '../models.dart';
 import '../theme.dart';
 
-/// The catalog entry a student picked. Teachers pick nothing, so this must
-/// not touch the catalog for them (it was never loaded).
-Future<CatalogEntry?> resolvePick({required bool teacher, Future<List<CatalogEntry>>? catalog, String? moduleId}) async {
-  if (teacher) return null;
-  return (await catalog!).firstWhere((e) => e.id == moduleId);
-}
-
 /// Sign-up and login for teachers and students (email + password).
 class AuthScreen extends StatefulWidget {
   final AuthService service;
@@ -33,7 +26,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final email = TextEditingController();
   final bac = TextEditingController();
   Future<List<CatalogEntry>>? catalog;
-  String? specialty, year, moduleId, group;
+  String? specialty, year, group;
   final pass = TextEditingController();
 
   String? _validate() {
@@ -44,8 +37,8 @@ class _AuthScreenState extends State<AuthScreen> {
     }
     if (signup && !teacher && !isValidBac(bac.text)) return 'أدخل رقم تسجيل البكالوريا (4 إلى 24 حرفاً أو رقماً).';
     if (signup && !teacher) {
-      if (specialty == null || year == null || moduleId == null || group == null) {
-        return 'اختر التخصص والسنة والمقياس والفوج.';
+      if (specialty == null || year == null || group == null) {
+        return 'اختر التخصص والسنة والفوج.';
       }
     }
     if (pass.text.length < (signup ? 8 : 1)) return signup ? 'كلمة السر 8 أحرف على الأقل.' : 'أدخل كلمة السر.';
@@ -68,7 +61,6 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       if (signup) {
-        final pick = await resolvePick(teacher: teacher, catalog: catalog, moduleId: moduleId);
         await widget.service.signUp(
           role: teacher ? 'teacher' : 'student',
           first: first.text,
@@ -76,7 +68,8 @@ class _AuthScreenState extends State<AuthScreen> {
           email: email.text,
           password: pass.text,
           bac: teacher ? '' : bac.text,
-          pick: pick,
+          specialty: teacher ? '' : (specialty ?? ''),
+          year: teacher ? '' : (year ?? ''),
           group: teacher ? '' : (group ?? ''),
         );
       } else {
@@ -155,29 +148,31 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             _dd('التخصص', null, const [], null),
             _dd('السنة', null, const [], null),
-            _dd('المقياس', null, const [], null),
             _dd('الفوج', null, const [], null),
           ]);
         }
         final specs = {for (final e in all) e.specialty}.toList()..sort();
         final years = [for (final y in kYears) if (all.any((e) => e.specialty == specialty && e.year == y)) y];
-        final mods = [for (final e in all) if (e.specialty == specialty && e.year == year) e];
-        final sel = mods.where((e) => e.id == moduleId).toList();
-        final groups = sel.isEmpty ? <String>[] : sel.first.groups;
+        final groups = {
+          for (final e in all)
+            if (e.specialty == specialty && e.year == year) ...e.groups
+        }.toList()
+          ..sort();
         return Column(children: [
           _dd('التخصص', specialty, [for (final s in specs) (s, s)], (v) => setState(() {
                 specialty = v;
-                year = moduleId = group = null;
+                year = group = null;
               })),
           _dd('السنة', year, [for (final y in years) (y, y)], (v) => setState(() {
                 year = v;
-                moduleId = group = null;
-              })),
-          _dd('المقياس', moduleId, [for (final m in mods) (m.id, m.module)], (v) => setState(() {
-                moduleId = v;
                 group = null;
               })),
           _dd('الفوج', group, [for (final g in groups) (g, g)], (v) => setState(() => group = v)),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: Text('بعد التسجيل تظهر لك بطاقة لكل مقياس. اطلب الانضمام، وبعد موافقة الأستاذ ترى نتائجك.',
+                style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+          ),
         ]);
       },
     );

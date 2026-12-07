@@ -1,0 +1,100 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:rafiq_app/app_state.dart';
+import 'package:rafiq_app/auth_service.dart';
+import 'package:rafiq_app/models.dart';
+import 'package:rafiq_app/screens/portal.dart';
+import 'package:rafiq_app/screens/requests.dart';
+import 'package:rafiq_app/store.dart';
+
+Widget _host(Widget child) => MaterialApp(
+      builder: (c, ch) => Directionality(textDirection: TextDirection.rtl, child: ch!),
+      home: child,
+    );
+
+class _Source extends PortalSource {
+  final List<ModuleCard> list;
+  final List<String> requested = [];
+  _Source(this.list);
+  @override
+  Future<PortalData?> fetch(String code, String regNo) async => null;
+  @override
+  Future<List<ModuleCard>> cards(Account a) async => list;
+  @override
+  Future<void> requestJoin(String code, String bac, String name) async => requested.add('$code/$bac');
+}
+
+const _acct = Account(role: 'student', first: 'سارة', last: 'حداد', bac: '2024001', specialty: 'علم الاجتماع', year: 'ليسانس 2', group: 'فوج 1');
+CatalogEntry _e(String id, String m) => CatalogEntry(id: id, module: m, specialty: 'علم الاجتماع', year: 'ليسانس 2', groups: const ['فوج 1'], code: 'code$id');
+
+void main() {
+  testWidgets('student home: one card per module, request only when not asked yet', (t) async {
+    t.view.physicalSize = const Size(1080, 2200);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    final src = _Source([
+      ModuleCard(_e('1', 'منهجية البحث العلمي'), CardState.none),
+      ModuleCard(_e('2', 'علم النفس العام'), CardState.pending),
+      ModuleCard(_e('3', 'الإحصاء'), CardState.approved),
+    ]);
+    await t.pumpWidget(_host(StudentHome(source: src, account: _acct)));
+    await t.pump();
+    await t.pump();
+    expect(find.text('منهجية البحث العلمي'), findsOneWidget);
+    expect(find.text('في انتظار موافقة الأستاذ'), findsOneWidget);
+    expect(find.text('تمت الموافقة'), findsOneWidget);
+    expect(find.text('طلب الانضمام'), findsOneWidget); // none only
+    expect(find.text('عرض نتائجي'), findsOneWidget); // approved only
+    await t.tap(find.text('طلب الانضمام'));
+    await t.pump();
+    await t.pump();
+    expect(src.requested, ['code1/2024001']);
+  });
+
+  testWidgets('student home: empty state when nothing matches', (t) async {
+    await t.pumpWidget(_host(StudentHome(source: _Source(const []), account: _acct)));
+    await t.pump();
+    await t.pump();
+    expect(find.textContaining('لا توجد مقاييس منشورة'), findsOneWidget);
+  });
+
+  testWidgets('teacher approves, rejects; unknown registration cannot be approved', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    final store = MemoryStore(Snapshot(
+      course: const Course(portalCode: 'abc12345'),
+      students: const [Student(id: 's1', regNo: '2024001', firstName: 'سارة', lastName: 'حداد', group: 'فوج 1')],
+      sessions: const [],
+      attendance: const {},
+      grades: const {},
+    ));
+    store.requests.addAll(const [
+      JoinRequest(uid: 'u1', bac: '2024001', name: 'سارة حداد'),
+      JoinRequest(uid: 'u2', bac: '9999999', name: 'غريب'),
+    ]);
+    final app = AppState(store);
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await t.pumpWidget(_host(ChangeNotifierProvider.value(value: app, child: const RequestsScreen())));
+    await t.pump();
+    await t.pump();
+    expect(find.text('سارة حداد'), findsOneWidget);
+    expect(find.textContaining('غير موجود في قائمة طلبتك'), findsOneWidget);
+    final approveBtns = find.widgetWithText(FilledButton, 'قبول');
+    expect(approveBtns, findsNWidgets(2));
+    expect(t.widget<FilledButton>(approveBtns.at(1)).onPressed, isNull); // unknown reg disabled
+    await t.tap(approveBtns.at(0));
+    await t.pump();
+    await t.pump();
+    await t.pump();
+    expect(store.approved, ['2024001']);
+    expect(find.text('سارة حداد'), findsNothing);
+    await t.tap(find.text('رفض'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('رفض').last);
+    await t.pumpAndSettle();
+    expect(store.requests, isEmpty);
+    expect(find.text('لا توجد طلبات في الانتظار.'), findsOneWidget);
+  });
+}

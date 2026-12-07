@@ -19,6 +19,7 @@ import 'package:rafiq_app/screens/attendance.dart';
 import 'package:rafiq_app/screens/login.dart';
 import 'package:rafiq_app/screens/more.dart';
 import 'package:rafiq_app/screens/portal.dart';
+import 'package:rafiq_app/screens/requests.dart';
 import 'package:rafiq_app/screens/research_mgmt.dart';
 import 'package:rafiq_app/screens/shell.dart';
 import 'package:rafiq_app/store.dart';
@@ -104,6 +105,7 @@ Future<AppState> seeded() async {
 
 void main() {
   emptyCatalogTests();
+  cardShotTests();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(loadFonts);
@@ -162,7 +164,6 @@ void main() {
     }
     await choose('التخصص', 'علم الاجتماع');
     await choose('السنة', 'ليسانس 2');
-    await choose('المقياس', 'منهجية البحث العلمي');
     await choose('الفوج', 'فوج 1');
     await shot(t, '01c_signup_student');
   });
@@ -175,10 +176,12 @@ void main() {
     expect(profileGate(loading: false, hasProfile: true), ProfileGate.ok);
   });
 
-  test('teacher sign-up does not need a catalog', () async {
-    expect(await resolvePick(teacher: true, catalog: null, moduleId: null), isNull);
-    final e = const CatalogEntry(id: 'a', module: 'm', specialty: 's', year: 'y', groups: ['1']);
-    expect((await resolvePick(teacher: false, catalog: Future.value([e]), moduleId: 'a'))?.id, 'a');
+  test('catalog entry matches specialty, year and group', () {
+    const e = CatalogEntry(id: 'a', module: 'm', specialty: 's', year: 'y', groups: ['1', '2'], code: 'c');
+    expect(e.matches(specialty: 's', year: 'y', group: '2'), isTrue);
+    expect(e.matches(specialty: 's', year: 'y', group: '3'), isFalse);
+    expect(e.matches(specialty: 'x', year: 'y', group: '1'), isFalse);
+    expect(e.matches(specialty: 's', year: 'z', group: '1'), isFalse);
   });
 
   test('matching keys', () {
@@ -647,8 +650,50 @@ void emptyCatalogTests() {
     await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
     await t.pump();
     expect(find.textContaining('لا توجد مقاييس منشورة'), findsOneWidget);
-    for (final l in ['التخصص', 'السنة', 'المقياس', 'الفوج']) {
+    for (final l in ['التخصص', 'السنة', 'الفوج']) {
       expect(find.text(l), findsOneWidget);
     }
   });
+}
+
+
+void cardShotTests() {
+  testWidgets('student cards and teacher requests render', (t) async {
+    t.view.physicalSize = const Size(1080, 2000);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    CatalogEntry e(String i, String m) => CatalogEntry(id: i, module: m, specialty: 'علم الاجتماع', year: 'ليسانس 2', groups: const ['فوج 1'], code: 'c$i');
+    await t.pumpWidget(host(StudentHome(
+      source: _CardsFake([
+        ModuleCard(e('1', 'منهجية البحث العلمي'), CardState.none),
+        ModuleCard(e('2', 'علم النفس العام'), CardState.pending),
+        ModuleCard(e('3', 'الإحصاء'), CardState.approved),
+      ]),
+      account: const Account(role: 'student', first: 'سارة', last: 'حداد', bac: '2024001', specialty: 'علم الاجتماع', year: 'ليسانس 2', group: 'فوج 1'),
+    )));
+    await t.pump();
+    await t.pump();
+    await shot(t, '20_student_cards');
+    final store = MemoryStore(Snapshot(
+      course: const Course(portalCode: 'abc12345'),
+      students: const [Student(id: 's1', regNo: '2024001', firstName: 'سارة', lastName: 'حداد', group: 'فوج 1')],
+      sessions: const [], attendance: const {}, grades: const {},
+    ));
+    store.requests.addAll(const [JoinRequest(uid: 'u1', bac: '2024001', name: 'سارة حداد'), JoinRequest(uid: 'u2', bac: '9999999', name: 'غريب')]);
+    final app = AppState(store);
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const RequestsScreen())));
+    await t.pump();
+    await t.pump();
+    await shot(t, '21_requests');
+  });
+}
+
+class _CardsFake extends PortalSource {
+  final List<ModuleCard> l;
+  _CardsFake(this.l);
+  @override
+  Future<PortalData?> fetch(String code, String regNo) async => null;
+  @override
+  Future<List<ModuleCard>> cards(Account a) async => l;
 }

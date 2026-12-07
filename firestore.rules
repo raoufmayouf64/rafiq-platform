@@ -38,7 +38,7 @@ service cloud.firestore {
                 && short(request.resource.data.get('specialty', ''), 80)
                 && short(request.resource.data.get('year', ''), 40)
                 && short(request.resource.data.get('group', ''), 40)
-                && short(request.resource.data.get('tid', ''), 64) && request.resource.data.get('tid', '').size() >= 1
+                && short(request.resource.data.get('tid', ''), 64)
                 && request.resource.data.get('gk', '') is string && request.resource.data.get('gk', '').size() >= 1));
       allow update, delete: if false;
     }
@@ -111,20 +111,49 @@ service cloud.firestore {
         return isOwner(get(/databases/$(database)/documents/portals/$(code)).data.ownerUid);
       }
 
+      // A student asks to join this module. The request carries no access:
+      // only the teacher turns it into a claim. It is allowed only when the
+      // student's own profile (specialty, year, group) matches the teacher's
+      // published catalog entry for this portal.
+      function catalogMatches(uid) {
+        return exists(/databases/$(database)/documents/catalog/$(get(/databases/$(database)/documents/portals/$(code)).data.ownerUid))
+          && get(/databases/$(database)/documents/catalog/$(get(/databases/$(database)/documents/portals/$(code)).data.ownerUid)).data.code == code
+          && get(/databases/$(database)/documents/catalog/$(get(/databases/$(database)/documents/portals/$(code)).data.ownerUid)).data.specialty == acct(uid).specialty
+          && get(/databases/$(database)/documents/catalog/$(get(/databases/$(database)/documents/portals/$(code)).data.ownerUid)).data.year == acct(uid).year
+          && acct(uid).group in get(/databases/$(database)/documents/catalog/$(get(/databases/$(database)/documents/portals/$(code)).data.ownerUid)).data.groups;
+      }
+
+      match /requests/{uid} {
+        allow get: if request.auth != null && (request.auth.uid == uid || portalOwner());
+        allow list: if portalOwner();
+        allow create: if request.auth != null
+          && request.auth.uid == uid
+          && request.auth.token.email_verified == true
+          && request.resource.data.keys().hasOnly(['uid', 'bac', 'name'])
+          && request.resource.data.uid == uid
+          && short(request.resource.data.get('name', ''), 120)
+          && acct(uid).role == 'student'
+          && request.resource.data.bac == acct(uid).bac
+          && catalogMatches(uid);
+        allow update: if false;
+        allow delete: if request.auth != null && (request.auth.uid == uid || portalOwner());
+      }
+
+      // Only the teacher creates a claim, from a pending request of a student
+      // whose profile bac is this record and whose group matches the record.
       match /claims/{reg} {
         allow get: if request.auth != null
           && (resource.data.uid == request.auth.uid || portalOwner());
         allow list: if false;
-        allow create: if request.auth != null
-          && request.auth.token.email_verified == true
+        allow create: if portalOwner()
           && request.resource.data.keys().hasOnly(['uid', 'name'])
-          && request.resource.data.uid == request.auth.uid
           && short(request.resource.data.get('name', ''), 120)
-          && acct(request.auth.uid).role == 'student'
-          && acct(request.auth.uid).bac == reg
+          && exists(/databases/$(database)/documents/portals/$(code)/requests/$(request.resource.data.uid))
+          && get(/databases/$(database)/documents/portals/$(code)/requests/$(request.resource.data.uid)).data.bac == reg
+          && acct(request.resource.data.uid).role == 'student'
+          && acct(request.resource.data.uid).bac == reg
           && exists(/databases/$(database)/documents/portals/$(code)/records/$(reg))
-          && acct(request.auth.uid).tid == get(/databases/$(database)/documents/portals/$(code)).data.ownerUid
-          && acct(request.auth.uid).gk == get(/databases/$(database)/documents/portals/$(code)/records/$(reg)).data.get('gk', '-');
+          && acct(request.resource.data.uid).gk == get(/databases/$(database)/documents/portals/$(code)/records/$(reg)).data.get('gk', '-');
         allow update: if false;
         allow delete: if portalOwner();
       }
