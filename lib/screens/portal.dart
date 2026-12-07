@@ -259,53 +259,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         ),
       ),
       if (r['researchInfo'] != null)
-        Builder(builder: (_) {
-          final info = Map<String, dynamic>.from(r['researchInfo'] as Map);
-          final st = ResStatusX.parse((info['status'] ?? '').toString());
-          final mark = (info['mark'] as num?)?.toDouble();
-          final due = (info['due'] ?? '').toString();
-          return Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(16),
-            decoration: softCard(radius: 16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (info['notified'] == true || mark != null)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(children: [
-                    const Icon(Icons.notifications_active_outlined, size: 16, color: AppColors.primary),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(mark != null ? 'أدخل لك الأستاذ علامة بحثك' : 'أرسل لك الأستاذ عنوان بحثك',
-                          style: const TextStyle(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w600)),
-                    ),
-                  ]),
-                ),
-              const Text('بحثك',
-                  style: TextStyle(color: AppColors.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              Text('${info['title'] ?? ''}',
-                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 10),
-              Row(children: [
-                statusPill(st),
-                const SizedBox(width: 10),
-                if (due.isNotEmpty)
-                  Text('التسليم: ${fmtDueShort(due)}',
-                      style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
-                const Spacer(),
-                if (mark != null)
-                  Text('${mark == mark.roundToDouble() ? mark.toInt() : mark.toStringAsFixed(2)} من 6',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary)),
-              ]),
-            ]),
-          );
-        }),
+        StudentResearchCard(info: Map<String, dynamic>.from(r['researchInfo'] as Map)),
       Panel(
         title: 'النقاط',
         child: Column(children: [
@@ -567,4 +521,152 @@ class _StudentHomeState extends State<StudentHome> {
       ),
     );
   }
+}
+
+/// The student's research card: assigned title, status, mark and the PDF
+/// submission box.
+class StudentResearchCard extends StatelessWidget {
+  final Map<String, dynamic> info;
+  final Submission? submission;
+  final bool uploading;
+  final VoidCallback? onPick;
+  const StudentResearchCard({super.key, required this.info, this.submission, this.uploading = false, this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final st = ResStatusX.parse((info['status'] ?? '').toString());
+    final mark = (info['mark'] as num?)?.toDouble();
+    final due = (info['due'] ?? '').toString();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: softCard(radius: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (info['notified'] == true || mark != null)
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(children: [
+              const Icon(Icons.notifications_active_outlined, size: 16, color: AppColors.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(mark != null ? 'أدخل لك الأستاذ علامة بحثك' : 'أرسل لك الأستاذ عنوان بحثك',
+                    style: const TextStyle(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              ),
+            ]),
+          ),
+        const Text('بحثك',
+            style: TextStyle(color: AppColors.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        Text('${info['title'] ?? ''}',
+            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        Row(children: [
+          statusPill(st),
+          const SizedBox(width: 10),
+          if (due.isNotEmpty)
+            Text('التسليم: ${fmtDueShort(due)}',
+                style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+          const Spacer(),
+          if (mark != null)
+            Text('${mark == mark.roundToDouble() ? mark.toInt() : mark.toStringAsFixed(2)} من 6',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary)),
+        ]),
+        const SizedBox(height: 14),
+        const Divider(height: 1, color: AppColors.border),
+        const SizedBox(height: 14),
+        if (uploading)
+          const _UploadingRow()
+        else if (submission == null)
+          _UploadEmpty(onPick: onPick)
+        else
+          _UploadDone(sub: submission!, canReplace: mark == null, onPick: onPick),
+      ]),
+    );
+  }
+}
+
+class _UploadingRow extends StatelessWidget {
+  const _UploadingRow();
+  @override
+  Widget build(BuildContext context) => Row(children: const [
+        SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4)),
+        SizedBox(width: 12),
+        Text('جاري رفع الملف...', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
+      ]);
+}
+
+class _UploadEmpty extends StatelessWidget {
+  final VoidCallback? onPick;
+  const _UploadEmpty({this.onPick});
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            key: const ValueKey('upload-pdf'),
+            onPressed: onPick,
+            icon: const Icon(Icons.upload_file_outlined, size: 20),
+            label: const Text('رفع البحث (PDF)'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text('ملف PDF فقط، حتى $kMaxPdfMb ميغا. يراه أستاذك فقط.',
+            style: TextStyle(color: AppColors.muted, fontSize: 12)),
+      ]);
+}
+
+class _UploadDone extends StatelessWidget {
+  final Submission sub;
+  final bool canReplace;
+  final VoidCallback? onPick;
+  const _UploadDone({required this.sub, required this.canReplace, this.onPick});
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.check_circle, color: AppColors.good, size: 20),
+          const SizedBox(width: 8),
+          const Text('تم التسليم', style: TextStyle(color: AppColors.good, fontWeight: FontWeight.w700)),
+          const Spacer(),
+          Text(sub.dateLabel, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+        ]),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: const Color(0xFFF6F9FB), borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            const Icon(Icons.picture_as_pdf_outlined, color: AppColors.bad, size: 24),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(sub.name, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                Text(sub.sizeLabel, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+              ]),
+            ),
+          ]),
+        ),
+        if (canReplace) ...[
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: onPick,
+            icon: const Icon(Icons.swap_horiz, size: 18),
+            label: const Text('استبدال الملف'),
+          ),
+        ] else
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('تم تقييم البحث، لا يمكن استبدال الملف.',
+                style: TextStyle(color: AppColors.muted, fontSize: 12)),
+          ),
+      ]);
 }

@@ -258,6 +258,31 @@ class Research {
       );
 }
 
+/// Maximum size of a research PDF, in megabytes.
+const int kMaxPdfMb = 10;
+
+/// A student's submitted research file (metadata only; the file itself is in
+/// private storage).
+class Submission {
+  final String name;
+  final int bytes;
+  final DateTime at;
+  const Submission({required this.name, required this.bytes, required this.at});
+
+  String get sizeLabel => bytes >= 1048576
+      ? '${(bytes / 1048576).toStringAsFixed(1)} ميغا'
+      : '${(bytes / 1024).round()} كيلو';
+  String get dateLabel =>
+      '${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')}/${at.year}';
+
+  Map<String, dynamic> toMap() => {'name': name, 'bytes': bytes, 'at': at.millisecondsSinceEpoch};
+  factory Submission.fromMap(Map<String, dynamic> m) => Submission(
+        name: (m['name'] ?? '').toString(),
+        bytes: (m['bytes'] as num?)?.toInt() ?? 0,
+        at: DateTime.fromMillisecondsSinceEpoch((m['at'] as num?)?.toInt() ?? 0),
+      );
+}
+
 class Course {
   final String name;
   final String level;

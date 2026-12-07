@@ -12,6 +12,8 @@ class AppState extends ChangeNotifier {
   Snapshot snap = const Snapshot();
   bool loading = true;
   String? error;
+  /// Research PDF submissions by student id (metadata only).
+  Map<String, Submission> submissions = {};
   StreamSubscription<Snapshot>? _sub;
 
   AppState(this.store) {
