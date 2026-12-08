@@ -13,6 +13,7 @@ import 'screens/shell.dart';
 import 'screens/splash.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'update_check.dart';
 import 'widgets.dart';
 
 Future<void> main() async {
@@ -37,7 +38,7 @@ class RafiqApp extends StatelessWidget {
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
-      home: SplashGate(child: OnboardingGate(signedIn: () => FirebaseAuth.instance.currentUser != null, child: const AuthGate())),
+      home: UpdateWatcher(child: SplashGate(child: OnboardingGate(signedIn: () => FirebaseAuth.instance.currentUser != null, child: const AuthGate()))),
     ));
   }
 }

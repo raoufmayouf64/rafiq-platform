@@ -414,12 +414,42 @@ void main() {
     expect(await t.runAsync(checkForUpdate), isNull);
     updateFetcher = () async => throw StateError('offline');
     expect(await t.runAsync(checkForUpdate), isNull);
+    expect((await t.runAsync(checkUpdate))?.state, UpdateState.failed);
+    updateFetcher = () async => {'build': kBuildNumber, 'url': 'https://example.com/a.apk'};
+    expect((await t.runAsync(checkUpdate))?.state, UpdateState.upToDate);
+    expect(isDirectApk('https://github.com/x/y/releases/download/v1/a.apk'), isTrue);
+    expect(isDirectApk('https://gofile.io/d/abc'), isFalse);
     expect(find.text('شروط ظهور المقياس للطلبة:'), findsOneWidget);
     expect(find.byIcon(Icons.check_circle), findsWidgets);
     await shot(t, '07_settings');
     await pumpShell(t, app, 0);
     expect(find.text('المزيد'), findsNothing); // no More tab any more
     expect(find.byType(NavigationDestination), findsNWidgets(4));
+  });
+
+  testWidgets('update dialog downloads and installs', (t) async {
+    final calls = <String>[];
+    apkDownloader = (url, on) async {
+      on(0.5);
+      calls.add('dl:$url');
+      return '/tmp/x.apk';
+    };
+    apkInstaller = (path) async => calls.add('install:$path');
+    await t.pumpWidget(host(Builder(builder: (c) => TextButton(
+        onPressed: () => showUpdateDialog(c, const UpdateInfo(99, '9.9.9', 'https://e.com/a.apk', 'ملاحظات')),
+        child: const Text('go')))));
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    expect(find.text('إصدار جديد 9.9.9'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('update-go')));
+    await t.pumpAndSettle();
+    expect(calls, ['dl:https://e.com/a.apk', 'install:/tmp/x.apk']);
+    apkDownloader = (u, o) async => throw StateError('x');
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('update-go')));
+    await t.pumpAndSettle();
+    expect(find.text('إعادة المحاولة'), findsOneWidget);
   });
 
   testWidgets('student portal form and view', (t) async {

@@ -436,12 +436,14 @@ class AppPrefsPanels extends StatelessWidget {
               icon: const Icon(Icons.system_update_alt),
               label: const Text('التحقق من وجود تحديث'),
               onPressed: () async {
-                final u = await checkForUpdate();
+                final r = await checkUpdate();
                 if (!context.mounted) return;
-                if (u == null) {
+                if (r.state == UpdateState.failed) {
+                  toast(context, 'تعذر التحقق من التحديثات. تأكد من الاتصال وأعد المحاولة.');
+                } else if (r.state == UpdateState.upToDate) {
                   toast(context, 'أنت تستعمل آخر إصدار');
                 } else {
-                  await showUpdateDialog(context, u);
+                  await showUpdateDialog(context, r.info!);
                 }
               },
             ),

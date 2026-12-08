@@ -1,6 +1,4 @@
-import 'dart:io';
 import 'package:material_ui/material_ui.dart';
-import '../update_check.dart';
 
 
 import '../theme.dart';
@@ -26,16 +24,6 @@ class TeacherShell extends StatefulWidget {
 
 class _TeacherShellState extends State<TeacherShell> {
   late int index = widget.initial;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
-      checkForUpdate().then((u) {
-        if (u != null && mounted) showUpdateDialog(context, u);
-      });
-    }
-  }
 
   TeacherDrawer _drawer(int current) => TeacherDrawer(
         email: widget.email,

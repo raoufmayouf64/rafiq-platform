@@ -1,12 +1,21 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:http/http.dart' as http;
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'widgets.dart';
+import 'theme.dart';
 
 /// Build number of this app. Keep in step with pubspec.yaml (+N).
-const int kBuildNumber = 5;
-const String kVersionName = '1.1.3';
+const int kBuildNumber = 6;
+const String kVersionName = '1.1.4';
 
 class UpdateInfo {
   final int build;
@@ -32,24 +41,231 @@ Future<Map<String, dynamic>?> Function() updateFetcher = () async {
   return d.data();
 };
 
-/// Returns the newer build, or null when up to date or the check failed.
-Future<UpdateInfo?> checkForUpdate() async {
+enum UpdateState { newer, upToDate, failed }
+
+class UpdateResult {
+  final UpdateState state;
+  final UpdateInfo? info;
+  const UpdateResult(this.state, [this.info]);
+}
+
+/// Checks the published record. A failed read is reported as [UpdateState.failed]
+/// and never as "up to date".
+Future<UpdateResult> checkUpdate() async {
   try {
-    final u = UpdateInfo.fromMap(await updateFetcher());
-    return (u != null && u.isNewer) ? u : null;
+    final m = await updateFetcher();
+    if (m == null) return const UpdateResult(UpdateState.failed);
+    final u = UpdateInfo.fromMap(m);
+    if (u == null) return const UpdateResult(UpdateState.failed);
+    return u.isNewer ? UpdateResult(UpdateState.newer, u) : const UpdateResult(UpdateState.upToDate);
   } catch (_) {
-    return null;
+    return const UpdateResult(UpdateState.failed);
   }
 }
 
-Future<void> showUpdateDialog(BuildContext context, UpdateInfo u) async {
-  final go = await confirmDialog(
-    context,
-    'يوجد إصدار جديد ${u.version}${u.notes.isEmpty ? '' : '\n${u.notes}'}\nتنزيل التحديث الآن؟',
-    ok: 'تنزيل',
-  );
-  if (go) {
-    final uri = Uri.tryParse(u.url);
-    if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication);
+/// Returns the newer build, or null when up to date or the check failed.
+Future<UpdateInfo?> checkForUpdate() async => (await checkUpdate()).info;
+
+/// True when the link points straight at an .apk file (a page such as a
+/// file-host landing page cannot be downloaded by the app).
+bool isDirectApk(String url) {
+  final u = Uri.tryParse(url);
+  return u != null && u.hasScheme && u.path.toLowerCase().endsWith('.apk');
+}
+
+/// Downloads the APK to the app cache and returns its path. [onProgress]
+/// gets 0..1 (or -1 when the size is unknown). Replaceable in tests.
+Future<String> Function(String url, void Function(double) onProgress) apkDownloader = _downloadApk;
+
+Future<String> _downloadApk(String url, void Function(double) onProgress) async {
+  final dir = await getTemporaryDirectory();
+  final file = File('${dir.path}/alrafiq-update.apk');
+  if (file.existsSync()) file.deleteSync();
+  final client = http.Client();
+  try {
+    final res = await client.send(http.Request('GET', Uri.parse(url)));
+    if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}');
+    final total = res.contentLength ?? -1;
+    var got = 0;
+    final sink = file.openWrite();
+    try {
+      await for (final chunk in res.stream) {
+        sink.add(chunk);
+        got += chunk.length;
+        onProgress(total > 0 ? got / total : -1);
+      }
+    } finally {
+      await sink.close();
+    }
+    // An APK is a zip file: it starts with "PK". Anything else (an error page)
+    // must never reach the installer.
+    final head = await file.openRead(0, 2).first;
+    if (head.length < 2 || head[0] != 0x50 || head[1] != 0x4B) {
+      file.deleteSync();
+      throw const FormatException('not an apk');
+    }
+    return file.path;
+  } finally {
+    client.close();
   }
+}
+
+/// Opens the system installer for a downloaded APK. Replaceable in tests.
+Future<void> Function(String path) apkInstaller = (path) async {
+  await OpenFilex.open(path, type: 'application/vnd.android.package-archive');
+};
+
+class _UpdateDialog extends StatefulWidget {
+  final UpdateInfo info;
+  const _UpdateDialog(this.info);
+  @override
+  State<_UpdateDialog> createState() => _UpdateDialogState();
+}
+
+class _UpdateDialogState extends State<_UpdateDialog> {
+  bool busy = false;
+  double progress = 0;
+  String? error;
+
+  Future<void> _go() async {
+    final u = widget.info;
+    if (!isDirectApk(u.url)) {
+      // Not a direct file: open the link in the browser instead.
+      final uri = Uri.tryParse(u.url);
+      if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (mounted) Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+      progress = 0;
+    });
+    try {
+      final path = await apkDownloader(u.url, (p) {
+        if (mounted) setState(() => progress = p);
+      });
+      await apkInstaller(path);
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          error = 'تعذر تنزيل التحديث. تحقق من الاتصال وأعد المحاولة.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final u = widget.info;
+    return PopScope(
+      canPop: !busy,
+      child: AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text('إصدار جديد ${u.version}'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (u.notes.isNotEmpty) Text(u.notes, style: const TextStyle(fontSize: 14.5)),
+          if (busy) ...[
+            const SizedBox(height: 16),
+            LinearProgressIndicator(key: const ValueKey('update-progress'), value: progress > 0 ? progress : null),
+            const SizedBox(height: 6),
+            Text(progress > 0 ? 'جارٍ التنزيل ${(progress * 100).round()}%' : 'جارٍ التنزيل...',
+                style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+          ],
+          if (error != null) ...[
+            const SizedBox(height: 12),
+            Text(error!, style: const TextStyle(color: AppColors.bad, fontSize: 13)),
+          ],
+        ]),
+        actions: [
+          if (!busy) TextButton(onPressed: () => Navigator.pop(context), child: const Text('لاحقاً')),
+          if (!busy)
+            FilledButton(
+              key: const ValueKey('update-go'),
+              onPressed: _go,
+              child: Text(error == null ? 'تنزيل وتثبيت' : 'إعادة المحاولة'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> showUpdateDialog(BuildContext context, UpdateInfo u) =>
+    showDialog<void>(context: context, barrierDismissible: false, builder: (_) => _UpdateDialog(u));
+
+/// Wraps the app. Checks for a newer build on launch, on resume and after
+/// sign-in (teacher and student alike), and listens to the "updates" push
+/// topic so a release announcement opens the same prompt.
+class UpdateWatcher extends StatefulWidget {
+  final Widget child;
+  const UpdateWatcher({super.key, required this.child});
+  @override
+  State<UpdateWatcher> createState() => _UpdateWatcherState();
+}
+
+class _UpdateWatcherState extends State<UpdateWatcher> with WidgetsBindingObserver {
+  bool _showing = false;
+  DateTime? _last;
+  StreamSubscription<User?>? _auth;
+  final _subs = <StreamSubscription<dynamic>>[];
+
+  bool get _enabled => !Platform.environment.containsKey('FLUTTER_TEST');
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_enabled) return;
+    WidgetsBinding.instance.addObserver(this);
+    _auth = FirebaseAuth.instance.authStateChanges().listen((u) {
+      if (u != null) _check(force: true);
+    });
+    _initPush();
+  }
+
+  Future<void> _initPush() async {
+    try {
+      final m = FirebaseMessaging.instance;
+      await m.requestPermission();
+      await m.subscribeToTopic('updates');
+      _subs.add(FirebaseMessaging.onMessage.listen((_) => _check(force: true)));
+      _subs.add(FirebaseMessaging.onMessageOpenedApp.listen((_) => _check(force: true)));
+      final first = await m.getInitialMessage();
+      if (first != null) _check(force: true);
+    } catch (_) {
+      // Push is optional: the launch and resume checks still work.
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _check();
+  }
+
+  Future<void> _check({bool force = false}) async {
+    if (_showing || !mounted) return;
+    final now = DateTime.now();
+    if (!force && _last != null && now.difference(_last!) < const Duration(minutes: 10)) return;
+    _last = now;
+    final r = await checkUpdate();
+    if (r.state != UpdateState.newer || !mounted || _showing) return;
+    _showing = true;
+    await showUpdateDialog(context, r.info!);
+    _showing = false;
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _auth?.cancel();
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
