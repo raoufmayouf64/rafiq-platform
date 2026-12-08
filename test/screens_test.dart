@@ -512,18 +512,18 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('rb-save')), findsOneWidget);
     expect(tester(t, const ValueKey('rb-save')).onPressed, isNull);
-    for (final c in ['rb-0-1', 'rb-1-1', 'rb-2-1', 'rb-3-1', 'rb-4-0.5', 'rb-5-0']) {
+    for (final c in ['rb-0-1', 'rb-1-1', 'rb-2-1', 'rb-3-1', 'rb-4-1', 'rb-5-0']) {
       await t.ensureVisible(find.byKey(ValueKey(c)));
       await t.tap(find.byKey(ValueKey(c)));
       await t.pump();
     }
-    expect(find.text('المجموع: 4.5 / 6'), findsOneWidget);
+    expect(find.text('المجموع: 5 / 6'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('rb-save')));
     await settle(t);
     final r2b = app.course.researches.firstWhere((x) => x.id == 'r2');
-    expect(r2b.mark, 4.5);
-    expect(r2b.scores, [1.0, 1.0, 1.0, 1.0, 0.5, 0.0]);
-    expect(app.snap.grades[solo.id]!.research, 4.5);
+    expect(r2b.mark, 5.0);
+    expect(r2b.scores, [1.0, 1.0, 1.0, 1.0, 1.0, 0.0]);
+    expect(app.snap.grades[solo.id]!.research, 5.0);
     final rec = portalRecord(app.snap, solo);
     expect(((rec['researchInfo'] as Map)['rubric'] as List).length, 6);
     // A different manual mark clears the stale breakdown.

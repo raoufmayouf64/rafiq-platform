@@ -5,8 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'widgets.dart';
 
 /// Build number of this app. Keep in step with pubspec.yaml (+N).
-const int kBuildNumber = 2;
-const String kVersionName = '1.1.0';
+const int kBuildNumber = 3;
+const String kVersionName = '1.1.1';
 
 class UpdateInfo {
   final int build;

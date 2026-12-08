@@ -69,7 +69,7 @@ Future<void> showRubricGradeSheet(BuildContext context, AppState app, Research r
                             child: Text(crit[i].desc, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
                           ),
                         Row(children: [
-                          for (final v in const [0.0, 0.5, 1.0]) ...[
+                          for (final v in const [0.0, 1.0]) ...[
                             ChoiceChip(
                               key: ValueKey('rb-$i-${_fmt(v)}'),
                               label: Text(_fmt(v)),
