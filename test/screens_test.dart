@@ -526,6 +526,25 @@ void main() {
     expect(app.snap.grades[solo.id]!.research, 5.0);
     final rec = portalRecord(app.snap, solo);
     expect(((rec['researchInfo'] as Map)['rubric'] as List).length, 6);
+    // Breakdown saved by the older build with a half point: flagged, mark untouched, not shown to students.
+    await t.runAsync(() async {
+      final c = app.course;
+      await app.store.saveCourse(c.copyWith(researches: [
+        for (final x in c.researches) x.id == 'r2' ? x.copyWith(scores: [1.0, 1.0, 1.0, 1.0, 0.5, 0.0]) : x
+      ]));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    });
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('review-r2')), findsOneWidget);
+    expect(app.course.researches.firstWhere((x) => x.id == 'r2').mark, 5.0);
+    expect((portalRecord(app.snap, solo)['researchInfo'] as Map).containsKey('rubric'), isFalse);
+    await t.ensureVisible(find.byKey(const ValueKey('rubric-r2')));
+    await t.tap(find.byKey(const ValueKey('rubric-r2')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rb-review')), findsOneWidget);
+    expect(tester(t, const ValueKey('rb-save')).onPressed, isNull);
+    await t.tapAt(const Offset(5, 5));
+    await t.pumpAndSettle();
     // A different manual mark clears the stale breakdown.
     await t.enterText(find.byKey(const ValueKey('mark-r2')), '3');
     await t.tap(find.byKey(const ValueKey('save-mark-r2')));

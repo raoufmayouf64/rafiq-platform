@@ -41,7 +41,7 @@ Map<String, dynamic>? _researchInfo(Snapshot s, String studentId) {
     'due': r.due,
     'status': r.status.name,
     'mark': r.mark,
-    if (r.scores.any((e) => e != null))
+    if (r.scores.any((e) => e != null) && !r.scores.any((e) => e != null && e != 0 && e != 1))
       'rubric': [
         for (var i = 0; i < r.scores.length && i < s.course.rubric.length; i++)
           {'t': s.course.rubric[i].title, 's': r.scores[i]}

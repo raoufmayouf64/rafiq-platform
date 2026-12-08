@@ -10,6 +10,10 @@ double? rubricTotal(List<double?> scores) {
   return scores.fold<double>(0, (a, b) => a + (b ?? 0));
 }
 
+/// True when a saved breakdown holds a score other than 0 or 1 (saved by the
+/// earlier build that allowed half points). The mark itself is left alone.
+bool hasFractionalScores(Research r) => r.scores.any((e) => e != null && e != 0 && e != 1);
+
 String _fmt(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
 /// Saves a research mark (out of 6) on the team's research and passes it to
@@ -35,7 +39,8 @@ void applyResearchMark(AppState app, Research r, double? mark, {List<double?>? s
 /// Grade one research with the course's six criteria (1 point each).
 Future<void> showRubricGradeSheet(BuildContext context, AppState app, Research r) {
   final crit = app.course.rubric;
-  final scores = List<double?>.generate(crit.length, (i) => i < r.scores.length ? r.scores[i] : null);
+  final scores = List<double?>.generate(crit.length, (i) => i < r.scores.length && (r.scores[i] == 0 || r.scores[i] == 1) ? r.scores[i] : null);
+  final review = hasFractionalScores(r);
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -49,6 +54,12 @@ Future<void> showRubricGradeSheet(BuildContext context, AppState app, Research r
             Text('تقييم البحث بالمعايير', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
             Text(r.title.isEmpty ? 'بحث' : r.title, style: const TextStyle(color: AppColors.muted)),
+            if (review)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('هذا التقييم محفوظ بنصف نقطة من نسخة سابقة. راجعه واختر 0 أو 1 لكل معيار. علامة البحث الحالية لم تتغير.',
+                    key: ValueKey('rb-review'), style: TextStyle(color: AppColors.warn, fontSize: 13)),
+              ),
             const SizedBox(height: 10),
             Flexible(
               child: SingleChildScrollView(

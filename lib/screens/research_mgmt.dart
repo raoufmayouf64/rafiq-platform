@@ -521,8 +521,14 @@ class _ResearchRowState extends State<_ResearchRow> {
                 key: ValueKey('rubric-${r.id}'),
                 onPressed: () => showRubricGradeSheet(context, app, r),
                 icon: const Icon(Icons.rule_outlined, size: 18),
-                label: Text(rubricTotal(r.scores) == null ? 'تقييم بالمعايير' : 'تقييم بالمعايير (${Calc.fmt(rubricTotal(r.scores))} / 6)'),
+                label: Text(hasFractionalScores(r) ? 'مراجعة التقييم بالمعايير' : rubricTotal(r.scores) == null ? 'تقييم بالمعايير' : 'تقييم بالمعايير (${Calc.fmt(rubricTotal(r.scores))} / 6)'),
               ),
+              if (hasFractionalScores(r))
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('يحتاج مراجعة: تقييم بنصف نقطة من نسخة سابقة. العلامة الحالية لم تتغير.',
+                      key: ValueKey('review-${r.id}'), style: const TextStyle(color: AppColors.warn, fontSize: 13)),
+                ),
               const SizedBox(height: 8),
               Row(children: [
                 SizedBox(
