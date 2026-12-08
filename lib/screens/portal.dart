@@ -294,7 +294,6 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
     final avg = n('average');
     final sessions = Map<String, dynamic>.from(r['sessions'] ?? {});
     final keys = sessions.keys.toList()..sort((a, b) => int.parse(a).compareTo(int.parse(b)));
-    final label = Calc.statusLabel(avg);
     Widget gradeRow(String k, double? v) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 5),
           child: Row(children: [
@@ -323,15 +322,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         const SizedBox(width: 10),
         Expanded(child: Kpi(label: 'معدلك', value: Calc.fmt(avg), icon: Icons.grade_outlined)),
       ]),
-      const SizedBox(height: 4),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Text('الوضعية: $label',
-              style: TextStyle(color: statusColor(label), fontWeight: FontWeight.w700)),
-        ),
-      ),
+      const SizedBox(height: 8),
       if (r['researchInfo'] != null)
         StudentResearchCard(
           info: Map<String, dynamic>.from(r['researchInfo'] as Map),
