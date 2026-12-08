@@ -53,6 +53,15 @@ class _StudentsScreenState extends State<StudentsScreen> {
     if (mounted) toast(context, 'تم استيراد ${list.length} طالب');
   }
 
+  Future<void> _confirmDelete(BuildContext c, AppState app, Student st) async {
+    if (!await confirmDialog(c, 'حذف ${st.fullName} مع حضوره ونقاطه؟', ok: 'حذف', danger: true)) return;
+    unawaited(app.store.deleteStudent(st.id).then((_) {
+      if (mounted) toast(context, 'تم حذف الطالب');
+    }).catchError((Object e) {
+      if (mounted) toast(context, _writeErrorText('حذف الطالب', e));
+    }));
+  }
+
   /// Human-readable save/delete failure, shown after the sheet has closed.
   String _writeErrorText(String action, Object e) {
     if (e is FirebaseException) {
@@ -280,7 +289,14 @@ class _StudentsScreenState extends State<StudentsScreen> {
                               ].join(' · '),
                               style: numStyle(size: 13, color: AppColors.muted),
                             ),
-                            trailing: const Icon(Icons.edit_outlined, size: 18, color: AppColors.muted),
+                            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.edit_outlined, size: 18, color: AppColors.muted),
+                              IconButton(
+                                tooltip: 'حذف الطالب',
+                                icon: const Icon(Icons.delete_outline, size: 22, color: AppColors.bad),
+                                onPressed: () => _confirmDelete(context, app, s),
+                              ),
+                            ]),
                             onTap: () => _edit(context, app, s),
                           );
                         },
