@@ -21,6 +21,13 @@ service cloud.firestore {
       return v is string && v.size() <= n;
     }
 
+    // Latest published build, for the in-app update check. Read-only for
+    // signed-in users; written only from the Firebase console.
+    match /app/{doc} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
     // Profile written once at sign-up. No update or delete, so the role
     // cannot be changed from a client.
     match /accounts/{uid} {

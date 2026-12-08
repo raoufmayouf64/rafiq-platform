@@ -17,6 +17,7 @@ import 'theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: firebaseOptions);
+  await loadBgColor();
   runApp(const RafiqApp());
 }
 
@@ -25,16 +26,18 @@ class RafiqApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return ValueListenableBuilder<Color>(
+      valueListenable: bgColor,
+      builder: (context, bg, _) => MaterialApp(
       title: 'Alrafiq',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
+      theme: buildTheme(bg),
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
       home: SplashGate(child: OnboardingGate(signedIn: () => FirebaseAuth.instance.currentUser != null, child: const AuthGate())),
-    );
+    ));
   }
 }
 

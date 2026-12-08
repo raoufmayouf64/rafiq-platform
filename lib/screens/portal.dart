@@ -344,6 +344,18 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
               ),
           ]),
         ),
+      if (r['prof'] is Map)
+        Panel(
+          title: 'عن الأستاذ',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if ('${(r['prof'] as Map)['name'] ?? ''}'.isNotEmpty)
+              Text('${(r['prof'] as Map)['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            if ('${(r['prof'] as Map)['bio'] ?? ''}'.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('${(r['prof'] as Map)['bio']}'),
+            ],
+          ]),
+        ),
       Panel(
         title: 'النقاط',
         child: Column(children: [

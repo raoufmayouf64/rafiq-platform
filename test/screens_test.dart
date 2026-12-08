@@ -24,6 +24,7 @@ import 'package:rafiq_app/screens/research_mgmt.dart';
 import 'package:rafiq_app/screens/shell.dart';
 import 'package:rafiq_app/store.dart';
 import 'package:rafiq_app/theme.dart';
+import 'package:rafiq_app/update_check.dart';
 
 final shotsDir = Platform.environment['SHOTS'];
 final key = GlobalKey();
@@ -370,7 +371,7 @@ void main() {
 
   testWidgets('course screen and settings', (t) async {
     final app = (await t.runAsync(seeded))!;
-    t.view.physicalSize = const Size(1080, 2000);
+    t.view.physicalSize = const Size(1080, 6000);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
     await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const CourseScreen())));
@@ -380,6 +381,18 @@ void main() {
     await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: SettingsScreen(onSignOut: () async {}))));
     await t.pump();
     expect(find.text('k7m2xq4p'), findsOneWidget);
+    expect(find.text('من هو الرفيق', skipOffstage: false), findsOneWidget);
+    await t.ensureVisible(find.byKey(const ValueKey('bg-ffe8f6f3')));
+    await t.tap(find.byKey(const ValueKey('bg-ffe8f6f3')));
+    await t.pump();
+    expect(bgColor.value.toARGB32(), 0xFFE8F6F3);
+    bgColor.value = AppColors.bg;
+    updateFetcher = () async => {'build': kBuildNumber + 1, 'version': '9.9.9', 'url': 'https://example.com/a.apk'};
+    expect((await t.runAsync(checkForUpdate))?.version, '9.9.9');
+    updateFetcher = () async => {'build': kBuildNumber, 'url': 'https://example.com/a.apk'};
+    expect(await t.runAsync(checkForUpdate), isNull);
+    updateFetcher = () async => throw StateError('offline');
+    expect(await t.runAsync(checkForUpdate), isNull);
     expect(find.text('شروط ظهور المقياس للطلبة:'), findsOneWidget);
     expect(find.byIcon(Icons.check_circle), findsWidgets);
     await shot(t, '07_settings');
@@ -664,6 +677,39 @@ void main() {
     expect(find.textContaining('من 6'), findsOneWidget);
     expect(find.text('أدخل لك الأستاذ علامة بحثك'), findsOneWidget);
     await shot(t, '11c_portal_research');
+  });
+
+  testWidgets('professor intro: teacher edits it, student sees it', (t) async {
+    t.view.physicalSize = const Size(1080, 6000);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    final app = (await t.runAsync(seeded))!;
+    await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const CourseEditor())));
+    await t.pump();
+    await t.ensureVisible(find.byKey(const ValueKey('prof-name')));
+    await t.enterText(find.byKey(const ValueKey('prof-name')), 'د. محمد');
+    await t.enterText(find.byKey(const ValueKey('prof-bio')), 'أستاذ محاضر في المنهجية');
+    await t.ensureVisible(find.text('حفظ'));
+    await t.tap(find.text('حفظ'));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await t.pump();
+    expect(app.course.profName, 'د. محمد');
+    expect(Course.fromMap(app.course.toMap()).profBio, 'أستاذ محاضر في المنهجية');
+    final st = app.snap.students[0];
+    final rec = portalRecord(app.snap, st);
+    expect((rec['prof'] as Map)['name'], 'د. محمد');
+    final data = PortalData(course: 'x', announcements: const [], record: rec);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+    await t.pumpWidget(host(StudentPortalScreen(source: _Fake(data))));
+    await t.pump();
+    await t.enterText(find.byType(TextField).at(0), 'k7m2xq4p');
+    await t.enterText(find.byType(TextField).at(1), st.regNo);
+    await t.ensureVisible(find.text('عرض نتائجي'));
+    await t.tap(find.text('عرض نتائجي'));
+    await t.pumpAndSettle();
+    expect(find.text('عن الأستاذ', skipOffstage: false), findsOneWidget);
+    expect(find.text('أستاذ محاضر في المنهجية', skipOffstage: false), findsOneWidget);
   });
 
 }

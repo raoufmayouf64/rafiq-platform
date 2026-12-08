@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AppColors {
   static const bg = Color(0xFFF8FAFC);
@@ -14,7 +15,35 @@ class AppColors {
 
 const _tabular = [FontFeature.tabularFigures()];
 
-ThemeData buildTheme() {
+/// Page background choices (settings). The first is the original.
+const kBgChoices = <(String, Color)>[
+  ('رمادي فاتح', Color(0xFFF8FAFC)),
+  ('أبيض', Color(0xFFFFFFFF)),
+  ('أزرق فاتح', Color(0xFFEAF4FA)),
+  ('أخضر مائي', Color(0xFFE8F6F3)),
+  ('كريمي', Color(0xFFFBF7EE)),
+  ('وردي فاتح', Color(0xFFFBEFF2)),
+];
+
+/// Current page background. Saved on the device, applied app-wide.
+final ValueNotifier<Color> bgColor = ValueNotifier(AppColors.bg);
+const _bgKey = 'bg_color_v1';
+
+Future<void> loadBgColor() async {
+  try {
+    final v = (await SharedPreferences.getInstance()).getInt(_bgKey);
+    if (v != null) bgColor.value = Color(v);
+  } catch (_) {}
+}
+
+Future<void> setBgColor(Color c) async {
+  bgColor.value = c;
+  try {
+    await (await SharedPreferences.getInstance()).setInt(_bgKey, c.toARGB32());
+  } catch (_) {}
+}
+
+ThemeData buildTheme([Color? bg]) {
   final scheme = ColorScheme.fromSeed(
     seedColor: AppColors.primary,
     primary: AppColors.primary,
@@ -24,7 +53,7 @@ ThemeData buildTheme() {
     useMaterial3: true,
     colorScheme: scheme,
     fontFamily: 'Tajawal',
-    scaffoldBackgroundColor: AppColors.bg,
+    scaffoldBackgroundColor: bg ?? AppColors.bg,
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.surface,
       foregroundColor: AppColors.text,

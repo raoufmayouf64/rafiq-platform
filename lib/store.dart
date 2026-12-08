@@ -26,6 +26,8 @@ Map<String, dynamic> portalRecord(Snapshot s, Student st) {
     'participation': g.participation,
     'attendancePoints': Calc.attendancePoints(s, st.id),
     'average': Calc.average(s, st.id),
+    if (s.course.profName.trim().isNotEmpty || s.course.profBio.trim().isNotEmpty)
+      'prof': {'name': s.course.profName.trim(), 'bio': s.course.profBio.trim()},
   };
 }
 

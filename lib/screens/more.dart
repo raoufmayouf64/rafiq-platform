@@ -8,6 +8,7 @@ import '../app_state.dart';
 import '../excel_io.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../update_check.dart';
 import '../widgets.dart';
 
 typedef SignOut = Future<void> Function();
@@ -86,6 +87,8 @@ class _CourseEditorState extends State<CourseEditor> {
   late final Map<String, TextEditingController> c;
   late final TextEditingController objectives;
   late final TextEditingController axes;
+  late final TextEditingController profName;
+  late final TextEditingController profBio;
 
   @override
   void initState() {
@@ -103,6 +106,8 @@ class _CourseEditorState extends State<CourseEditor> {
     };
     objectives = TextEditingController(text: k.objectives.join('\n'));
     axes = TextEditingController(text: k.axes.join('\n'));
+    profName = TextEditingController(text: k.profName);
+    profBio = TextEditingController(text: k.profBio);
   }
 
   List<String> _lines(String t) =>
@@ -146,6 +151,19 @@ class _CourseEditorState extends State<CourseEditor> {
           maxLines: 6,
           decoration: const InputDecoration(labelText: 'المحاور (محور في كل سطر)'),
         ),
+        const SizedBox(height: 10),
+        TextField(
+          key: const ValueKey('prof-name'),
+          controller: profName,
+          decoration: const InputDecoration(labelText: 'اسم الأستاذ (يظهر للطلبة)'),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          key: const ValueKey('prof-bio'),
+          controller: profBio,
+          maxLines: 5,
+          decoration: const InputDecoration(labelText: 'فقرة تعريفية بالأستاذ (تظهر للطلبة)'),
+        ),
         const SizedBox(height: 16),
         FilledButton(
           onPressed: () async {
@@ -162,6 +180,8 @@ class _CourseEditorState extends State<CourseEditor> {
               credit: c['credit']!.text.trim(),
               objectives: _lines(objectives.text),
               axes: _lines(axes.text),
+              profName: profName.text.trim(),
+              profBio: profBio.text.trim(),
             ));
             if (context.mounted) Navigator.pop(context);
           },
@@ -292,6 +312,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: const Text('إعادة تعيين ربط طالب'),
               ),
           ]),
+        ),
+        Panel(
+          title: 'لون الخلفية',
+          child: ValueListenableBuilder<Color>(
+            valueListenable: bgColor,
+            builder: (context, cur, _) => Wrap(spacing: 10, runSpacing: 10, children: [
+              for (final o in kBgChoices)
+                InkWell(
+                  key: ValueKey('bg-${o.$2.toARGB32().toRadixString(16)}'),
+                  onTap: () => setBgColor(o.$2),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: 92,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: o.$2,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                          color: cur.toARGB32() == o.$2.toARGB32() ? AppColors.primary : AppColors.border,
+                          width: cur.toARGB32() == o.$2.toARGB32() ? 2 : 1),
+                    ),
+                    child: Column(children: [
+                      Icon(cur.toARGB32() == o.$2.toARGB32() ? Icons.check_circle : Icons.circle_outlined,
+                          size: 18, color: AppColors.primary),
+                      const SizedBox(height: 4),
+                      Text(o.$1, style: const TextStyle(fontSize: 12)),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        Panel(
+          title: 'التحديثات',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('الإصدار الحالي $kVersionName (رقم $kBuildNumber)', style: const TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('check-update'),
+              icon: const Icon(Icons.system_update_alt),
+              label: const Text('التحقق من وجود تحديث'),
+              onPressed: () async {
+                final u = await checkForUpdate();
+                if (!context.mounted) return;
+                if (u == null) {
+                  toast(context, 'أنت تستعمل آخر إصدار');
+                } else {
+                  await showUpdateDialog(context, u);
+                }
+              },
+            ),
+          ]),
+        ),
+        const Panel(
+          title: 'من هو الرفيق',
+          child: Text(
+            'الرفيق منصة تساعد الأستاذ على تسيير مقياسه في مكان واحد: قائمة الطلبة والأفواج، الحضور، '
+            'النقاط، البحوث وتقييمها بالمعايير، والإعلانات. ويدخل الطالب برمز المقياس ورقم تسجيله '
+            'ليرى حضوره ونقاطه وبحثه فقط.',
+            style: TextStyle(height: 1.6),
+          ),
         ),
         Panel(
           title: 'البيانات',
