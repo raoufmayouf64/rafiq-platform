@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -15,6 +17,47 @@ const kBrandGradient = LinearGradient(
   begin: Alignment.topRight,
   end: Alignment.bottomLeft,
 );
+
+/// Why a publish to the student portal failed, in words the teacher can act on.
+String publishFailReason(Object e) {
+  final t = e.toString();
+  if (e is TimeoutException || t.contains('unavailable') || t.contains('network')) {
+    return 'لا يوجد اتصال بالإنترنت';
+  }
+  if (t.contains('permission-denied')) return 'غير مصرّح، تأكد أنك داخل بحساب الأستاذ';
+  if (t.contains('no portal code')) return 'فعّل بوابة الطلبة من الإعدادات أولاً';
+  return 'خطأ غير متوقع';
+}
+
+/// Publishes [students]' records after a research change and checks on the
+/// server that the title arrived. Returns null on success, else the reason.
+Future<String?> publishResearchTo(AppState app, Course course, List<Student> students) async {
+  final code = course.portalCode;
+  if (code.isEmpty) return publishFailReason('no portal code');
+  try {
+    final snap = Snapshot(
+      course: course,
+      students: app.snap.students,
+      sessions: app.snap.sessions,
+      attendance: app.snap.attendance,
+      grades: app.snap.grades,
+    );
+    for (final st in students) {
+      if (st.regKey.isEmpty) continue;
+      await app.store.syncStudent(snap, st).timeout(const Duration(seconds: 20));
+    }
+    for (final st in students) {
+      if (st.regKey.isEmpty) continue;
+      final r = Calc.researchOfStudent(snap, st.id);
+      final want = (r != null && r.notified) ? r.title : '';
+      final ok = await app.store.verifyPublished(code, st.regKey, want).timeout(const Duration(seconds: 15));
+      if (!ok) return 'لم يُؤكَّد وصولها للسيرفر';
+    }
+    return null;
+  } catch (e) {
+    return publishFailReason(e);
+  }
+}
 
 String fmtDueShort(String d) {
   if (d.length != 10) return d;
@@ -197,18 +240,32 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
     final course = app.course.copyWith(researches: list);
     app.store.saveCourse(course);
     try {
-      final n = await app.store.syncPortal(Snapshot(
-        course: course,
-        students: app.snap.students,
-        sessions: app.snap.sessions,
-        attendance: app.snap.attendance,
-        grades: app.snap.grades,
-      ));
+      final n = await app.store
+          .syncPortal(Snapshot(
+            course: course,
+            students: app.snap.students,
+            sessions: app.snap.sessions,
+            attendance: app.snap.attendance,
+            grades: app.snap.grades,
+          ))
+          .timeout(const Duration(seconds: 30));
+      // Read one title back from the server before saying it arrived.
+      final sent = list.where((r) => r.notified && r.studentIds.isNotEmpty).toList();
+      String? bad;
+      if (sent.isNotEmpty) {
+        final st = app.snap.students.where((x) => x.id == sent.first.studentIds.first && x.regKey.isNotEmpty).toList();
+        if (st.isNotEmpty) {
+          final ok = await app.store
+              .verifyPublished(course.portalCode, st.first.regKey, sent.first.title)
+              .timeout(const Duration(seconds: 15));
+          if (!ok) bad = 'لم يُؤكَّد وصولها للسيرفر';
+        }
+      }
       if (!mounted) return;
-      toast(context, 'تم إرسال العناوين إلى $n طالب');
-    } catch (_) {
+      toast(context, bad == null ? 'وصلت العناوين إلى $n طالب' : 'لم تصل العناوين: $bad. أعد المحاولة');
+    } catch (e) {
       if (!mounted) return;
-      toast(context, 'تم الحفظ. فعّل بوابة الطلبة من الإعدادات ليصل الإشعار');
+      toast(context, 'لم تصل العناوين: ${publishFailReason(e)}. أعد المحاولة');
     }
   }
 
@@ -727,14 +784,19 @@ Future<void> _editResearch(BuildContext context, AppState app, List<String> grou
                           studentIds: selected.toList(),
                           due: due,
                           status: status,
+                          // A title set by hand reaches the student at once.
+                          notified: selected.isNotEmpty && app.course.portalCode.isNotEmpty ? true : base.notified,
                         );
                         final list = [
                           for (final x in app.course.researches)
                             if (existing == null || x.id != existing.id) x,
                           updated,
                         ];
-                        app.store
-                            .saveCourse(app.course.copyWith(researches: list));
+                        final course = app.course.copyWith(researches: list);
+                        app.store.saveCourse(course);
+                        final touched = {...selected, ...?existing?.studentIds};
+                        final who = [for (final st in app.snap.students) if (touched.contains(st.id)) st];
+                        final live = app.course.portalCode.isNotEmpty && who.isNotEmpty;
                         if (ctx.mounted) {
                           Navigator.pop(ctx);
                           toast(
@@ -742,6 +804,12 @@ Future<void> _editResearch(BuildContext context, AppState app, List<String> grou
                               existing == null
                                   ? 'تمت إضافة البحث'
                                   : 'تم حفظ التعديل');
+                        }
+                        if (live) {
+                          final why = await publishResearchTo(app, course, who);
+                          if (context.mounted) {
+                            toast(context, why == null ? 'وصل العنوان إلى الطالب' : 'لم يصل العنوان للطالب: $why. استعمل زر الإرسال لإعادة المحاولة');
+                          }
                         }
                       },
                       child: Text(existing == null ? 'إضافة' : 'حفظ'),

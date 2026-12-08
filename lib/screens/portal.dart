@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth_service.dart';
 import '../calc.dart';
@@ -23,7 +24,9 @@ class ModuleCard {
   final CardState state;
   /// True when the module's specialty and group match what the student typed.
   final bool matched;
-  const ModuleCard(this.entry, this.state, {this.matched = false});
+  /// Title of the research the teacher assigned to him in this module, if any.
+  final String research;
+  const ModuleCard(this.entry, this.state, {this.matched = false, this.research = ''});
 }
 
 /// Reads the PII-free projection written by the teacher. Only `get` is allowed
@@ -62,15 +65,20 @@ class FirestorePortalSource extends PortalSource {
     for (final e in entries) {
       final portal = db.collection('portals').doc(e.code);
       var st = CardState.none;
+      var research = '';
       try {
         final r = await portal.collection('records').doc(a.bac).get();
         st = r.exists ? CardState.approved : CardState.none;
+        final info = r.data()?['researchInfo'];
+        if (info is Map && info['notified'] == true) {
+          research = (info['title'] ?? '').toString().trim();
+        }
         if (!r.exists) st = await _pendingOrNone(portal, uid);
       } on FirebaseException catch (ex) {
         if (ex.code != 'permission-denied') rethrow;
         st = await _pendingOrNone(portal, uid);
       }
-      out.add(ModuleCard(e, st, matched: e.looseMatches(specialty: a.specialty, group: a.group)));
+      out.add(ModuleCard(e, st, matched: e.looseMatches(specialty: a.specialty, group: a.group), research: research));
     }
     // Modules that match what he typed come first.
     out.sort((x, y) => (y.matched ? 1 : 0) - (x.matched ? 1 : 0));
@@ -436,11 +444,31 @@ class _StudentHomeState extends State<StudentHome> {
   late Future<List<ModuleCard>> cards = widget.source.cards(widget.account);
   String? busyCode;
   final _autoSent = <String>{};
+  // "code|title" of research titles the student already opened (kept on the phone).
+  Set<String> _seen = {};
 
   @override
   void initState() {
     super.initState();
     cards.then(_autoRequest, onError: (_) {});
+    _loadSeen();
+  }
+
+  Future<void> _loadSeen() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final l = p.getStringList('seen_research') ?? const [];
+      if (mounted) setState(() => _seen = l.toSet());
+    } catch (_) {}
+  }
+
+  Future<void> _markSeen(ModuleCard m) async {
+    if (m.research.isEmpty) return;
+    setState(() => _seen = {..._seen, '${m.entry.code}|${m.research}'});
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setStringList('seen_research', _seen.toList());
+    } catch (_) {}
   }
 
   /// A new student's registration goes to the teacher by itself: every module
@@ -705,6 +733,28 @@ class _StudentHomeState extends State<StudentHome> {
                     Flexible(child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12.5))),
                   ]),
                 ),
+                if (m.state == CardState.approved && m.research.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Builder(builder: (_) {
+                    final seen = _seen.contains('${m.entry.code}|${m.research}');
+                    final c = seen ? AppColors.muted : AppColors.primary;
+                    return Container(
+                      key: ValueKey('research-badge-${m.entry.code}'),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(color: c.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
+                      child: Row(children: [
+                        Icon(Icons.notifications_active_outlined, size: 16, color: c),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            seen ? 'بحثك: ${m.research}' : 'عنوان بحثك وصل: ${m.research}',
+                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: c),
+                          ),
+                        ),
+                      ]),
+                    );
+                  }),
+                ],
                 if (m.state == CardState.pending)
                   const Padding(
                     padding: EdgeInsets.only(top: 10),
@@ -720,13 +770,16 @@ class _StudentHomeState extends State<StudentHome> {
                       onPressed: busy
                           ? null
                           : m.state == CardState.approved
-                              ? () => Navigator.of(context).push(MaterialPageRoute(
+                              ? () {
+                                  _markSeen(m);
+                                  Navigator.of(context).push(MaterialPageRoute(
                                     builder: (_) => StudentPortalScreen(
                                       source: widget.source,
                                       regNo: widget.account.bac,
                                       code: m.entry.code,
                                     ),
-                                  ))
+                                  ));
+                                }
                               : () => _request(m),
                       label: Text(m.state == CardState.approved ? 'عرض نتائجي' : 'طلب الانضمام'),
                     ),

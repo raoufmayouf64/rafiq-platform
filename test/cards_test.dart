@@ -8,6 +8,7 @@ import 'package:rafiq_app/screens/more.dart';
 import 'package:rafiq_app/screens/portal.dart';
 import 'package:rafiq_app/screens/requests.dart';
 import 'package:rafiq_app/store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _host(Widget child) => MaterialApp(
       builder: (c, ch) => Directionality(textDirection: TextDirection.rtl, child: ch!),
@@ -54,6 +55,30 @@ void main() {
     await t.pump();
     await t.pump();
     expect(src.requested.length, 2); // manual retry still works
+  });
+
+
+  testWidgets('student home: assigned research badge shows, then dims once the module is opened', (t) async {
+    t.view.physicalSize = const Size(1080, 2200);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final src = _Source([
+      ModuleCard(_e('3', 'الإحصاء'), CardState.approved, research: 'المنهج التجريبي'),
+      ModuleCard(_e('4', 'علم النفس'), CardState.approved),
+    ]);
+    await t.pumpWidget(_host(StudentHome(source: src, account: _acct)));
+    await t.pump();
+    await t.pump();
+    expect(find.text('عنوان بحثك وصل: المنهج التجريبي'), findsOneWidget);
+    expect(find.byKey(const ValueKey('research-badge-code4')), findsNothing);
+    await t.tap(find.text('عرض نتائجي').first);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 600));
+    Navigator.of(t.element(find.byType(Scaffold).first)).pop();
+    await t.pumpAndSettle();
+    expect(find.text('بحثك: المنهج التجريبي'), findsOneWidget);
+    expect(find.textContaining('عنوان بحثك وصل'), findsNothing);
   });
 
   testWidgets('student home: no loose match means no auto request, he picks the module', (t) async {
