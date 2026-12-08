@@ -140,10 +140,7 @@ service cloud.firestore {
         let byCode = /databases/$(database)/documents/catalog/$(code);
         let byOwner = /databases/$(database)/documents/catalog/$(owner);
         let cat = (exists(byCode) && get(byCode).data.get('ownerUid', '') == owner) ? get(byCode).data : get(byOwner).data;
-        return cat.code == code
-          && cat.specialty == acct(uid).specialty
-          && cat.year == acct(uid).year
-          && acct(uid).group in cat.groups;
+        return cat.code == code;
       }
 
       match /requests/{uid} {
@@ -152,12 +149,14 @@ service cloud.firestore {
         allow create: if request.auth != null
           && request.auth.uid == uid
           && request.auth.token.email_verified == true
-          && request.resource.data.keys().hasOnly(['uid', 'bac', 'name', 'group', 'first', 'last'])
+          && request.resource.data.keys().hasOnly(['uid', 'bac', 'name', 'group', 'first', 'last', 'specialty', 'year'])
           && request.resource.data.uid == uid
           && short(request.resource.data.get('name', ''), 120)
           && request.resource.data.get('group', acct(uid).group) == acct(uid).group
           && request.resource.data.get('first', acct(uid).first) == acct(uid).first
           && request.resource.data.get('last', acct(uid).last) == acct(uid).last
+          && request.resource.data.get('specialty', acct(uid).specialty) == acct(uid).specialty
+          && request.resource.data.get('year', acct(uid).year) == acct(uid).year
           && acct(uid).role == 'student'
           && request.resource.data.bac == acct(uid).bac
           && catalogMatches(uid);

@@ -157,18 +157,12 @@ void main() {
     await t.pump();
     expect(find.textContaining('رقم تسجيل'), findsWidgets);
     await t.pump(const Duration(milliseconds: 400));
-    await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
-    await t.pump();
-    Future<void> choose(String label, String item) async {
-      await t.ensureVisible(find.text(label));
-      await t.tap(find.text(label));
-      await t.pumpAndSettle();
-      await t.tap(find.text(item).last);
-      await t.pumpAndSettle();
+    for (final l in ['التخصص', 'الفوج', 'السنة']) {
+      expect(find.widgetWithText(TextField, l), findsOneWidget); // free text, no dropdown
     }
-    await choose('التخصص', 'علم الاجتماع');
-    await choose('الفوج', 'فوج 1');
-    await choose('السنة', 'ليسانس 2');
+    await t.enterText(find.widgetWithText(TextField, 'التخصص'), 'علوم انسانية واجتماعية');
+    await t.enterText(find.widgetWithText(TextField, 'الفوج'), 'فوج 7');
+    await t.enterText(find.widgetWithText(TextField, 'السنة'), 'سنة أولى ماستر');
     await shot(t, '01c_signup_student');
   });
 
@@ -794,7 +788,7 @@ class _Fake extends PortalSource {
 
 
 void emptyCatalogTests() {
-  testWidgets('student sign-up shows disabled fields when nothing is published', (t) async {
+  testWidgets('student sign-up works with an empty catalog: three free text fields', (t) async {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
@@ -803,11 +797,9 @@ void emptyCatalogTests() {
     await t.pump();
     await t.tap(find.text('طالب'));
     await t.pump();
-    await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
-    await t.pump();
-    expect(find.textContaining('لا توجد مقاييس منشورة'), findsOneWidget);
+    expect(find.textContaining('لا توجد مقاييس منشورة'), findsNothing);
     for (final l in ['التخصص', 'السنة', 'الفوج']) {
-      expect(find.text(l), findsOneWidget);
+      expect(find.widgetWithText(TextField, l), findsOneWidget);
     }
   });
 }

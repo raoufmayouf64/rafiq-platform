@@ -482,6 +482,16 @@ class CatalogEntry {
         code: (m['code'] ?? '').toString(),
       );
 
+  /// Loose match used to decide where a request is sent by itself: the typed
+  /// specialty and group are compared the same forgiving way as everywhere else
+  /// (hamza, spaces, digits, "فوج 7" = "7"). The year is free text, so it is
+  /// not compared. The teacher still approves every request.
+  bool looseMatches({required String specialty, required String group}) =>
+      Student.normKey(this.specialty) == Student.normKey(specialty) &&
+      groups.any((g) => _gk(g) == _gk(group));
+
+  static String _gk(String v) => Student.groupKey(v).replaceFirst(RegExp(r'^0+(?=.)'), '');
+
   /// A student sees this module's card when specialty, year and group match.
   bool matches({required String specialty, required String year, required String group}) =>
       this.specialty == specialty && this.year == year && groups.contains(group);
@@ -493,7 +503,9 @@ class JoinRequest {
   final String uid, bac, name;
   /// Group and names the student chose at sign-up (empty on older requests).
   final String group, first, last;
-  const JoinRequest({required this.uid, required this.bac, required this.name, this.group = '', this.first = '', this.last = ''});
+  /// Specialty and year as the student typed them at sign-up.
+  final String specialty, year;
+  const JoinRequest({required this.uid, required this.bac, required this.name, this.group = '', this.first = '', this.last = '', this.specialty = '', this.year = ''});
 }
 
 /// One module a teacher runs. Counts are filled when the list is loaded.

@@ -670,6 +670,8 @@ class FirestoreStore implements DataStore {
           group: (d.data()['group'] ?? '').toString(),
           first: (d.data()['first'] ?? '').toString(),
           last: (d.data()['last'] ?? '').toString(),
+          specialty: (d.data()['specialty'] ?? '').toString(),
+          year: (d.data()['year'] ?? '').toString(),
         )
     ];
   }

@@ -25,8 +25,9 @@ class _AuthScreenState extends State<AuthScreen> {
   final last = TextEditingController();
   final email = TextEditingController();
   final bac = TextEditingController();
-  Future<List<CatalogEntry>>? catalog;
-  String? specialty, year, group;
+  final specialty = TextEditingController();
+  final group = TextEditingController();
+  final year = TextEditingController();
   final pass = TextEditingController();
 
   String? _validate() {
@@ -37,8 +38,8 @@ class _AuthScreenState extends State<AuthScreen> {
     }
     if (signup && !teacher && !isValidBac(bac.text)) return 'أدخل رقم تسجيل البكالوريا (4 إلى 24 حرفاً أو رقماً).';
     if (signup && !teacher) {
-      if (specialty == null || year == null || group == null) {
-        return 'اختر التخصص والفوج والسنة.';
+      if (specialty.text.trim().isEmpty || year.text.trim().isEmpty || Student.groupKey(group.text).isEmpty) {
+        return 'اكتب التخصص والفوج والسنة.';
       }
     }
     if (pass.text.length < (signup ? 8 : 1)) return signup ? 'كلمة السر 8 أحرف على الأقل.' : 'أدخل كلمة السر.';
@@ -68,9 +69,9 @@ class _AuthScreenState extends State<AuthScreen> {
           email: email.text,
           password: pass.text,
           bac: teacher ? '' : bac.text,
-          specialty: teacher ? '' : (specialty ?? ''),
-          year: teacher ? '' : (year ?? ''),
-          group: teacher ? '' : (group ?? ''),
+          specialty: teacher ? '' : specialty.text.trim(),
+          year: teacher ? '' : year.text.trim(),
+          group: teacher ? '' : group.text.trim(),
         );
       } else {
         await widget.service.signIn(email.text, pass.text);
@@ -103,7 +104,7 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Widget _field(TextEditingController c, String label, {TextInputType? type, bool ltr = false, Widget? suffix, bool obscure = false}) =>
+  Widget _field(TextEditingController c, String label, {TextInputType? type, bool ltr = false, Widget? suffix, bool obscure = false, int? max}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
@@ -114,71 +115,22 @@ class _AuthScreenState extends State<AuthScreen> {
           enableSuggestions: !obscure && !ltr,
           textDirection: ltr ? TextDirection.ltr : null,
           textAlign: ltr ? TextAlign.left : TextAlign.start,
-          decoration: InputDecoration(labelText: label, suffixIcon: suffix),
-        ),
-      );
-
-  Widget _dd(String label, String? value, List<(String, String)> items, void Function(String?)? on) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: DropdownButtonFormField<String>(
-          key: ValueKey('$label-${items.length}-$value'),
-          initialValue: value,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: label),
-          items: [for (final i in items) DropdownMenuItem(value: i.$1, child: Text(i.$2))],
-          onChanged: on,
+          maxLength: max,
+          decoration: InputDecoration(labelText: label, suffixIcon: suffix, counterText: max == null ? null : ''),
         ),
       );
 
   Widget _catalogPickers() {
-    catalog ??= widget.service.loadCatalog();
-    return FutureBuilder<List<CatalogEntry>>(
-      future: catalog,
-      builder: (c, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator()));
-        }
-        final all = snap.data ?? const <CatalogEntry>[];
-        if (snap.hasError || all.isEmpty) {
-          return Column(children: [
-            const Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: Text('لا توجد مقاييس منشورة بعد. يجب أن يسجّل الأستاذ أولاً (بريد جامعي)، ويؤكد بريده، ويُنشئ مقياسه ويضيف الطلبة ثم يضغط مزامنة. بعدها ترجع هنا وتختار.',
-                  style: TextStyle(color: AppColors.muted)),
-            ),
-            _dd('التخصص', null, const [], null),
-            _dd('الفوج', null, const [], null),
-            _dd('السنة', null, const [], null),
-          ]);
-        }
-        final specs = {for (final e in all) e.specialty}.toList()..sort();
-        final groups = {
-          for (final e in all)
-            if (e.specialty == specialty) ...e.groups
-        }.toList()
-          ..sort();
-        final years = [
-          for (final y in kYears)
-            if (all.any((e) => e.specialty == specialty && e.year == y && e.groups.contains(group))) y
-        ];
-        return Column(children: [
-          _dd('التخصص', specialty, [for (final s in specs) (s, s)], (v) => setState(() {
-                specialty = v;
-                year = group = null;
-              })),
-          _dd('الفوج', group, [for (final g in groups) (g, g)], (v) => setState(() {
-                group = v;
-                year = null;
-              })),
-          _dd('السنة', year, [for (final y in years) (y, y)], (v) => setState(() => year = v)),
-          const Padding(
-            padding: EdgeInsets.only(bottom: 12),
-            child: Text('بعد التسجيل يصل طلبك إلى الأستاذ تلقائياً، وبعد موافقته ترى نتائجك.',
-                style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
-          ),
-        ]);
-      },
-    );
+    return Column(children: [
+      _field(specialty, 'التخصص', max: 80),
+      _field(group, 'الفوج', max: 40),
+      _field(year, 'السنة', max: 40),
+      const Padding(
+        padding: EdgeInsets.only(bottom: 12),
+        child: Text('بعد التسجيل يصل طلبك إلى الأستاذ، وبعد موافقته ترى نتائجك.',
+            style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+      ),
+    ]);
   }
 
   @override

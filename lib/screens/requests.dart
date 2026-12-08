@@ -155,10 +155,18 @@ class _RequestsScreenState extends State<RequestsScreen> {
         Text(r.name.isEmpty ? 'طالب' : r.name, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Text('رقم التسجيل: ${r.bac}', style: numStyle(size: 13, color: AppColors.muted)),
+        if (r.specialty.trim().isNotEmpty || r.year.trim().isNotEmpty || r.group.trim().isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text([
+            if (r.specialty.trim().isNotEmpty) r.specialty.trim(),
+            if (r.year.trim().isNotEmpty) r.year.trim(),
+            if (r.group.trim().isNotEmpty) (RegExp(r'^[0-9٠-٩]+$').hasMatch(r.group.trim()) ? 'فوج ${r.group.trim()}' : r.group.trim()),
+          ].join(' · '), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+        ],
         const SizedBox(height: 6),
         st == null
             ? (r.group.trim().isNotEmpty
-                ? Text('جديد: يُضاف إلى قائمتك عند القبول · ${r.group.trim()}',
+                ? Text('جديد: يُضاف إلى قائمتك عند القبول',
                     style: const TextStyle(color: AppColors.primary, fontSize: 13))
                 : const Text('رقم التسجيل غير موجود في قائمة طلبتك. لا يمكن قبوله.',
                     style: TextStyle(color: AppColors.bad, fontSize: 13)))

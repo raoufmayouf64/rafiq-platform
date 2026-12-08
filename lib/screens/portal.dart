@@ -21,7 +21,9 @@ enum CardState { none, pending, approved }
 class ModuleCard {
   final CatalogEntry entry;
   final CardState state;
-  const ModuleCard(this.entry, this.state);
+  /// True when the module's specialty and group match what the student typed.
+  final bool matched;
+  const ModuleCard(this.entry, this.state, {this.matched = false});
 }
 
 /// Reads the PII-free projection written by the teacher. Only `get` is allowed
@@ -34,7 +36,8 @@ abstract class PortalSource {
   Future<List<ModuleCard>> cards(Account a) async => const [];
 
   /// Asks the teacher of this module to approve the student.
-  Future<void> requestJoin(String code, String bac, String name, {String group = '', String first = '', String last = ''}) async {}
+  Future<void> requestJoin(String code, String bac, String name,
+      {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async {}
 
   /// The student's own submitted-file record for this module, if any.
   Future<Submission?> submission(String code, String reg) async => null;
@@ -48,7 +51,7 @@ class FirestorePortalSource extends PortalSource {
     final q = await db.collection('catalog').limit(300).get();
     final entries = [
       for (final d in q.docs) CatalogEntry.fromMap(d.id, d.data())
-    ].where((e) => e.code.isNotEmpty && e.matches(specialty: a.specialty, year: a.year, group: a.group)).toList()
+    ].where((e) => e.code.isNotEmpty).toList()
       ..sort((x, y) => x.module.compareTo(y.module));
     // An entry can exist under both the old (teacher) and new (code) key
     // while a teacher migrates; show each module once.
@@ -67,8 +70,10 @@ class FirestorePortalSource extends PortalSource {
         if (ex.code != 'permission-denied') rethrow;
         st = await _pendingOrNone(portal, uid);
       }
-      out.add(ModuleCard(e, st));
+      out.add(ModuleCard(e, st, matched: e.looseMatches(specialty: a.specialty, group: a.group)));
     }
+    // Modules that match what he typed come first.
+    out.sort((x, y) => (y.matched ? 1 : 0) - (x.matched ? 1 : 0));
     return out;
   }
 
@@ -82,15 +87,21 @@ class FirestorePortalSource extends PortalSource {
   }
 
   @override
-  Future<void> requestJoin(String code, String bac, String name, {String group = '', String first = '', String last = ''}) async {
+  Future<void> requestJoin(String code, String bac, String name,
+      {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async {
     final user = FirebaseAuth.instance.currentUser!;
     final ref = FirebaseFirestore.instance.collection('portals').doc(code).collection('requests').doc(user.uid);
     try {
-      await ref.set({'uid': user.uid, 'bac': bac, 'name': name, 'group': group, 'first': first, 'last': last});
+      await ref.set({'uid': user.uid, 'bac': bac, 'name': name, 'group': group, 'first': first, 'last': last, 'specialty': specialty, 'year': year});
     } on FirebaseException catch (e) {
-      // Server rules that predate the extra fields: send the basic request.
+      // Server rules that predate the extra fields: send fewer fields.
       if (e.code != 'permission-denied') rethrow;
-      await ref.set({'uid': user.uid, 'bac': bac, 'name': name});
+      try {
+        await ref.set({'uid': user.uid, 'bac': bac, 'name': name, 'group': group, 'first': first, 'last': last});
+      } on FirebaseException catch (e2) {
+        if (e2.code != 'permission-denied') rethrow;
+        await ref.set({'uid': user.uid, 'bac': bac, 'name': name});
+      }
     }
   }
 
@@ -438,7 +449,7 @@ class _StudentHomeState extends State<StudentHome> {
   Future<void> _autoRequest(List<ModuleCard> list) async {
     var sent = false;
     for (final m in list) {
-      if (m.state != CardState.none || !_autoSent.add(m.entry.code)) continue;
+      if (!m.matched || m.state != CardState.none || !_autoSent.add(m.entry.code)) continue;
       try {
         await _send(m.entry.code);
         sent = true;
@@ -449,7 +460,7 @@ class _StudentHomeState extends State<StudentHome> {
 
   Future<void> _send(String code) {
     final a = widget.account;
-    return widget.source.requestJoin(code, a.bac, a.name, group: a.group, first: a.first, last: a.last);
+    return widget.source.requestJoin(code, a.bac, a.name, group: a.group, first: a.first, last: a.last, specialty: a.specialty, year: a.year);
   }
   final _scaffold = GlobalKey<ScaffoldState>();
 
@@ -506,9 +517,16 @@ class _StudentHomeState extends State<StudentHome> {
                 else if (snap.hasError)
                   _empty(Icons.wifi_off_rounded, 'تعذر تحميل المقاييس. تحقق من الاتصال ثم اضغط تحديث.')
                 else if (snap.data!.isEmpty)
-                  _empty(Icons.menu_book_outlined, 'لا توجد مقاييس منشورة لتخصصك وسنتك وفوجك بعد.')
-                else
+                  _empty(Icons.menu_book_outlined, 'لا توجد مقاييس منشورة بعد. ينشرها الأستاذ من حسابه.')
+                else ...[
+                  if (!snap.data!.any((m) => m.matched || m.state != CardState.none))
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: Text('لم نجد مقياساً يطابق ما كتبته. اختر المقياس واضغط «طلب الانضمام» ليصل طلبك إلى الأستاذ.',
+                          style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                    ),
                   for (final m in snap.data!) _card(m),
+                ],
               ]),
             ),
           ]);

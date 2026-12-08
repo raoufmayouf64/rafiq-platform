@@ -23,7 +23,7 @@ class _Source extends PortalSource {
   @override
   Future<List<ModuleCard>> cards(Account a) async => list;
   @override
-  Future<void> requestJoin(String code, String bac, String name, {String group = '', String first = '', String last = ''}) async => requested.add('$code/$bac/$group');
+  Future<void> requestJoin(String code, String bac, String name, {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async => requested.add('$code/$bac/$group');
 }
 
 const _acct = Account(role: 'student', first: 'سارة', last: 'حداد', bac: '2024001', specialty: 'علم الاجتماع', year: 'ليسانس 2', group: 'فوج 1');
@@ -36,7 +36,7 @@ void main() {
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
     final src = _Source([
-      ModuleCard(_e('1', 'منهجية البحث العلمي'), CardState.none),
+      ModuleCard(_e('1', 'منهجية البحث العلمي'), CardState.none, matched: true),
       ModuleCard(_e('2', 'علم النفس العام'), CardState.pending),
       ModuleCard(_e('3', 'الإحصاء'), CardState.approved),
     ]);
@@ -54,6 +54,30 @@ void main() {
     await t.pump();
     await t.pump();
     expect(src.requested.length, 2); // manual retry still works
+  });
+
+  testWidgets('student home: no loose match means no auto request, he picks the module', (t) async {
+    t.view.physicalSize = const Size(1080, 2200);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    final src = _Source([ModuleCard(_e('1', 'منهجية البحث العلمي'), CardState.none)]);
+    await t.pumpWidget(_host(StudentHome(source: src, account: _acct)));
+    await t.pump();
+    await t.pump();
+    expect(src.requested, isEmpty);
+    expect(find.textContaining('لم نجد مقياساً يطابق'), findsOneWidget);
+    await t.tap(find.text('طلب الانضمام'));
+    await t.pump();
+    await t.pump();
+    expect(src.requested, ['code1/2024001/فوج 1']);
+  });
+
+  test('loose match: typed specialty and group, year is ignored', () {
+    const e = CatalogEntry(id: 'a', module: 'm', specialty: 'علوم انسانية واجتماعية', year: 'ماستر1', groups: ['07', '02'], code: 'c');
+    expect(e.looseMatches(specialty: 'علوم إنسانية و اجتماعية', group: 'فوج 7'), isTrue); // spaces are ignored
+    expect(e.looseMatches(specialty: 'علوم إنسانية واجتماعية', group: 'فوج 7'), isTrue);
+    expect(e.looseMatches(specialty: 'علوم انسانية واجتماعية', group: '2'), isTrue);
+    expect(e.looseMatches(specialty: 'علوم انسانية واجتماعية', group: '5'), isFalse);
   });
 
   testWidgets('student home: side drawer with settings and sign out', (t) async {
