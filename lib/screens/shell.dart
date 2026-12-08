@@ -56,7 +56,13 @@ class _TeacherShellState extends State<TeacherShell> {
       AttendanceScreen(drawer: _drawer(2)),
       GradesScreen(drawer: _drawer(3)),
     ];
-    return Scaffold(
+    return ExitGuard(
+      onBack: () {
+        if (index == 0) return false;
+        setState(() => index = 0);
+        return true;
+      },
+      child: Scaffold(
       body: IndexedStack(index: index, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,
@@ -68,7 +74,7 @@ class _TeacherShellState extends State<TeacherShell> {
           NavigationDestination(icon: Icon(Icons.grade_outlined), selectedIcon: Icon(Icons.grade), label: 'النقاط'),
         ],
       ),
-    );
+    ));
   }
 }
 

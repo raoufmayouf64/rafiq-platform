@@ -313,67 +313,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
           ]),
         ),
-        Panel(
-          title: 'لون الخلفية',
-          child: ValueListenableBuilder<Color>(
-            valueListenable: bgColor,
-            builder: (context, cur, _) => Wrap(spacing: 10, runSpacing: 10, children: [
-              for (final o in kBgChoices)
-                InkWell(
-                  key: ValueKey('bg-${o.$2.toARGB32().toRadixString(16)}'),
-                  onTap: () => setBgColor(o.$2),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    width: 92,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      color: o.$2,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                          color: cur.toARGB32() == o.$2.toARGB32() ? AppColors.primary : AppColors.border,
-                          width: cur.toARGB32() == o.$2.toARGB32() ? 2 : 1),
-                    ),
-                    child: Column(children: [
-                      Icon(cur.toARGB32() == o.$2.toARGB32() ? Icons.check_circle : Icons.circle_outlined,
-                          size: 18, color: AppColors.primary),
-                      const SizedBox(height: 4),
-                      Text(o.$1, style: const TextStyle(fontSize: 12)),
-                    ]),
-                  ),
-                ),
-            ]),
-          ),
-        ),
-        Panel(
-          title: 'التحديثات',
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('الإصدار الحالي $kVersionName (رقم $kBuildNumber)', style: const TextStyle(color: AppColors.muted)),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              key: const ValueKey('check-update'),
-              icon: const Icon(Icons.system_update_alt),
-              label: const Text('التحقق من وجود تحديث'),
-              onPressed: () async {
-                final u = await checkForUpdate();
-                if (!context.mounted) return;
-                if (u == null) {
-                  toast(context, 'أنت تستعمل آخر إصدار');
-                } else {
-                  await showUpdateDialog(context, u);
-                }
-              },
-            ),
-          ]),
-        ),
-        const Panel(
-          title: 'من هو الرفيق',
-          child: Text(
-            'الرفيق منصة تساعد الأستاذ على تسيير مقياسه في مكان واحد: قائمة الطلبة والأفواج، الحضور، '
-            'النقاط، البحوث وتقييمها بالمعايير، والإعلانات. ويدخل الطالب برمز المقياس ورقم تسجيله '
-            'ليرى حضوره ونقاطه وبحثه فقط.',
-            style: TextStyle(height: 1.6),
-          ),
-        ),
+        const AppPrefsPanels(),
         Panel(
           title: 'البيانات',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -444,5 +384,101 @@ class _PublishChecklist extends StatelessWidget {
           ]),
         ),
     ]);
+  }
+}
+
+
+/// Background colour, update check and "who is Alrafiq": shared by the
+/// teacher's and the student's settings.
+class AppPrefsPanels extends StatelessWidget {
+  const AppPrefsPanels({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Panel(
+          title: 'لون الخلفية',
+          child: ValueListenableBuilder<Color>(
+            valueListenable: bgColor,
+            builder: (context, cur, _) => Wrap(spacing: 10, runSpacing: 10, children: [
+              for (final o in kBgChoices)
+                InkWell(
+                  key: ValueKey('bg-${o.$2.toARGB32().toRadixString(16)}'),
+                  onTap: () => setBgColor(o.$2),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: 92,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: o.$2,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                          color: cur.toARGB32() == o.$2.toARGB32() ? AppColors.primary : AppColors.border,
+                          width: cur.toARGB32() == o.$2.toARGB32() ? 2 : 1),
+                    ),
+                    child: Column(children: [
+                      Icon(cur.toARGB32() == o.$2.toARGB32() ? Icons.check_circle : Icons.circle_outlined,
+                          size: 18, color: AppColors.primary),
+                      const SizedBox(height: 4),
+                      Text(o.$1, style: const TextStyle(fontSize: 12)),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        Panel(
+          title: 'التحديثات',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('الإصدار الحالي $kVersionName (رقم $kBuildNumber)', style: const TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('check-update'),
+              icon: const Icon(Icons.system_update_alt),
+              label: const Text('التحقق من وجود تحديث'),
+              onPressed: () async {
+                final u = await checkForUpdate();
+                if (!context.mounted) return;
+                if (u == null) {
+                  toast(context, 'أنت تستعمل آخر إصدار');
+                } else {
+                  await showUpdateDialog(context, u);
+                }
+              },
+            ),
+          ]),
+        ),
+        const Panel(
+          title: 'من هو الرفيق',
+          child: Text(
+            'الرفيق منصة تساعد الأستاذ على تسيير مقياسه في مكان واحد: قائمة الطلبة والأفواج، الحضور، '
+            'النقاط، البحوث وتقييمها بالمعايير، والإعلانات. ويدخل الطالب برمز المقياس ورقم تسجيله '
+            'ليرى حضوره ونقاطه وبحثه فقط.',
+            style: TextStyle(height: 1.6),
+          ),
+        ),
+    ]);
+  }
+}
+
+class StudentSettingsScreen extends StatelessWidget {
+  final SignOut? onSignOut;
+  const StudentSettingsScreen({super.key, this.onSignOut});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('الإعدادات')),
+      body: ListView(padding: const EdgeInsets.all(14), children: [
+        const AppPrefsPanels(),
+        if (onSignOut != null)
+          OutlinedButton.icon(
+            icon: const Icon(Icons.logout),
+            label: const Text('تسجيل الخروج'),
+            onPressed: () async {
+              Navigator.of(context).popUntil((r) => r.isFirst);
+              await onSignOut!();
+            },
+          ),
+      ]),
+    );
   }
 }

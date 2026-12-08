@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -194,4 +195,39 @@ Future<T?> pushApp<T>(BuildContext context, Widget page) {
     context,
     MaterialPageRoute(builder: (_) => ChangeNotifierProvider<AppState>.value(value: app, child: page)),
   );
+}
+
+
+/// Hardware back on a root screen: first [onBack] (return false when there is
+/// nothing to go back to), then "press again to exit" within two seconds.
+class ExitGuard extends StatefulWidget {
+  final Widget child;
+  final bool Function()? onBack;
+  final VoidCallback? onExit; // replaced in tests
+  const ExitGuard({super.key, required this.child, this.onBack, this.onExit});
+  @override
+  State<ExitGuard> createState() => _ExitGuardState();
+}
+
+class _ExitGuardState extends State<ExitGuard> {
+  DateTime? _last;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (widget.onBack?.call() ?? false) return;
+        final now = DateTime.now();
+        if (_last != null && now.difference(_last!) < const Duration(seconds: 2)) {
+          (widget.onExit ?? SystemNavigator.pop)();
+          return;
+        }
+        _last = now;
+        toast(context, 'اضغط مرة أخرى للخروج');
+      },
+      child: widget.child,
+    );
+  }
 }

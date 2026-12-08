@@ -10,6 +10,7 @@ import '../calc.dart';
 import '../models.dart';
 import '../pdf_service.dart';
 import '../theme.dart';
+import 'more.dart' show StudentSettingsScreen;
 import '../widgets.dart';
 import 'research_mgmt.dart' show softCard, kBrandGradient;
 
@@ -421,6 +422,7 @@ class StudentHome extends StatefulWidget {
 class _StudentHomeState extends State<StudentHome> {
   late Future<List<ModuleCard>> cards = widget.source.cards(widget.account);
   String? busyCode;
+  final _scaffold = GlobalKey<ScaffoldState>();
 
   void _reload() {
     final f = widget.source.cards(widget.account);
@@ -446,7 +448,9 @@ class _StudentHomeState extends State<StudentHome> {
   Widget build(BuildContext context) {
     final a = widget.account;
     return Scaffold(
+      key: _scaffold,
       backgroundColor: AppColors.bg,
+      drawer: _drawer(a),
       body: FutureBuilder<List<ModuleCard>>(
         future: cards,
         builder: (c, snap) {
@@ -483,6 +487,72 @@ class _StudentHomeState extends State<StudentHome> {
     );
   }
 
+  Widget _drawer(Account a) {
+    final initial = a.first.trim().isEmpty ? '؟' : a.first.trim().substring(0, 1);
+    Widget tile(IconData icon, String label, VoidCallback onTap, {Color? color}) => ListTile(
+          leading: Icon(icon, color: color ?? AppColors.primary),
+          title: Text(label, style: TextStyle(color: color ?? AppColors.text, fontWeight: FontWeight.w500)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          onTap: onTap,
+        );
+    return Drawer(
+      backgroundColor: AppColors.surface,
+      child: SafeArea(
+        child: Column(children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
+            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.border))),
+            child: Row(children: [
+              Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF06639E), Color(0xFF1AB5A0)]),
+                ),
+                child: Text(initial, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text('رقم التسجيل ${a.bac}', style: numStyle(size: 12.5, color: AppColors.muted)),
+                ]),
+              ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+            child: Column(children: [
+              tile(Icons.library_books_outlined, 'مقاييسي', () => Navigator.pop(context)),
+              tile(Icons.refresh, 'تحديث', () {
+                Navigator.pop(context);
+                _reload();
+              }),
+              tile(Icons.settings_outlined, 'الإعدادات', () {
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => StudentSettingsScreen(onSignOut: widget.onSignOut)));
+              }),
+            ]),
+          ),
+          const Spacer(),
+          const Divider(),
+          if (widget.onSignOut != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+              child: tile(Icons.logout, 'تسجيل الخروج', () {
+                Navigator.pop(context);
+                widget.onSignOut!();
+              }, color: AppColors.bad),
+            ),
+        ]),
+      ),
+    );
+  }
+
   Widget _header(Account a) {
     final initial = a.first.trim().isEmpty ? '؟' : a.first.trim().substring(0, 1);
     Widget chip(String t) => Container(
@@ -498,10 +568,14 @@ class _StudentHomeState extends State<StudentHome> {
       decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: AppColors.border))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
+          IconButton(
+              key: const ValueKey('student-menu'),
+              tooltip: 'القائمة',
+              icon: const Icon(Icons.menu),
+              onPressed: () => _scaffold.currentState?.openDrawer()),
           const Text('بوابة الطالب', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const Spacer(),
           IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: _reload),
-          if (widget.onSignOut != null) IconButton(tooltip: 'خروج', icon: const Icon(Icons.logout), onPressed: widget.onSignOut),
         ]),
         const SizedBox(height: 8),
         Row(children: [

@@ -13,6 +13,7 @@ import 'screens/shell.dart';
 import 'screens/splash.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -118,10 +119,12 @@ class _AuthGateState extends State<AuthGate> {
               return VerifyEmailScreen(service: service, email: user.email ?? '');
             }
             if (a.isStudent) {
-              return StudentHome(
-                source: FirestorePortalSource(),
-                account: a,
-                onSignOut: service.signOut,
+              return ExitGuard(
+                child: StudentHome(
+                  source: FirestorePortalSource(),
+                  account: a,
+                  onSignOut: service.signOut,
+                ),
               );
             }
             if (!(user.email ?? '').toLowerCase().endsWith('.dz')) {

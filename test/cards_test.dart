@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:rafiq_app/app_state.dart';
 import 'package:rafiq_app/auth_service.dart';
 import 'package:rafiq_app/models.dart';
+import 'package:rafiq_app/screens/more.dart';
 import 'package:rafiq_app/screens/portal.dart';
 import 'package:rafiq_app/screens/requests.dart';
 import 'package:rafiq_app/store.dart';
@@ -50,6 +51,32 @@ void main() {
     await t.pump();
     await t.pump();
     expect(src.requested, ['code1/2024001']);
+  });
+
+  testWidgets('student home: side drawer with settings and sign out', (t) async {
+    t.view.physicalSize = const Size(1080, 2200);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    var out = 0;
+    await t.pumpWidget(_host(StudentHome(source: _Source(const []), account: _acct, onSignOut: () async => out++)));
+    await t.pump();
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('student-menu')));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('الإعدادات'), findsOneWidget);
+    expect(find.text('تسجيل الخروج'), findsOneWidget);
+    await t.tap(find.text('الإعدادات'));
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(const Duration(milliseconds: 600));
+    expect(find.byType(StudentSettingsScreen), findsOneWidget);
+    expect(find.text('لون الخلفية'), findsOneWidget);
+    expect(find.text('من هو الرفيق', skipOffstage: false), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pump(const Duration(milliseconds: 800));
+    await t.pump(const Duration(milliseconds: 800));
+    expect(find.byType(StudentSettingsScreen), findsNothing);
+    expect(out, 0);
   });
 
   testWidgets('student home: empty state when nothing matches', (t) async {
