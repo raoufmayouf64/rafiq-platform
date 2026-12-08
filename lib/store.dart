@@ -75,6 +75,9 @@ abstract class DataStore {
   /// Writes the PII-free projection. Returns the number of records written.
   Future<int> syncPortal(Snapshot s);
 
+  /// Publishes one student's record only (no catalog write).
+  Future<void> syncStudent(Snapshot s, Student st);
+
   /// Creates a fresh portal code and moves the portal to it.
   Future<String> regeneratePortalCode(Snapshot s);
 
@@ -278,6 +281,10 @@ class MemoryStore implements DataStore {
     portalWrites = s.students.length;
     return s.students.length;
   }
+
+  final List<Student> synced = [];
+  @override
+  Future<void> syncStudent(Snapshot s, Student st) async => synced.add(st);
 
   final List<JoinRequest> requests = [];
   final List<String> approved = [];
@@ -644,6 +651,10 @@ class FirestoreStore implements DataStore {
   }
 
   @override
+  Future<void> syncStudent(Snapshot s, Student st) =>
+      _portal(s.course.portalCode).collection('records').doc(st.regKey).set(portalRecord(s, st));
+
+  @override
   Future<void> resetClaim(String code, String regNo) =>
       _portal(code).collection('claims').doc(Student.regKeyOf(regNo)).delete();
 
@@ -656,6 +667,9 @@ class FirestoreStore implements DataStore {
           uid: d.id,
           bac: (d.data()['bac'] ?? '').toString(),
           name: (d.data()['name'] ?? '').toString(),
+          group: (d.data()['group'] ?? '').toString(),
+          first: (d.data()['first'] ?? '').toString(),
+          last: (d.data()['last'] ?? '').toString(),
         )
     ];
   }

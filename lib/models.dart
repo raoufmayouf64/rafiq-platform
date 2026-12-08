@@ -491,7 +491,9 @@ class CatalogEntry {
 /// teacher approves it.
 class JoinRequest {
   final String uid, bac, name;
-  const JoinRequest({required this.uid, required this.bac, required this.name});
+  /// Group and names the student chose at sign-up (empty on older requests).
+  final String group, first, last;
+  const JoinRequest({required this.uid, required this.bac, required this.name, this.group = '', this.first = '', this.last = ''});
 }
 
 /// One module a teacher runs. Counts are filled when the list is loaded.

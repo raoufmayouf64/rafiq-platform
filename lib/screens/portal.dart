@@ -34,7 +34,7 @@ abstract class PortalSource {
   Future<List<ModuleCard>> cards(Account a) async => const [];
 
   /// Asks the teacher of this module to approve the student.
-  Future<void> requestJoin(String code, String bac, String name) async {}
+  Future<void> requestJoin(String code, String bac, String name, {String group = '', String first = '', String last = ''}) async {}
 
   /// The student's own submitted-file record for this module, if any.
   Future<Submission?> submission(String code, String reg) async => null;
@@ -82,14 +82,16 @@ class FirestorePortalSource extends PortalSource {
   }
 
   @override
-  Future<void> requestJoin(String code, String bac, String name) async {
+  Future<void> requestJoin(String code, String bac, String name, {String group = '', String first = '', String last = ''}) async {
     final user = FirebaseAuth.instance.currentUser!;
-    await FirebaseFirestore.instance
-        .collection('portals')
-        .doc(code)
-        .collection('requests')
-        .doc(user.uid)
-        .set({'uid': user.uid, 'bac': bac, 'name': name});
+    final ref = FirebaseFirestore.instance.collection('portals').doc(code).collection('requests').doc(user.uid);
+    try {
+      await ref.set({'uid': user.uid, 'bac': bac, 'name': name, 'group': group, 'first': first, 'last': last});
+    } on FirebaseException catch (e) {
+      // Server rules that predate the extra fields: send the basic request.
+      if (e.code != 'permission-denied') rethrow;
+      await ref.set({'uid': user.uid, 'bac': bac, 'name': name});
+    }
   }
 
   @override
@@ -422,19 +424,47 @@ class StudentHome extends StatefulWidget {
 class _StudentHomeState extends State<StudentHome> {
   late Future<List<ModuleCard>> cards = widget.source.cards(widget.account);
   String? busyCode;
+  final _autoSent = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    cards.then(_autoRequest, onError: (_) {});
+  }
+
+  /// A new student's registration goes to the teacher by itself: every module
+  /// that matches his profile and has no request yet gets one, and the card
+  /// then shows "waiting for the teacher".
+  Future<void> _autoRequest(List<ModuleCard> list) async {
+    var sent = false;
+    for (final m in list) {
+      if (m.state != CardState.none || !_autoSent.add(m.entry.code)) continue;
+      try {
+        await _send(m.entry.code);
+        sent = true;
+      } catch (_) {}
+    }
+    if (sent && mounted) _reload(auto: false);
+  }
+
+  Future<void> _send(String code) {
+    final a = widget.account;
+    return widget.source.requestJoin(code, a.bac, a.name, group: a.group, first: a.first, last: a.last);
+  }
   final _scaffold = GlobalKey<ScaffoldState>();
 
-  void _reload() {
+  void _reload({bool auto = true}) {
     final f = widget.source.cards(widget.account);
     setState(() {
       cards = f;
     });
+    if (auto) f.then(_autoRequest, onError: (_) {});
   }
 
   Future<void> _request(ModuleCard c) async {
     setState(() => busyCode = c.entry.code);
     try {
-      await widget.source.requestJoin(c.entry.code, widget.account.bac, widget.account.name);
+      await _send(c.entry.code);
       if (mounted) toast(context, 'أُرسل طلبك إلى الأستاذ');
     } catch (_) {
       if (mounted) toast(context, 'تعذر إرسال الطلب. تأكد أن بريدك مؤكد وأن بياناتك تطابق المقياس.');

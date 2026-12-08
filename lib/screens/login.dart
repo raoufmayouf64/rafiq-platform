@@ -38,7 +38,7 @@ class _AuthScreenState extends State<AuthScreen> {
     if (signup && !teacher && !isValidBac(bac.text)) return 'أدخل رقم تسجيل البكالوريا (4 إلى 24 حرفاً أو رقماً).';
     if (signup && !teacher) {
       if (specialty == null || year == null || group == null) {
-        return 'اختر التخصص والسنة والفوج.';
+        return 'اختر التخصص والفوج والسنة.';
       }
     }
     if (pass.text.length < (signup ? 8 : 1)) return signup ? 'كلمة السر 8 أحرف على الأقل.' : 'أدخل كلمة السر.';
@@ -147,30 +147,33 @@ class _AuthScreenState extends State<AuthScreen> {
                   style: TextStyle(color: AppColors.muted)),
             ),
             _dd('التخصص', null, const [], null),
-            _dd('السنة', null, const [], null),
             _dd('الفوج', null, const [], null),
+            _dd('السنة', null, const [], null),
           ]);
         }
         final specs = {for (final e in all) e.specialty}.toList()..sort();
-        final years = [for (final y in kYears) if (all.any((e) => e.specialty == specialty && e.year == y)) y];
         final groups = {
           for (final e in all)
-            if (e.specialty == specialty && e.year == year) ...e.groups
+            if (e.specialty == specialty) ...e.groups
         }.toList()
           ..sort();
+        final years = [
+          for (final y in kYears)
+            if (all.any((e) => e.specialty == specialty && e.year == y && e.groups.contains(group))) y
+        ];
         return Column(children: [
           _dd('التخصص', specialty, [for (final s in specs) (s, s)], (v) => setState(() {
                 specialty = v;
                 year = group = null;
               })),
-          _dd('السنة', year, [for (final y in years) (y, y)], (v) => setState(() {
-                year = v;
-                group = null;
+          _dd('الفوج', group, [for (final g in groups) (g, g)], (v) => setState(() {
+                group = v;
+                year = null;
               })),
-          _dd('الفوج', group, [for (final g in groups) (g, g)], (v) => setState(() => group = v)),
+          _dd('السنة', year, [for (final y in years) (y, y)], (v) => setState(() => year = v)),
           const Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: Text('بعد التسجيل تظهر لك بطاقة لكل مقياس. اطلب الانضمام، وبعد موافقة الأستاذ ترى نتائجك.',
+            child: Text('بعد التسجيل يصل طلبك إلى الأستاذ تلقائياً، وبعد موافقته ترى نتائجك.',
                 style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
           ),
         ]);
@@ -210,15 +213,13 @@ class _AuthScreenState extends State<AuthScreen> {
                 Text(signup ? 'إنشاء حساب ${teacher ? 'أستاذ' : 'طالب'}' : 'تسجيل الدخول',
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 12),
+                if (signup && !teacher) _field(bac, 'رقم التسجيل', ltr: true),
                 if (signup) ...[
                   _field(first, 'الاسم'),
                   _field(last, 'اللقب'),
                 ],
                 _field(email, teacher ? 'البريد الجامعي' : 'البريد الإلكتروني', type: TextInputType.emailAddress, ltr: true),
-                if (signup && !teacher) ...[
-                  _field(bac, 'رقم تسجيل البكالوريا', ltr: true),
-                  _catalogPickers(),
-                ],
+                if (signup && !teacher) _catalogPickers(),
                 _field(pass, 'كلمة السر',
                     ltr: true,
                     obscure: hide,

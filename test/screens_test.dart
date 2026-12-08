@@ -150,8 +150,9 @@ void main() {
     // Student sign-up needs a bac number.
     await t.tap(find.text('طالب'));
     await t.pump();
-    expect(find.text('رقم تسجيل البكالوريا'), findsOneWidget);
-    await t.enterText(find.byType(TextField).at(2), 'student@gmail.com');
+    expect(find.text('رقم التسجيل'), findsOneWidget);
+    await t.enterText(find.byType(TextField).at(3), 'student@gmail.com');
+    await t.ensureVisible(find.text('إنشاء الحساب'));
     await t.tap(find.text('إنشاء الحساب'));
     await t.pump();
     expect(find.textContaining('رقم تسجيل'), findsWidgets);
@@ -166,8 +167,8 @@ void main() {
       await t.pumpAndSettle();
     }
     await choose('التخصص', 'علم الاجتماع');
-    await choose('السنة', 'ليسانس 2');
     await choose('الفوج', 'فوج 1');
+    await choose('السنة', 'ليسانس 2');
     await shot(t, '01c_signup_student');
   });
 

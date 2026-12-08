@@ -23,13 +23,14 @@ class _Source extends PortalSource {
   @override
   Future<List<ModuleCard>> cards(Account a) async => list;
   @override
-  Future<void> requestJoin(String code, String bac, String name) async => requested.add('$code/$bac');
+  Future<void> requestJoin(String code, String bac, String name, {String group = '', String first = '', String last = ''}) async => requested.add('$code/$bac/$group');
 }
 
 const _acct = Account(role: 'student', first: 'سارة', last: 'حداد', bac: '2024001', specialty: 'علم الاجتماع', year: 'ليسانس 2', group: 'فوج 1');
 CatalogEntry _e(String id, String m) => CatalogEntry(id: id, module: m, specialty: 'علم الاجتماع', year: 'ليسانس 2', groups: const ['فوج 1'], code: 'code$id');
 
 void main() {
+  newStudentApprovalTest();
   testWidgets('student home: one card per module, request only when not asked yet', (t) async {
     t.view.physicalSize = const Size(1080, 2200);
     t.view.devicePixelRatio = 2.75;
@@ -47,10 +48,12 @@ void main() {
     expect(find.text('تمت الموافقة'), findsOneWidget);
     expect(find.text('طلب الانضمام'), findsOneWidget); // none only
     expect(find.text('عرض نتائجي'), findsOneWidget); // approved only
+    // The registration request is sent by itself, once, for the card with none.
+    expect(src.requested, ['code1/2024001/فوج 1']);
     await t.tap(find.text('طلب الانضمام'));
     await t.pump();
     await t.pump();
-    expect(src.requested, ['code1/2024001']);
+    expect(src.requested.length, 2); // manual retry still works
   });
 
   testWidgets('student home: side drawer with settings and sign out', (t) async {
@@ -123,5 +126,40 @@ void main() {
     await t.pumpAndSettle();
     expect(store.requests, isEmpty);
     expect(find.text('لا توجد طلبات في الانتظار.'), findsOneWidget);
+  });
+}
+
+void newStudentApprovalTest() {
+  testWidgets('teacher approves a new student: added to the list and published', (t) async {
+    t.view.physicalSize = const Size(1080, 2200);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    final store = MemoryStore(Snapshot(
+      course: const Course(portalCode: 'abc12345', specialty: 'علم الاجتماع', level: 'ليسانس 2'),
+      students: const [],
+      sessions: const [],
+      attendance: const {},
+      grades: const {},
+    ));
+    store.requests.addAll(const [
+      JoinRequest(uid: 'u1', bac: '2024005', name: 'أمين بن علي', group: 'فوج 2', first: 'أمين', last: 'بن علي'),
+      JoinRequest(uid: 'u2', bac: '2024006', name: 'ليلى مراد', group: 'فوج 1', first: 'ليلى', last: 'مراد'),
+      JoinRequest(uid: 'u3', bac: '9999999', name: 'قديم'),
+    ]);
+    final app = AppState(store);
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await t.pumpWidget(_host(ChangeNotifierProvider.value(value: app, child: const RequestsScreen())));
+    await t.pump();
+    await t.pump();
+    expect(find.textContaining('يُضاف إلى قائمتك'), findsNWidgets(2));
+    expect(find.text('قبول الكل (2)'), findsOneWidget); // old request without a group is excluded
+    await t.tap(find.text('قبول الكل (2)'));
+    for (var i = 0; i < 8; i++) {
+      await t.pump();
+    }
+    expect(store.approved, ['2024005', '2024006']);
+    expect(store.synced.map((e) => e.regNo), ['2024005', '2024006']);
+    expect(store.synced.first.group, 'فوج 2');
+    expect(store.synced.first.specialty, 'علم الاجتماع');
   });
 }

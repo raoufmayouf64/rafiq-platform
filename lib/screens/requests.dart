@@ -47,9 +47,37 @@ class _RequestsScreenState extends State<RequestsScreen> {
     return null;
   }
 
+  /// A request can be approved when the student is already in the teacher's
+  /// list, or when he told us his group so he can be added to the list.
+  bool _canApprove(AppState app, JoinRequest r) => _record(app, r) != null || r.group.trim().isNotEmpty;
+
   Future<void> _approve(AppState app, JoinRequest r) async {
     setState(() => busy = true);
     try {
+      if (_record(app, r) == null && r.group.trim().isNotEmpty) {
+        final c = app.course;
+        final parts = r.name.trim().split(RegExp(r'\s+'));
+        final st = Student(
+          id: '',
+          regNo: r.bac,
+          firstName: r.first.isNotEmpty ? r.first : parts.first,
+          lastName: r.last.isNotEmpty ? r.last : parts.skip(1).join(' '),
+          group: r.group.trim(),
+          specialty: c.specialty,
+          year: c.level,
+        );
+        await app.store.saveStudent(st);
+        await app.store.syncStudent(
+          Snapshot(
+            course: app.snap.course,
+            students: [...app.students, st],
+            sessions: app.snap.sessions,
+            attendance: app.snap.attendance,
+            grades: app.snap.grades,
+          ),
+          st,
+        );
+      }
       await app.store.approveRequest(_code, r);
       if (mounted) toast(context, 'تمت الموافقة');
     } catch (_) {
@@ -94,7 +122,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
           if (snap.hasError) return const _Note('تعذر تحميل الطلبات. تحقق من الاتصال ثم اضغط تحديث.');
           final list = snap.data ?? const <JoinRequest>[];
           if (list.isEmpty) return const _Note('لا توجد طلبات في الانتظار.');
-          final ok = [for (final r in list) if (_record(app, r) != null) r];
+          final ok = [for (final r in list) if (_canApprove(app, r)) r];
           return ListView(padding: const EdgeInsets.all(14), children: [
             if (ok.length > 1)
               Padding(
@@ -129,15 +157,18 @@ class _RequestsScreenState extends State<RequestsScreen> {
         Text('رقم التسجيل: ${r.bac}', style: numStyle(size: 13, color: AppColors.muted)),
         const SizedBox(height: 6),
         st == null
-            ? const Text('رقم التسجيل غير موجود في قائمة طلبتك. لا يمكن قبوله.',
-                style: TextStyle(color: AppColors.bad, fontSize: 13))
+            ? (r.group.trim().isNotEmpty
+                ? Text('جديد: يُضاف إلى قائمتك عند القبول · ${r.group.trim()}',
+                    style: const TextStyle(color: AppColors.primary, fontSize: 13))
+                : const Text('رقم التسجيل غير موجود في قائمة طلبتك. لا يمكن قبوله.',
+                    style: TextStyle(color: AppColors.bad, fontSize: 13)))
             : Text('في قائمتك: ${st.fullName}${st.group.isEmpty ? '' : ' · ${st.group}'}',
                 style: const TextStyle(color: AppColors.good, fontSize: 13)),
         const SizedBox(height: 10),
         Row(children: [
           Expanded(
             child: FilledButton(
-              onPressed: (busy || st == null) ? null : () => _approve(app, r),
+              onPressed: (busy || !_canApprove(app, r)) ? null : () => _approve(app, r),
               child: const Text('قبول'),
             ),
           ),
