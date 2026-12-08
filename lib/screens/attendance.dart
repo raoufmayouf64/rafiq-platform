@@ -12,10 +12,6 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-const double _rowH = 46;
-const double _cellW = 52;
-const double _nameW = 132;
-
 Color _bg(AttStatus s) => switch (s) {
       AttStatus.present => AppColors.good.withValues(alpha: 0.12),
       AttStatus.absent => AppColors.bad.withValues(alpha: 0.12),
@@ -32,9 +28,31 @@ Color _fg(AttStatus s) => switch (s) {
       AttStatus.dropped => AppColors.muted,
     };
 
-class AttendanceScreen extends StatelessWidget {
+const _weekdays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+const _months = [
+  'جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان',
+  'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+];
+
+/// Session date pieces for display: weekday name, day number, month name.
+({String weekday, String day, String month, String full})? _dateParts(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return null;
+  final wd = _weekdays[d.weekday - 1];
+  final m = _months[d.month - 1];
+  return (weekday: wd, day: '${d.day}', month: m, full: '$wd ${d.day} $m ${d.year}');
+}
+
+class AttendanceScreen extends StatefulWidget {
   final Widget? drawer;
   const AttendanceScreen({super.key, this.drawer});
+
+  @override
+  State<AttendanceScreen> createState() => _AttendanceScreenState();
+}
+
+class _AttendanceScreenState extends State<AttendanceScreen> {
+  String? _sel;
 
   Future<void> _addSession(BuildContext context, AppState app) async {
     final d = await showDatePicker(
@@ -110,6 +128,11 @@ class AttendanceScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final s = app.snap;
+    final drawer = widget.drawer;
+    final sessions = [...s.sessions]..sort((a, b) => a.number.compareTo(b.number));
+    final selected = sessions.isEmpty
+        ? null
+        : sessions.firstWhere((x) => x.id == _sel, orElse: () => sessions.last);
     return Scaffold(
       drawer: drawer,
       appBar: AppBar(
@@ -144,8 +167,17 @@ class AttendanceScreen extends StatelessWidget {
                       onAction: () => _addSession(context, app),
                     )
                   : Column(children: [
-                      const _Legend(),
-                      Expanded(child: _Grid(app: app, onSession: (x) => _sessionMenu(context, app, x))),
+                      _DayStrip(
+                        sessions: sessions,
+                        selectedId: selected!.id,
+                        onSelect: (x) => setState(() => _sel = x.id),
+                      ),
+                      _SessionHeader(
+                        session: selected,
+                        app: app,
+                        onMenu: () => _sessionMenu(context, app, selected),
+                      ),
+                      Expanded(child: _StudentList(app: app, session: selected)),
                     ]),
     );
   }
@@ -194,131 +226,241 @@ class RegisterPreview extends StatelessWidget {
   }
 }
 
-class _Legend extends StatelessWidget {
-  const _Legend();
+/// Horizontal strip of session days: weekday, day number and month, with
+/// the session number. The selected day is filled.
+class _DayStrip extends StatefulWidget {
+  final List<Session> sessions;
+  final String selectedId;
+  final ValueChanged<Session> onSelect;
+  const _DayStrip({required this.sessions, required this.selectedId, required this.onSelect});
+
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-        child: Wrap(spacing: 12, runSpacing: 4, children: [
-          for (final st in AttStatus.values)
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                width: 22,
-                height: 22,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: _bg(st), borderRadius: BorderRadius.circular(6)),
-                child: Text(st.short, style: TextStyle(color: _fg(st), fontWeight: FontWeight.w700, fontSize: 12)),
-              ),
-              const SizedBox(width: 4),
-              Text(st.label, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-            ]),
-        ]),
-      );
+  State<_DayStrip> createState() => _DayStripState();
 }
 
-class _Grid extends StatelessWidget {
+class _DayStripState extends State<_DayStrip> {
+  final _selKey = GlobalKey();
+
+  void _reveal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _selKey.currentContext;
+      if (c != null && mounted) {
+        Scrollable.ensureVisible(c, alignment: 0.5, duration: const Duration(milliseconds: 200));
+      }
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DayStrip old) {
+    super.didUpdateWidget(old);
+    if (old.selectedId != widget.selectedId || old.sessions.length != widget.sessions.length) _reveal();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sessions = widget.sessions;
+    final selectedId = widget.selectedId;
+    final onSelect = widget.onSelect;
+    return SizedBox(
+      height: 92,
+      child: ListView.separated(
+        key: const ValueKey('day-strip'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        itemCount: sessions.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final x = sessions[i];
+          final on = x.id == selectedId;
+          final dp = _dateParts(x.date);
+          return InkWell(
+            key: ValueKey('day-${x.number}'),
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => onSelect(x),
+            child: Container(
+              key: on ? _selKey : null,
+              width: 70,
+              decoration: BoxDecoration(
+                color: on ? AppColors.primary : AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: on ? AppColors.primary : AppColors.border),
+              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(dp?.weekday ?? 'حصة', style: TextStyle(fontSize: 11, color: on ? Colors.white70 : AppColors.muted)),
+                Text(dp?.day ?? '${x.number}',
+                    style: numStyle(size: 22, weight: FontWeight.w800, color: on ? Colors.white : null)),
+                Text(dp?.month ?? x.date, style: TextStyle(fontSize: 11, color: on ? Colors.white70 : AppColors.muted)),
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Title of the selected session with its counts and a menu.
+class _SessionHeader extends StatelessWidget {
+  final Session session;
   final AppState app;
-  final void Function(Session) onSession;
-  const _Grid({required this.app, required this.onSession});
+  final VoidCallback onMenu;
+  const _SessionHeader({required this.session, required this.app, required this.onMenu});
 
   @override
   Widget build(BuildContext context) {
     final s = app.snap;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(0, 6, 0, 24),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // Pinned name column.
-        SizedBox(
-          width: _nameW,
-          child: Column(children: [
-            Container(height: _rowH, alignment: AlignmentDirectional.centerStart,
-                padding: const EdgeInsetsDirectional.only(start: 14),
-                child: const Text('الطالب', style: TextStyle(fontSize: 12, color: AppColors.muted))),
-            for (final st in s.students)
-              Container(
-                height: _rowH,
-                alignment: AlignmentDirectional.centerStart,
-                padding: const EdgeInsetsDirectional.only(start: 14, end: 4),
-                decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border))),
-                child: Text(st.fullName, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-              ),
+    var p = 0, a = 0, e = 0;
+    for (final st in s.students) {
+      switch (Calc.statusOf(s, st.id, session.id)) {
+        case AttStatus.absent:
+          a++;
+        case AttStatus.excused:
+          e++;
+        case AttStatus.present:
+          p++;
+        default:
+      }
+    }
+    final dp = _dateParts(session.date);
+    Widget chip(String t, int n, Color c) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+          child: Text('$t $n', style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 12.5)),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 8, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+       Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('الحصة ${session.number}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            Text(dp?.full ?? session.date, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, children: [
+              chip('حاضر', p, AppColors.good),
+              chip('غائب', a, AppColors.bad),
+              chip('مبرر', e, AppColors.primary),
+            ]),
           ]),
         ),
-        Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Column(children: [
-              Row(children: [
-                for (final x in s.sessions)
-                  InkWell(
-                    onTap: () => onSession(x),
-                    child: SizedBox(
-                      width: _cellW,
-                      height: _rowH,
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Text('ح${x.number}', style: numStyle(size: 13, weight: FontWeight.w700)),
-                        Text(x.date.length >= 10 ? x.date.substring(5) : x.date,
-                            style: numStyle(size: 10, color: AppColors.muted)),
-                      ]),
-                    ),
-                  ),
-                SizedBox(
-                  width: 64,
-                  height: _rowH,
-                  child: const Center(child: Text('/2', style: TextStyle(fontSize: 12, color: AppColors.muted))),
-                ),
-              ]),
-              for (final st in s.students)
-                Container(
-                  decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border))),
-                  child: Row(children: [
-                    for (final x in s.sessions)
-                      _Cell(
-                        status: Calc.statusOf(s, st.id, x.id),
-                        onTap: () => app.cycleAttendance(st.id, x.id),
-                      ),
-                    SizedBox(
-                      width: 64,
-                      height: _rowH,
-                      child: Center(
-                        child: Text(Calc.fmt(Calc.attendancePoints(s, st.id)),
-                            style: numStyle(size: 13, weight: FontWeight.w700)),
-                      ),
-                    ),
-                  ]),
-                ),
-            ]),
+        IconButton(key: const ValueKey('session-menu'), icon: const Icon(Icons.more_vert), onPressed: onMenu),
+       ]),
+       const SizedBox(height: 10),
+       Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: OutlinedButton.icon(
+          key: const ValueKey('mark-all'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.good,
+            side: const BorderSide(color: AppColors.good),
+            minimumSize: const Size.fromHeight(42),
           ),
+          icon: const Icon(Icons.done_all, size: 20),
+          label: const Text('تحديد الكل حاضر', style: TextStyle(fontWeight: FontWeight.w700)),
+          onPressed: () => app.store.setAllPresent(session.id, app.students.map((e) => e.id).toList()),
         ),
+       ),
       ]),
     );
   }
 }
 
-class _Cell extends StatelessWidget {
-  final AttStatus status;
-  final VoidCallback onTap;
-  const _Cell({required this.status, required this.onTap});
+class _StudentList extends StatelessWidget {
+  final AppState app;
+  final Session session;
+  const _StudentList({required this.app, required this.session});
+
+  Future<void> _pick(BuildContext context, Student st, AttStatus cur) async {
+    final r = await showModalBottomSheet<AttStatus>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(st.fullName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            Text('الحصة ${session.number}', style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+            const SizedBox(height: 12),
+            for (final o in const [AttStatus.present, AttStatus.absent, AttStatus.excused])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: InkWell(
+                  key: ValueKey('opt-${o.name}'),
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => Navigator.pop(c, o),
+                  child: Container(
+                    height: 50,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: _bg(o),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: o == cur ? _fg(o) : Colors.transparent, width: 1.6),
+                    ),
+                    child: Row(children: [
+                      Icon(_icon(o), color: _fg(o)),
+                      const SizedBox(width: 10),
+                      Text(_name(o), style: TextStyle(color: _fg(o), fontWeight: FontWeight.w800, fontSize: 16)),
+                      const Spacer(),
+                      if (o == cur) Icon(Icons.check_circle, color: _fg(o)),
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (r != null && r != cur) await app.store.setAttendance(st.id, session.id, r);
+  }
 
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: _cellW,
-          height: _rowH,
-          child: Center(
-            child: Semantics(
-              label: status.label,
-              child: Container(
-                width: 36,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: _bg(status), borderRadius: BorderRadius.circular(8)),
-                child: Text(status.short,
-                    style: TextStyle(color: _fg(status), fontWeight: FontWeight.w700, fontSize: 14)),
-              ),
+  Widget build(BuildContext context) {
+    final s = app.snap;
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
+      itemCount: s.students.length,
+      separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.border),
+      itemBuilder: (_, i) {
+        final st = s.students[i];
+        final cur = Calc.statusOf(s, st.id, session.id);
+        final abs = Calc.count(s, st.id, AttStatus.absent);
+        return ListTile(
+          key: ValueKey('stu-${st.id}'),
+          title: Text(st.fullName, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+          subtitle: abs > 0 ? Text('غيابات: $abs', style: const TextStyle(fontSize: 12, color: AppColors.muted)) : null,
+          trailing: InkWell(
+            key: ValueKey('status-${st.id}'),
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => _pick(context, st, cur),
+            child: Container(
+              width: 96,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: _bg(cur), borderRadius: BorderRadius.circular(10)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(_name(cur), style: TextStyle(color: _fg(cur), fontWeight: FontWeight.w800, fontSize: 13.5)),
+                Icon(Icons.expand_more, size: 18, color: _fg(cur)),
+              ]),
             ),
           ),
-        ),
-      );
+        );
+      },
+    );
+  }
 }
+
+String _name(AttStatus s) => s.label;
+
+IconData _icon(AttStatus s) => switch (s) {
+      AttStatus.present => Icons.check_circle_outline,
+      AttStatus.absent => Icons.cancel_outlined,
+      AttStatus.excused => Icons.description_outlined,
+      AttStatus.late => Icons.schedule,
+      AttStatus.dropped => Icons.person_off_outlined,
+    };

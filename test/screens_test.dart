@@ -258,13 +258,34 @@ void main() {
     expect(find.text('تم حفظ الطالب'), findsOneWidget);
   });
 
-  testWidgets('attendance grid taps cycle status', (t) async {
+  testWidgets('attendance: day strip, status button opens a sheet with choices', (t) async {
     final app = (await t.runAsync(seeded))!;
     await pumpShell(t, app, 2);
-    await t.tap(find.byType(InkWell).at(10));
-    await t.pump(const Duration(milliseconds: 50));
-    expect(app.snap.attendance.isNotEmpty, isTrue);
+    final st = app.snap.students.first;
+    final sess = [...app.snap.sessions]..sort((a, b) => a.number.compareTo(b.number));
+    expect(find.byKey(const ValueKey('day-strip')), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 400));
     await shot(t, '04_attendance');
+    await t.tap(find.byKey(ValueKey('status-${st.id}')));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('حاضر'), findsWidgets);
+    expect(find.text('غائب'), findsWidgets);
+    expect(find.byKey(const ValueKey('opt-late')), findsNothing);
+    expect(find.byKey(const ValueKey('opt-dropped')), findsNothing);
+    expect(find.text('مبرر'), findsWidgets);
+    await shot(t, '04b_attendance_sheet');
+    await t.tap(find.byKey(const ValueKey('opt-excused')));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(app.snap.attendance[st.id]![sess.last.id], AttStatus.excused);
+    await t.tap(find.byKey(const ValueKey('mark-all')));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(app.snap.attendance[st.id]![sess.last.id], AttStatus.present);
+    // Another day from the strip.
+    await t.tap(find.byKey(ValueKey('day-${sess[sess.length - 2].number}')));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('الحصة ${sess[sess.length - 2].number}'), findsOneWidget);
   });
 
   testWidgets('attendance register Excel import: parse, preview, apply', (t) async {
