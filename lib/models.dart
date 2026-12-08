@@ -199,6 +199,7 @@ class Research {
   final ResStatus status;
   final double? mark; // out of 6
   final bool notified; // title sent to the student's portal
+  final List<double?> scores; // rubric points, one per criterion; empty = not graded by rubric
 
   const Research({
     required this.id,
@@ -209,6 +210,7 @@ class Research {
     this.status = ResStatus.notStarted,
     this.mark,
     this.notified = false,
+    this.scores = const [],
   });
 
   Research copyWith({
@@ -219,6 +221,7 @@ class Research {
     ResStatus? status,
     Object? mark = _keep,
     bool? notified,
+    List<double?>? scores,
   }) =>
       Research(
         id: id,
@@ -229,11 +232,13 @@ class Research {
         status: status ?? this.status,
         mark: identical(mark, _keep) ? this.mark : mark as double?,
         notified: notified ?? this.notified,
+        scores: scores ?? this.scores,
       );
 
   static const Object _keep = Object();
 
   Map<String, dynamic> toMap() => {
+        'scores': scores,
         'id': id,
         'title': title,
         'group': group,
@@ -255,8 +260,30 @@ class Research {
         status: ResStatusX.parse((m['status'] ?? '').toString()),
         mark: (m['mark'] as num?)?.toDouble(),
         notified: m['notified'] == true,
+        scores: ((m['scores'] as List?) ?? const []).map((e) => (e as num?)?.toDouble()).toList(),
       );
 }
+
+/// One research grading criterion. Each is worth [kRubricPoints].
+class RubricItem {
+  final String title;
+  final String desc;
+  const RubricItem(this.title, this.desc);
+  Map<String, dynamic> toMap() => {'t': title, 'd': desc};
+  factory RubricItem.fromMap(Map<String, dynamic> m) =>
+      RubricItem((m['t'] ?? '').toString(), (m['d'] ?? '').toString());
+}
+
+const double kRubricPoints = 1;
+
+const List<RubricItem> kDefaultRubric = [
+  RubricItem('فهم الموضوع وصياغة المقدمة', 'وضوح الفكرة العامة وتحديد الإشكالية البسيطة.'),
+  RubricItem('هيكلة خطة البحث وتوازنها', 'تقسيم منطقي ومتوازن للمباحث والمطالب.'),
+  RubricItem('القدرة على التلخيص وإعادة الصياغة', 'استيعاب المعلومات وتقديمها بأسلوب الطالب الخاص.'),
+  RubricItem('تنوع المصادر والمراجع', 'الاعتماد على مراجع علمية موثوقة ومناسبة للموضوع.'),
+  RubricItem('تطبيق قواعد التهميش والتوثيق', 'الالتزام بالأمانة العلمية وتوثيق الاقتباسات والمراجع.'),
+  RubricItem('سلامة اللغة والتنظيم الشكلي', 'خلو البحث من الأخطاء اللغوية واحترام التنسيق العام.'),
+];
 
 /// Maximum size of a research PDF, in megabytes.
 const int kMaxPdfMb = 10;
@@ -298,6 +325,7 @@ class Course {
   final List<Research> researches;
   final List<String> researchTitles;
   final String portalCode;
+  final List<RubricItem> rubric;
 
   const Course({
     this.name = 'اسم المقياس',
@@ -314,6 +342,7 @@ class Course {
     this.researches = const [],
     this.researchTitles = const [],
     this.portalCode = '',
+    this.rubric = kDefaultRubric,
   });
 
   Course copyWith({
@@ -331,6 +360,7 @@ class Course {
     List<Research>? researches,
     List<String>? researchTitles,
     String? portalCode,
+    List<RubricItem>? rubric,
   }) =>
       Course(
         name: name ?? this.name,
@@ -347,9 +377,11 @@ class Course {
         researches: researches ?? this.researches,
         researchTitles: researchTitles ?? this.researchTitles,
         portalCode: portalCode ?? this.portalCode,
+        rubric: rubric ?? this.rubric,
       );
 
   Map<String, dynamic> toMap() => {
+        'rubric': rubric.map((r) => r.toMap()).toList(),
         'name': name,
         'level': level,
         'specialty': specialty,
@@ -389,6 +421,9 @@ class Course {
             .map((e) => e.toString())
             .toList(),
         portalCode: (m['portalCode'] ?? '').toString(),
+        rubric: (m['rubric'] as List?) == null || (m['rubric'] as List).length != kDefaultRubric.length
+            ? kDefaultRubric
+            : (m['rubric'] as List).map((e) => RubricItem.fromMap(Map<String, dynamic>.from(e as Map))).toList(),
       );
 }
 

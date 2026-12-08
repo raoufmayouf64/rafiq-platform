@@ -7,6 +7,7 @@ import '../excel_io.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'rubric.dart';
 import 'submissions.dart';
 
 const kBrandGradient = LinearGradient(
@@ -301,6 +302,8 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
           Wrap(spacing: 8, runSpacing: 8, children: [
             _action(const ValueKey('act-titles'), Icons.list_alt_outlined, 'عناوين البحوث',
                 () => _titles(app)),
+            _action(const ValueKey('act-rubric'), Icons.rule_outlined, 'معايير التقييم',
+                () => showRubricEditSheet(context, app)),
             _action(const ValueKey('act-subs'), Icons.picture_as_pdf_outlined, 'تسليمات PDF',
                 () => pushApp(context, const SubmissionsScreen())),
             _action(const ValueKey('act-distribute'), Icons.auto_awesome_outlined, 'توزيع تلقائي',
@@ -404,15 +407,7 @@ class _ResearchRowState extends State<_ResearchRow> {
       toast(context, 'العلامة بين 0 و 6');
       return;
     }
-    final r = widget.research;
-    final updated = r.copyWith(mark: v, status: v != null ? ResStatus.graded : r.status);
-    app.store.saveCourse(app.course.copyWith(researches: [
-      for (final x in app.course.researches) x.id == r.id ? updated : x
-    ]));
-    for (final sid in r.studentIds) {
-      final g = app.snap.grades[sid] ?? const ManualGrades();
-      app.store.saveGrades(sid, g.copyWith(research: v));
-    }
+    applyResearchMark(app, widget.research, v);
     toast(context, v == null ? 'تم مسح العلامة' : 'تم حفظ العلامة وتمريرها إلى النقاط');
   }
 
@@ -522,6 +517,13 @@ class _ResearchRowState extends State<_ResearchRow> {
                   ),
               ]),
               const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: ValueKey('rubric-${r.id}'),
+                onPressed: () => showRubricGradeSheet(context, app, r),
+                icon: const Icon(Icons.rule_outlined, size: 18),
+                label: Text(rubricTotal(r.scores) == null ? 'تقييم بالمعايير' : 'تقييم بالمعايير (${Calc.fmt(rubricTotal(r.scores))} / 6)'),
+              ),
+              const SizedBox(height: 8),
               Row(children: [
                 SizedBox(
                   width: 104,

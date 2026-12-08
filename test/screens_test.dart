@@ -103,6 +103,8 @@ Future<AppState> seeded() async {
   return app;
 }
 
+FilledButton tester(WidgetTester t, Key k) => t.widget<FilledButton>(find.byKey(k));
+
 void main() {
   emptyCatalogTests();
   cardShotTests();
@@ -490,6 +492,46 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('العلامة بين 0 و 6'), findsOneWidget);
     expect(app.course.researches.firstWhere((x) => x.id == 'r2').mark, 5.0);
+
+    // Rubric: six criteria, 1 point each; the total becomes the research mark.
+    await t.ensureVisible(find.byKey(const ValueKey('rubric-r2')));
+    await t.tap(find.byKey(const ValueKey('rubric-r2')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rb-save')), findsOneWidget);
+    expect(tester(t, const ValueKey('rb-save')).onPressed, isNull);
+    for (final c in ['rb-0-1', 'rb-1-1', 'rb-2-1', 'rb-3-1', 'rb-4-0.5', 'rb-5-0']) {
+      await t.ensureVisible(find.byKey(ValueKey(c)));
+      await t.tap(find.byKey(ValueKey(c)));
+      await t.pump();
+    }
+    expect(find.text('المجموع: 4.5 / 6'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('rb-save')));
+    await settle(t);
+    final r2b = app.course.researches.firstWhere((x) => x.id == 'r2');
+    expect(r2b.mark, 4.5);
+    expect(r2b.scores, [1.0, 1.0, 1.0, 1.0, 0.5, 0.0]);
+    expect(app.snap.grades[solo.id]!.research, 4.5);
+    final rec = portalRecord(app.snap, solo);
+    expect(((rec['researchInfo'] as Map)['rubric'] as List).length, 6);
+    // A different manual mark clears the stale breakdown.
+    await t.enterText(find.byKey(const ValueKey('mark-r2')), '3');
+    await t.tap(find.byKey(const ValueKey('save-mark-r2')));
+    await settle(t);
+    expect(app.course.researches.firstWhere((x) => x.id == 'r2').scores, isEmpty);
+    expect(app.snap.grades[solo.id]!.research, 3.0);
+    // Edit the criteria wording.
+    await t.ensureVisible(find.byKey(const ValueKey('act-rubric')));
+    await t.tap(find.byKey(const ValueKey('act-rubric')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('rt-0')), 'معيار معدل');
+    await t.tap(find.byKey(const ValueKey('rt-save')));
+    await settle(t);
+    expect(app.course.rubric[0].title, 'معيار معدل');
+    expect(app.course.rubric.length, 6);
+    // Put the mark back for the rest of the flow.
+    await t.enterText(find.byKey(const ValueKey('mark-r2')), '5');
+    await t.tap(find.byKey(const ValueKey('save-mark-r2')));
+    await settle(t);
 
     // Status chip tap.
     await t.tap(find.byKey(const ValueKey('st-r2-submitted')));

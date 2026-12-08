@@ -330,6 +330,20 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
           uploading: uploading,
           onPick: widget.code == null ? null : _pick,
         ),
+      if (((r['researchInfo'] as Map?)?['rubric'] as List?) != null)
+        Panel(
+          title: 'معايير تقييم بحثك',
+          child: Column(children: [
+            for (final c in ((r['researchInfo'] as Map)['rubric'] as List))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(children: [
+                  Expanded(child: Text('${(c as Map)['t'] ?? ''}')),
+                  Text('${Calc.fmt((c['s'] as num?)?.toDouble())} / 1', style: numStyle(size: 15, weight: FontWeight.w700)),
+                ]),
+              ),
+          ]),
+        ),
       Panel(
         title: 'النقاط',
         child: Column(children: [
