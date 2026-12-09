@@ -57,9 +57,22 @@ class _RequestsScreenState extends State<RequestsScreen> {
       final c = app.course;
       final list = [...app.students];
       var st = _record(app, r);
+      if (st != null &&
+          r.group.trim().isNotEmpty &&
+          Student.groupKey(st.group) != Student.groupKey(r.group)) {
+        // His row may already carry attendance and grades: never move him to
+        // another group behind the teacher's back. Say what differs and stop.
+        if (mounted) {
+          toast(
+              context,
+              'فوج ${st.fullName} في قائمتك «${st.group.isEmpty ? 'بلا فوج' : st.group}» وفي حسابه «${r.group}». '
+              'صحّح فوجه في «الطلبة» أو اطلب منه تصحيح حسابه، ثم أعد الموافقة. لم يُقبل ولم يتغير شيء.');
+        }
+        return;
+      }
       if (st == null) {
-        // A student the teacher never registered: he joins with the portal
-        // code, so his own profile fills the row.
+        // A student the teacher never registered: he joins by himself, so his
+        // own profile fills the row.
         final parts = r.name.trim().split(RegExp(r'\s+'));
         st = Student(
           id: '',
@@ -71,23 +84,6 @@ class _RequestsScreenState extends State<RequestsScreen> {
           year: c.level,
         );
         await app.store.saveStudent(st);
-        list.add(st);
-      } else if (Student.groupKey(st.group) != Student.groupKey(r.group)) {
-        // His own group is the one his account carries; the claim is checked
-        // against it, so the list follows the student here.
-        st = Student(
-          id: st.id,
-          regNo: st.regNo,
-          firstName: st.firstName,
-          lastName: st.lastName,
-          group: r.group.trim(),
-          specialty: st.specialty,
-          year: st.year,
-          email: st.email,
-          phone: st.phone,
-        );
-        await app.store.saveStudent(st);
-        list.removeWhere((x) => x.id == st!.id);
         list.add(st);
       }
       final fresh = st;
@@ -107,7 +103,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
       if (mounted) toast(context, 'تمت الموافقة');
     } catch (_) {
       if (mounted) {
-        toast(context, 'تعذرت الموافقة. تحقق من الاتصال ثم أعد المحاولة، أو أضف الطالب يدوياً في «الطلبة» بنفس رقم تسجيله وفوجه.');
+        toast(context, 'تعذرت الموافقة. تحقق من الاتصال ثم أعد المحاولة.');
       }
     } finally {
       if (mounted) setState(() => busy = false);

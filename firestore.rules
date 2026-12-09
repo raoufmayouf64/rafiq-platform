@@ -356,9 +356,14 @@ service cloud.firestore {
         let byOwner = /databases/$(database)/documents/catalog/$(owner);
         let cat = (exists(byCode) && get(byCode).data.get('ownerUid', '') == owner) ? get(byCode).data : get(byOwner).data;
         let mine = norm(acct(uid).get('specialty', ''));
+        let myYear = norm(acct(uid).get('year', ''));
         return cat.code == code
           && mine.size() > 0
-          && norm(cat.get('specialty', '')) == mine;
+          && norm(cat.get('specialty', '')) == mine
+          // The year too, so an account from another year cannot ask to join.
+          // A student who left the year empty is not blocked; the teacher still
+          // decides every request.
+          && (myYear.size() == 0 || norm(cat.get('year', '')) == myYear);
       }
 
       match /requests/{uid} {

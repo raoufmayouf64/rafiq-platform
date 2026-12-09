@@ -24,6 +24,7 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(d, 'accounts/stu6'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1', tid: 't2' });
   await setDoc(doc(d, 'accounts/stu7'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r7', gk: '1', specialty: 'Other', year: 'Y', group: '1' });  // other specialty
   await setDoc(doc(d, 'accounts/stu8'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r8', gk: '9', specialty: 'S', year: 'Y', group: '9' });      // group not published
+  await setDoc(doc(d, 'accounts/stu9'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r9', gk: '1', specialty: 'S', year: 'Z', group: '1' });      // other year
   await setDoc(doc(d, 'catalog/t1'), { module: 'M', specialty: 'S', year: 'Y', groups: ['1'], code: 'code1' });
   await setDoc(doc(d, 'portals/code2'), { ownerUid: 't2', courseName: 'c2' });
   await setDoc(doc(d, 'portals/code2/records/r1'), { firstName: 'a', gk: '1' });
@@ -187,6 +188,7 @@ test('catalog per module: keyed by code, owner tagged, joinable, not hijackable'
   // students can join the second module through its code-keyed entry
   await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code5/requests/stu1'), REQ('stu1', 'r1')));
   await assertFails(setDoc(doc(S('stu7'), 'portals/code5/requests/stu7'), REQ('stu7', 'r7'))); // other specialty
+  await assertFails(setDoc(doc(S('stu9'), 'portals/code5/requests/stu9'), REQ('stu9', 'r9'))); // other year
   // an entry tagged for another teacher does not open a portal it does not own
   await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'catalog/code9'), { module: 'X', specialty: 'S', year: 'Y', groups: ['1'], code: 'code9', ownerUid: 't2' }); await setDoc(doc(c.firestore(), 'portals/code9'), { ownerUid: 't1' }); });
   await assertFails(setDoc(doc(S('stu3'), 'portals/code9/requests/stu3'), REQ('stu3', 'r2')));
