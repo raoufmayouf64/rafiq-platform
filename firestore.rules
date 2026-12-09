@@ -20,6 +20,16 @@ service cloud.firestore {
     function short(v, n) {
       return v is string && v.size() <= n;
     }
+    // Free-typed Arabic differs by hamza form, taa marbuta, alef maqsura and
+    // spacing, so "علوم إنسانية" and "علوم انسانية" are the same specialty.
+    // Mirrors the app's Student.normKey for the letters people actually vary.
+    function norm(v) {
+      return v.lower()
+        .replace('[أإآ]', 'ا')
+        .replace('ة', 'ه')
+        .replace('ى', 'ي')
+        .replace('[ ._-]', '');
+    }
 
     // Latest published build, for the in-app update check. Read-only for
     // signed-in users; written only from the Firebase console.
@@ -200,12 +210,19 @@ service cloud.firestore {
       // only the teacher turns it into a claim. It is allowed only when the
       // student's own profile (specialty, year, group) matches the teacher's
       // published catalog entry for this portal.
+      // Only a student of the module's own specialty may ask to join it. The
+      // group and year are checked later, when the claim binds him to a record
+      // of the teacher's list: there the teacher's own data decides, so a
+      // free-typed "فوج 1" cannot lock a student out of a module he sees.
       function catalogMatches(uid) {
         let owner = get(/databases/$(database)/documents/portals/$(code)).data.ownerUid;
         let byCode = /databases/$(database)/documents/catalog/$(code);
         let byOwner = /databases/$(database)/documents/catalog/$(owner);
         let cat = (exists(byCode) && get(byCode).data.get('ownerUid', '') == owner) ? get(byCode).data : get(byOwner).data;
-        return cat.code == code;
+        let mine = norm(acct(uid).get('specialty', ''));
+        return cat.code == code
+          && mine.size() > 0
+          && norm(cat.get('specialty', '')) == mine;
       }
 
       match /requests/{uid} {

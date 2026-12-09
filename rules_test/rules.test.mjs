@@ -93,7 +93,9 @@ test('accounts: student profile no longer needs a module or teacher', async () =
 test('request: only a verified student whose specialty, year and group match the catalog', async () => {
   await assertFails(setDoc(doc(Su('stu1'), 'portals/code1/requests/stu1'), REQ('stu1', 'r1')));          // unverified
   await assertFails(setDoc(doc(S('stu7'), 'portals/code1/requests/stu7'), REQ('stu7', 'r7')));          // other specialty
-  await assertFails(setDoc(doc(S('stu8'), 'portals/code1/requests/stu8'), REQ('stu8', 'r8')));          // group not published
+  // his group is not published, but the group is checked when the claim binds
+  // him to a record of the teacher's list, not at request time
+  await assertSucceeds(setDoc(doc(S('stu8'), 'portals/code1/requests/stu8'), REQ('stu8', 'r8')));
   await assertFails(setDoc(doc(S('stu3'), 'portals/code1/requests/stu3'), REQ('stu3', 'r1')));          // bac differs from profile
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/requests/stu3'), REQ('stu3', 'r2')));          // someone else's uid
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/requests/stu1'), REQ('stu1', 'r1', { extra: 1 })));
@@ -349,5 +351,20 @@ test('an unverified student cannot ask to join a module', async () => {
     await setDoc(doc(c.firestore(), 'accounts/nv4'), { role: 'student', first: 'a', last: 'b', bac: 'r1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
   });
   await assertFails(setDoc(doc(S('nv4'), 'portals/code1/requests/nv4'), REQ('nv4', 'r1')));
-  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/requests/stu1'), REQ('stu1', 'r1')));
+  await assertSucceeds(setDoc(doc(S('stu6'), 'portals/code1/requests/stu6'), REQ('stu6', 'r1')));
+});
+
+test('specialty: the same field written differently still matches, another field does not', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, 'portals/codeS'), { ownerUid: 't1' });
+    await setDoc(doc(d, 'catalog/codeS'), { module: 'M', specialty: 'علوم إنسانية واجتماعية', year: 'Y', groups: ['1'], code: 'codeS', ownerUid: 't1' });
+    await setDoc(doc(d, 'accounts/sp1'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r1', gk: '1', specialty: 'علوم انسانية واجتماعية', year: 'Y', group: '1' });
+    await setDoc(doc(d, 'accounts/sp2'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r1', gk: '1', specialty: 'علوم الطبيعة', year: 'Y', group: '1' });
+    await setDoc(doc(d, 'accounts/sp3'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r1', gk: '1', specialty: '', year: 'Y', group: '1' });
+  });
+  // hamza and spacing differ from the published entry, same field
+  await assertSucceeds(setDoc(doc(S('sp1'), 'portals/codeS/requests/sp1'), REQ('sp1', 'r1')));
+  await assertFails(setDoc(doc(S('sp2'), 'portals/codeS/requests/sp2'), REQ('sp2', 'r1')));   // another field
+  await assertFails(setDoc(doc(S('sp3'), 'portals/codeS/requests/sp3'), REQ('sp3', 'r1')));   // no field at all
 });
