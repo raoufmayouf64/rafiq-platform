@@ -23,7 +23,7 @@ class ModuleRow extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-                color: current ? AppColors.primary.withValues(alpha: 0.08) : Colors.white,
+                color: current ? AppColors.primary.withValues(alpha: 0.08) : AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: current ? AppColors.primary : AppColors.border)),
             child: Row(children: [
@@ -32,7 +32,7 @@ class ModuleRow extends StatelessWidget {
               Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(m.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: current ? AppColors.primary : AppColors.text)),
-                Text('${m.subtitle.isEmpty ? '' : '${m.subtitle} · '}${m.students} طالب', style: const TextStyle(color: AppColors.muted, fontSize: 11.5)),
+                Text('${m.subtitle.isEmpty ? '' : '${m.subtitle} · '}${m.students} طالب', style: TextStyle(color: AppColors.muted, fontSize: 11.5)),
               ])),
             ]),
           ),
@@ -74,16 +74,16 @@ class _ModulePillState extends State<ModulePill> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
           child: Row(children: [
-            const Icon(Icons.menu_book_outlined, color: AppColors.primary, size: 20),
+            Icon(Icons.menu_book_outlined, color: AppColors.primary, size: 20),
             const SizedBox(width: 8),
-            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: 14))),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: 14))),
             Icon(open ? Icons.expand_less : Icons.unfold_more, color: AppColors.primary),
           ]),
         ),
       ),
       if (open) ...[
         const SizedBox(height: 10),
-        const Padding(padding: EdgeInsets.only(bottom: 6), child: Text('اختر المقياس', style: TextStyle(color: AppColors.muted, fontSize: 11.5, fontWeight: FontWeight.w700))),
+        Padding(padding: EdgeInsets.only(bottom: 6), child: Text('اختر المقياس', style: TextStyle(color: AppColors.muted, fontSize: 11.5, fontWeight: FontWeight.w700))),
         FutureBuilder<List<ModuleInfo>>(
           future: list,
           builder: (c, snap) {
@@ -91,7 +91,7 @@ class _ModulePillState extends State<ModulePill> {
               return const Padding(padding: EdgeInsets.all(12), child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))));
             }
             if (snap.hasError) {
-              return const Padding(padding: EdgeInsets.all(8), child: Text('تعذّر تحميل المقاييس. تأكد من الاتصال.', style: TextStyle(color: AppColors.muted, fontSize: 12)));
+              return Padding(padding: EdgeInsets.all(8), child: Text('تعذّر تحميل المقاييس. تأكد من الاتصال.', style: TextStyle(color: AppColors.muted, fontSize: 12)));
             }
             return Column(children: [
               for (final m in snap.data!)
@@ -157,7 +157,7 @@ class _AddModuleSheetState extends State<AddModuleSheet> {
   InputDecoration _dec(String l) => InputDecoration(
       labelText: l,
       filled: true,
-      fillColor: const Color(0xFFF6F9FB),
+      fillColor: AppColors.soft,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none));
 
   Future<void> _save() async {
@@ -196,7 +196,7 @@ class _AddModuleSheetState extends State<AddModuleSheet> {
               child: Text(busy ? 'جارٍ الإضافة...' : 'إضافة وفتحه'),
             ),
             const SizedBox(height: 6),
-            const Text('بعدها تضيف طلبته وتنشره بنفس طريقة المقياس الأول.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            Text('بعدها تضيف طلبته وتنشره بنفس طريقة المقياس الأول.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 12)),
           ]),
         ),
       );
@@ -236,7 +236,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
               style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
             ),
             const SizedBox(height: 10),
-            const Text('لكل مقياس طلبته وحضوره ونقاطه وبحوثه ورمز بوابته. التبديل لا يحذف شيئاً.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            Text('لكل مقياس طلبته وحضوره ونقاطه وبحوثه ورمز بوابته. التبديل لا يحذف شيئاً.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 12)),
           ]);
         },
       ),
@@ -258,15 +258,15 @@ class _ModulesScreenState extends State<ModulesScreen> {
                 decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
                 child: const Text('المقياس الحالي', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700))),
         ]),
-        if (m.subtitle.isNotEmpty) ...[const SizedBox(height: 4), Text(m.subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12.5))],
+        if (m.subtitle.isNotEmpty) ...[const SizedBox(height: 4), Text(m.subtitle, style: TextStyle(color: AppColors.muted, fontSize: 12.5))],
         const SizedBox(height: 10),
         Row(children: [
-          const Icon(Icons.groups_outlined, size: 18, color: AppColors.muted),
+          Icon(Icons.groups_outlined, size: 18, color: AppColors.muted),
           const SizedBox(width: 4),
           Text('${m.students} طالب', style: const TextStyle(fontSize: 12.5)),
           if (m.code.isNotEmpty) ...[
             const SizedBox(width: 16),
-            const Icon(Icons.vpn_key_outlined, size: 18, color: AppColors.muted),
+            Icon(Icons.vpn_key_outlined, size: 18, color: AppColors.muted),
             const SizedBox(width: 4),
             Text(m.code, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
           ],

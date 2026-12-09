@@ -290,10 +290,10 @@ class _StudentsScreenState extends State<StudentsScreen> {
                               style: numStyle(size: 13, color: AppColors.muted),
                             ),
                             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                              const Icon(Icons.edit_outlined, size: 18, color: AppColors.muted),
+                              Icon(Icons.edit_outlined, size: 18, color: AppColors.muted),
                               IconButton(
                                 tooltip: 'حذف الطالب',
-                                icon: const Icon(Icons.delete_outline, size: 22, color: AppColors.bad),
+                                icon: Icon(Icons.delete_outline, size: 22, color: AppColors.bad),
                                 onPressed: () => _confirmDelete(context, app, s),
                               ),
                             ]),

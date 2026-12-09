@@ -92,7 +92,7 @@ String fmtDueShort(String d) {
 }
 
 BoxDecoration softCard({double radius = 18}) => BoxDecoration(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(radius),
       boxShadow: [
         BoxShadow(
@@ -155,7 +155,7 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
             const Text('عناوين البحوث (12 عنوان)',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            const Text('اكتب العناوين مرة واحدة، وتُوزَّع تلقائياً على كل أفواجك.',
+            Text('اكتب العناوين مرة واحدة، وتُوزَّع تلقائياً على كل أفواجك.',
                 style: TextStyle(color: AppColors.muted, fontSize: 13)),
             const SizedBox(height: 10),
             Flexible(
@@ -236,21 +236,21 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
             padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text('إرسال إشعار بالعناوين', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text('يظهر لكل طالب عنوان بحثه في بوابته.',
                 style: TextStyle(color: AppColors.muted, fontSize: 13)),
           ),
           ListTile(
             key: const ValueKey('notify-all'),
-            leading: const Icon(Icons.send_outlined, color: AppColors.primary),
+            leading: Icon(Icons.send_outlined, color: AppColors.primary),
             title: Text('كل الأفواج (${withTeam.length} بحث)'),
             onTap: () => Navigator.pop(ctx, '*'),
           ),
           for (final g in groups)
             ListTile(
               key: ValueKey('notify-$g'),
-              leading: const Icon(Icons.groups_outlined, color: AppColors.primary),
+              leading: Icon(Icons.groups_outlined, color: AppColors.primary),
               title: Text('$g (${withTeam.where((r) => r.group == g).length} بحث)'),
               onTap: () => Navigator.pop(ctx, g),
             ),
@@ -310,7 +310,7 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
     final progress = rs.isEmpty ? 0.0 : done / rs.length;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F9FB),
+      backgroundColor: AppColors.soft,
       appBar: AppBar(
         title: const Text('إدارة البحوث'),
         actions: [
@@ -410,7 +410,7 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
                 Text(g, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 const SizedBox(width: 8),
                 Text('${rs.where((r) => r.group.trim() == g).length}',
-                    style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                    style: TextStyle(color: AppColors.muted, fontSize: 13)),
               ]),
             ),
             for (final r in rs.where((r) => r.group.trim() == g))
@@ -447,9 +447,9 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
         icon: Icon(icon, size: 18),
         label: Text(label),
         style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
+          backgroundColor: AppColors.surface,
           foregroundColor: AppColors.primary,
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: AppColors.border),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         ),
@@ -544,12 +544,12 @@ class _ResearchRowState extends State<_ResearchRow> {
                       if (team.isNotEmpty) team.length == 1 ? team.first : 'فريق من ${team.length}',
                       if (r.due.isNotEmpty) 'التسليم ${fmtDueShort(r.due)}',
                     ].join(' · '),
-                    style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+                    style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                   ),
                 ]),
               ),
               if (r.notified)
-                const Padding(
+                Padding(
                   padding: EdgeInsetsDirectional.only(end: 6),
                   child: Icon(Icons.mark_email_read_outlined, size: 18, color: AppColors.good),
                 ),
@@ -560,7 +560,7 @@ class _ResearchRowState extends State<_ResearchRow> {
           ),
         ),
         if (open) ...[
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: AppColors.border),
           Padding(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -568,9 +568,9 @@ class _ResearchRowState extends State<_ResearchRow> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text('الفريق: ${team.join('، ')}',
-                      style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                      style: TextStyle(color: AppColors.muted, fontSize: 13)),
                 ),
-                            const Text('الحالة',
+                            Text('الحالة',
                   style: TextStyle(fontSize: 12.5, color: AppColors.muted, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
@@ -581,7 +581,7 @@ class _ResearchRowState extends State<_ResearchRow> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                       decoration: BoxDecoration(
-                        color: s == r.status ? statusColorOf(s).withValues(alpha: 0.12) : Colors.white,
+                        color: s == r.status ? statusColorOf(s).withValues(alpha: 0.12) : AppColors.surface,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: s == r.status ? statusColorOf(s) : AppColors.border),
                       ),
@@ -611,7 +611,7 @@ class _ResearchRowState extends State<_ResearchRow> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text('يحتاج مراجعة: تقييم بنصف نقطة من نسخة سابقة. العلامة الحالية لم تتغير.',
-                      key: ValueKey('review-${r.id}'), style: const TextStyle(color: AppColors.warn, fontSize: 13)),
+                      key: ValueKey('review-${r.id}'), style: TextStyle(color: AppColors.warn, fontSize: 13)),
                 ),
               const SizedBox(height: 8),
               Row(children: [
@@ -626,7 +626,7 @@ class _ResearchRowState extends State<_ResearchRow> {
                       suffixText: '/6',
                       isDense: true,
                       filled: true,
-                      fillColor: const Color(0xFFF6F9FB),
+                      fillColor: AppColors.soft,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     ),
                   ),
@@ -650,7 +650,7 @@ class _ResearchRowState extends State<_ResearchRow> {
                 IconButton(
                     tooltip: 'حذف',
                     onPressed: () => _delete(app),
-                    icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.bad)),
+                    icon: Icon(Icons.delete_outline, size: 20, color: AppColors.bad)),
               ]),
             ]),
           ),
@@ -726,7 +726,7 @@ Future<void> _editResearch(BuildContext context, AppState app, List<String> grou
                             fontWeight: FontWeight.w600)),
                   ),
                   if (teamStudents.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
                       child: Text('لا يوجد طلبة في هذا الفوج',
                           style: TextStyle(

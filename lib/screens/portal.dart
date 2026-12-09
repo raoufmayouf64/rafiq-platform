@@ -8,10 +8,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth_service.dart';
 import '../calc.dart';
+import '../chat.dart';
 import '../models.dart';
 import '../pdf_service.dart';
 import '../theme.dart';
+import 'chat_screens.dart';
 import 'more.dart' show StudentSettingsScreen;
+import 'qr_screens.dart';
 import '../widgets.dart';
 import 'research_mgmt.dart' show softCard, kBrandGradient;
 
@@ -197,6 +200,23 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
   PortalData? data;
   Submission? submission;
   bool uploading = false;
+  bool chatUnreadNow = false;
+  String chatLast = '';
+
+  Future<void> _loadChat() async {
+    final c = widget.code, r = widget.regNo;
+    if (c == null || r == null) return;
+    try {
+      final t = await chatSource.thread(c, r.trim());
+      final seen = await chatSeenAt(c, r.trim());
+      if (mounted) {
+        setState(() {
+          chatLast = t?.lastText ?? '';
+          chatUnreadNow = chatUnread(t, seen, asTeacher: false);
+        });
+      }
+    } catch (_) {}
+  }
 
   Future<void> _loadSubmission() async {
     final c = widget.code, r = widget.regNo;
@@ -268,7 +288,10 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         data = d;
         if (d == null) error = 'لم نجد هذا الرقم. تحقق من الرمز ورقم التسجيل.';
       });
-      if (d != null) _loadSubmission();
+      if (d != null) {
+        _loadSubmission();
+        _loadChat();
+      }
     } on PortalDenied {
       setState(() => error = 'لم يوافق الأستاذ على طلبك بعد.');
     } catch (_) {
@@ -310,7 +333,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         if (error != null)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Text(error!, style: const TextStyle(color: AppColors.bad)),
+            child: Text(error!, style: TextStyle(color: AppColors.bad)),
           ),
         const SizedBox(height: 16),
         FilledButton(onPressed: loading ? null : _go, child: Text(loading ? '...' : 'عرض نتائجي')),
@@ -353,7 +376,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
             if ('${(r['prof'] as Map)['name'] ?? ''}'.isNotEmpty)
               Text('${(r['prof'] as Map)['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             if ('${(r['prof'] as Map)['title'] ?? ''}'.isNotEmpty)
-              Text('${(r['prof'] as Map)['title']}', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+              Text('${(r['prof'] as Map)['title']}', style: TextStyle(color: AppColors.muted, fontSize: 13)),
             if ('${(r['prof'] as Map)['bio'] ?? ''}'.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text('${(r['prof'] as Map)['bio']}'),
@@ -387,6 +410,38 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
               ),
           ]),
         ),
+      if (widget.code != null && widget.regNo != null)
+        Panel(
+          title: 'التواصل والحضور',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            OutlinedButton.icon(
+              key: const ValueKey('ask-teacher'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+              icon: Badge(isLabelVisible: chatUnreadNow, smallSize: 9, child: const Icon(Icons.forum_outlined)),
+              label: Text(chatUnreadNow ? 'رد جديد من الأستاذ' : 'اسأل الأستاذ', style: const TextStyle(fontWeight: FontWeight.w700)),
+              onPressed: () async {
+                final first = '${r['firstName'] ?? ''}'.trim();
+                await Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => ChatScreen(code: widget.code!, reg: widget.regNo!.trim(), title: 'الأستاذ', studentName: first, asTeacher: false)));
+                _loadChat();
+              },
+            ),
+            if (chatLast.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(chatLast, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              key: const ValueKey('scan-qr'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+              icon: const Icon(Icons.qr_code_scanner),
+              label: const Text('مسح رمز الحضور', style: TextStyle(fontWeight: FontWeight.w700)),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => ScanScreen(code: widget.code!, reg: widget.regNo!.trim(), uid: FirebaseAuth.instance.currentUser?.uid ?? ''))),
+            ),
+          ]),
+        ),
       Panel(
         title: 'النقاط',
         child: Column(children: [
@@ -418,7 +473,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       Panel(
         title: 'الإعلانات',
         child: d.announcements.isEmpty
-            ? const Text('لا توجد إعلانات', style: TextStyle(color: AppColors.muted))
+            ? Text('لا توجد إعلانات', style: TextStyle(color: AppColors.muted))
             : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 for (final a in d.announcements.take(5))
                   Padding(
@@ -557,7 +612,7 @@ class _StudentHomeState extends State<StudentHome> {
                   _empty(Icons.menu_book_outlined, 'لا توجد مقاييس منشورة بعد. ينشرها الأستاذ من حسابه.')
                 else ...[
                   if (!snap.data!.any((m) => m.matched || m.state != CardState.none))
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(bottom: 12),
                       child: Text('لم نجد مقياساً يطابق ما كتبته. اختر المقياس واضغط «طلب الانضمام» ليصل طلبك إلى الأستاذ.',
                           style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
@@ -587,7 +642,7 @@ class _StudentHomeState extends State<StudentHome> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.border))),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.border))),
             child: Row(children: [
               Container(
                 width: 56,
@@ -643,14 +698,14 @@ class _StudentHomeState extends State<StudentHome> {
     Widget chip(String t) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
           decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(20)),
-          child: Text(t, style: const TextStyle(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w700)),
+          child: Text(t, style: TextStyle(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w700)),
         );
     // Same identity as the teacher drawer header: white card, gradient circle
     // with the initial, primary-blue accents.
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 8, 16, 16),
-      decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: AppColors.border))),
+      decoration: BoxDecoration(color: AppColors.surface, border: Border(bottom: BorderSide(color: AppColors.border))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           IconButton(
@@ -698,7 +753,7 @@ class _StudentHomeState extends State<StudentHome> {
         child: Column(children: [
           Icon(icon, size: 40, color: AppColors.muted),
           const SizedBox(height: 10),
-          Text(text, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+          Text(text, textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
         ]),
       );
 
@@ -725,7 +780,7 @@ class _StudentHomeState extends State<StudentHome> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-                    child: const Icon(Icons.menu_book_rounded, color: AppColors.primary),
+                    child: Icon(Icons.menu_book_rounded, color: AppColors.primary),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -735,9 +790,9 @@ class _StudentHomeState extends State<StudentHome> {
                 if (m.state == CardState.approved && m.prof.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Row(children: [
-                    const Icon(Icons.person_outline_rounded, size: 15, color: AppColors.muted),
+                    Icon(Icons.person_outline_rounded, size: 15, color: AppColors.muted),
                     const SizedBox(width: 5),
-                    Expanded(child: Text(m.prof, key: ValueKey('prof-line-${m.entry.code}'), style: const TextStyle(color: AppColors.muted, fontSize: 13))),
+                    Expanded(child: Text(m.prof, key: ValueKey('prof-line-${m.entry.code}'), style: TextStyle(color: AppColors.muted, fontSize: 13))),
                   ]),
                 ],
                 const SizedBox(height: 12),
@@ -773,7 +828,7 @@ class _StudentHomeState extends State<StudentHome> {
                   }),
                 ],
                 if (m.state == CardState.pending)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 10),
                     child: Text('وصل طلبك إلى الأستاذ. ستظهر نتائجك هنا بمجرد موافقته.',
                         style: TextStyle(color: AppColors.muted, fontSize: 13)),
@@ -840,7 +895,7 @@ class StudentResearchCard extends StatelessWidget {
   Widget _page() => Container(
         width: 62,
         height: 84,
-        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(6)),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           for (var i = 0; i < 5; i++) Container(margin: const EdgeInsets.symmetric(vertical: 3, horizontal: 8), height: 3, color: AppColors.border),
         ]),
@@ -863,11 +918,11 @@ class StudentResearchCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
             child: Row(children: [
-              const Icon(Icons.notifications_active_outlined, size: 16, color: AppColors.primary),
+              Icon(Icons.notifications_active_outlined, size: 16, color: AppColors.primary),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(mark != null ? 'أدخل لك الأستاذ علامة بحثك' : 'أرسل لك الأستاذ عنوان بحثك',
-                    style: const TextStyle(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    style: TextStyle(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w600)),
               ),
             ]),
           ),
@@ -876,25 +931,25 @@ class StudentResearchCard extends StatelessWidget {
           ?dl,
           if (mark != null)
             Text('${mark == mark.roundToDouble() ? mark.toInt() : mark.toStringAsFixed(2)} من 6',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary)),
         ]),
         const SizedBox(height: 12),
         Container(
           height: 112,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: const Color(0xFFF6F9FB), borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(14)),
           child: uploading
-              ? Row(mainAxisAlignment: MainAxisAlignment.center, children: const [
+              ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4)),
                   SizedBox(width: 12),
                   Text('جاري رفع الملف...', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
                 ])
               : sub == null
                   ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      const Icon(Icons.picture_as_pdf_outlined, size: 34, color: AppColors.muted),
+                      Icon(Icons.picture_as_pdf_outlined, size: 34, color: AppColors.muted),
                       const SizedBox(height: 6),
-                      const Text('لم يُرفع ملف بعد', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
-                      Text('PDF فقط، حتى $kMaxPdfMb ميغا. يراه أستاذك فقط.', style: const TextStyle(color: AppColors.muted, fontSize: 11.5)),
+                      Text('لم يُرفع ملف بعد', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
+                      Text('PDF فقط، حتى $kMaxPdfMb ميغا. يراه أستاذك فقط.', style: TextStyle(color: AppColors.muted, fontSize: 11.5)),
                     ])
                   : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       _page(),
@@ -903,14 +958,14 @@ class StudentResearchCard extends StatelessWidget {
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(sub.name, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr,
                               style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                          Text('${sub.sizeLabel} · ${sub.dateLabel}', style: const TextStyle(color: AppColors.muted, fontSize: 11.5)),
-                          const Text('تم التسليم ✓', style: TextStyle(color: AppColors.good, fontSize: 12, fontWeight: FontWeight.w700)),
+                          Text('${sub.sizeLabel} · ${sub.dateLabel}', style: TextStyle(color: AppColors.muted, fontSize: 11.5)),
+                          Text('تم التسليم ✓', style: TextStyle(color: AppColors.good, fontSize: 12, fontWeight: FontWeight.w700)),
                         ]),
                       ),
                     ]),
         ),
         if (mark != null && sub != null)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 8),
             child: Text('تم تقييم البحث، لا يمكن استبدال الملف.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
           )

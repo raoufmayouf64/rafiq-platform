@@ -20,6 +20,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: firebaseOptions);
   await loadBgColor();
+  await loadDarkMode();
+  darkMode.addListener(() => WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll()));
   runApp(const RafiqApp());
 }
 
@@ -28,7 +30,9 @@ class RafiqApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Color>(
+    return ValueListenableBuilder<bool>(
+      valueListenable: darkMode,
+      builder: (context, dark, _) => ValueListenableBuilder<Color>(
       valueListenable: bgColor,
       builder: (context, bg, _) => MaterialApp(
       title: 'Alrafiq',
@@ -39,7 +43,7 @@ class RafiqApp extends StatelessWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
       home: UpdateWatcher(child: SplashGate(child: OnboardingGate(signedIn: () => FirebaseAuth.instance.currentUser != null, child: const AuthGate()))),
-    ));
+    )));
   }
 }
 

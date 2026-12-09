@@ -62,7 +62,7 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
             padding: const EdgeInsets.symmetric(vertical: 10),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: on ? AppColors.primary : Colors.white,
+              color: on ? AppColors.primary : AppColors.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: on ? AppColors.primary : AppColors.border),
             ),
@@ -98,11 +98,11 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
               if (loading)
                 const Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())
               else if (error != null)
-                Padding(padding: const EdgeInsets.all(20), child: Text(error!, style: const TextStyle(color: AppColors.bad)))
+                Padding(padding: const EdgeInsets.all(20), child: Text(error!, style: TextStyle(color: AppColors.bad)))
               else if (list.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text(done ? 'لم يسلّم أحد بعد.' : 'الجميع سلّم بحثه.', style: const TextStyle(color: AppColors.muted)),
+                  child: Text(done ? 'لم يسلّم أحد بعد.' : 'الجميع سلّم بحثه.', style: TextStyle(color: AppColors.muted)),
                 )
               else
                 for (final s in list)

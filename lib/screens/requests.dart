@@ -161,17 +161,17 @@ class _RequestsScreenState extends State<RequestsScreen> {
             if (r.specialty.trim().isNotEmpty) r.specialty.trim(),
             if (r.year.trim().isNotEmpty) r.year.trim(),
             if (r.group.trim().isNotEmpty) (RegExp(r'^[0-9٠-٩]+$').hasMatch(r.group.trim()) ? 'فوج ${r.group.trim()}' : r.group.trim()),
-          ].join(' · '), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+          ].join(' · '), style: TextStyle(color: AppColors.muted, fontSize: 13)),
         ],
         const SizedBox(height: 6),
         st == null
             ? (r.group.trim().isNotEmpty
                 ? Text('جديد: يُضاف إلى قائمتك عند القبول',
-                    style: const TextStyle(color: AppColors.primary, fontSize: 13))
-                : const Text('رقم التسجيل غير موجود في قائمة طلبتك. لا يمكن قبوله.',
+                    style: TextStyle(color: AppColors.primary, fontSize: 13))
+                : Text('رقم التسجيل غير موجود في قائمة طلبتك. لا يمكن قبوله.',
                     style: TextStyle(color: AppColors.bad, fontSize: 13)))
             : Text('في قائمتك: ${st.fullName}${st.group.isEmpty ? '' : ' · ${st.group}'}',
-                style: const TextStyle(color: AppColors.good, fontSize: 13)),
+                style: TextStyle(color: AppColors.good, fontSize: 13)),
         const SizedBox(height: 10),
         Row(children: [
           Expanded(
@@ -195,7 +195,7 @@ class _Note extends StatelessWidget {
   Widget build(BuildContext context) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+          child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
         ),
       );
 }

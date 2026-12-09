@@ -1,16 +1,46 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Dark mode switch (settings). Saved on the device, applied app-wide.
+final ValueNotifier<bool> darkMode = ValueNotifier(false);
+const _darkKey = 'dark_mode_v1';
+
+Future<void> loadDarkMode() async {
+  try {
+    darkMode.value = (await SharedPreferences.getInstance()).getBool(_darkKey) ?? false;
+  } catch (_) {}
+}
+
+Future<void> setDarkMode(bool v) async {
+  darkMode.value = v;
+  try {
+    await (await SharedPreferences.getInstance()).setBool(_darkKey, v);
+  } catch (_) {}
+}
+
+/// Rebuilds every mounted widget, including const subtrees, so colours read
+/// from [AppColors] are picked up after the theme changes.
+void rebuildAll() {
+  void visit(Element e) {
+    e.markNeedsBuild();
+    e.visitChildren(visit);
+  }
+
+  WidgetsBinding.instance.rootElement?.visitChildren(visit);
+}
+
 class AppColors {
-  static const bg = Color(0xFFF8FAFC);
-  static const surface = Color(0xFFFFFFFF);
-  static const border = Color(0xFFE2E8F0);
-  static const primary = Color(0xFF0A7BA6);
-  static const text = Color(0xFF0F172A);
-  static const muted = Color(0xFF64748B);
-  static const good = Color(0xFF15803D);
-  static const warn = Color(0xFFB45309);
-  static const bad = Color(0xFFB91C1C);
+  static bool get _d => darkMode.value;
+  static Color get bg => _d ? const Color(0xFF0B1620) : const Color(0xFFF8FAFC);
+  static Color get surface => _d ? const Color(0xFF13222E) : const Color(0xFFFFFFFF);
+  static Color get soft => _d ? const Color(0xFF1A2C3A) : const Color(0xFFF6F9FB);
+  static Color get border => _d ? const Color(0xFF254053) : const Color(0xFFE2E8F0);
+  static Color get primary => _d ? const Color(0xFF2FA8D8) : const Color(0xFF0A7BA6);
+  static Color get text => _d ? const Color(0xFFE8F0F5) : const Color(0xFF0F172A);
+  static Color get muted => _d ? const Color(0xFF9DB0BF) : const Color(0xFF64748B);
+  static Color get good => _d ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
+  static Color get warn => _d ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+  static Color get bad => _d ? const Color(0xFFF87171) : const Color(0xFFB91C1C);
 }
 
 const _tabular = [FontFeature.tabularFigures()];
@@ -46,6 +76,7 @@ Future<void> setBgColor(Color c) async {
 ThemeData buildTheme([Color? bg]) {
   final scheme = ColorScheme.fromSeed(
     seedColor: AppColors.primary,
+    brightness: darkMode.value ? Brightness.dark : Brightness.light,
     primary: AppColors.primary,
     surface: AppColors.surface,
   );
@@ -53,8 +84,8 @@ ThemeData buildTheme([Color? bg]) {
     useMaterial3: true,
     colorScheme: scheme,
     fontFamily: 'Tajawal',
-    scaffoldBackgroundColor: bg ?? AppColors.bg,
-    appBarTheme: const AppBarTheme(
+    scaffoldBackgroundColor: darkMode.value ? AppColors.bg : (bg ?? AppColors.bg),
+    appBarTheme: AppBarTheme(
       backgroundColor: AppColors.surface,
       foregroundColor: AppColors.text,
       elevation: 0,
@@ -74,11 +105,11 @@ ThemeData buildTheme([Color? bg]) {
       fillColor: AppColors.surface,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: BorderSide(color: AppColors.border),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: BorderSide(color: AppColors.border),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
     ),
@@ -89,7 +120,7 @@ ThemeData buildTheme([Color? bg]) {
         textStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700),
       ),
     ),
-    dividerTheme: const DividerThemeData(color: AppColors.border, space: 1),
+    dividerTheme: DividerThemeData(color: AppColors.border, space: 1),
   );
 }
 

@@ -53,9 +53,9 @@ Future<void> showRubricGradeSheet(BuildContext context, AppState app, Research r
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('تقييم البحث بالمعايير', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
-            Text(r.title.isEmpty ? 'بحث' : r.title, style: const TextStyle(color: AppColors.muted)),
+            Text(r.title.isEmpty ? 'بحث' : r.title, style: TextStyle(color: AppColors.muted)),
             if (review)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: Text('هذا التقييم محفوظ بنصف نقطة من نسخة سابقة. راجعه واختر 0 أو 1 لكل معيار. علامة البحث الحالية لم تتغير.',
                     key: ValueKey('rb-review'), style: TextStyle(color: AppColors.warn, fontSize: 13)),
@@ -72,12 +72,12 @@ Future<void> showRubricGradeSheet(BuildContext context, AppState app, Research r
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Row(children: [
                           Expanded(child: Text(crit[i].title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14))),
-                          Text('(${_fmt(kRubricPoints)} نقطة)', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                          Text('(${_fmt(kRubricPoints)} نقطة)', style: TextStyle(color: AppColors.muted, fontSize: 12)),
                         ]),
                         if (crit[i].desc.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 2, bottom: 6),
-                            child: Text(crit[i].desc, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                            child: Text(crit[i].desc, style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                           ),
                         Row(children: [
                           for (final v in const [0.0, 1.0]) ...[
@@ -98,7 +98,7 @@ Future<void> showRubricGradeSheet(BuildContext context, AppState app, Research r
             const SizedBox(height: 4),
             Row(children: [
               Text('المجموع: ${_fmt(total)} / ${_fmt(kRubricPoints * crit.length)}',
-                  key: const ValueKey('rb-total'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                  key: const ValueKey('rb-total'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.primary)),
               const Spacer(),
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
               const SizedBox(width: 8),
@@ -115,7 +115,7 @@ Future<void> showRubricGradeSheet(BuildContext context, AppState app, Research r
               ),
             ]),
             if (scores.any((e) => e == null))
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 4),
                 child: Text('اختر قيمة لكل معيار قبل الحفظ.', style: TextStyle(color: AppColors.muted, fontSize: 12)),
               ),
@@ -142,7 +142,7 @@ Future<void> showRubricEditSheet(BuildContext context, AppState app) {
           const Text('معايير تقييم البحوث', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
           Text('كل معيار بنقطة واحدة، والمجموع ${_fmt(kRubricPoints * crit.length)} نقاط هو علامة البحث.',
-              style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
           const SizedBox(height: 10),
           Flexible(
             child: SingleChildScrollView(

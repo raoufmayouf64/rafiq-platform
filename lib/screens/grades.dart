@@ -53,7 +53,7 @@ class _GradesScreenState extends State<GradesScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(st.fullName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
               Text('نقاط الحضور: ${Calc.fmt(Calc.attendancePoints(app.snap, st.id))} من 2 (تلقائية)',
-                  style: const TextStyle(color: AppColors.muted)),
+                  style: TextStyle(color: AppColors.muted)),
               const SizedBox(height: 12),
               for (var i = 0; i < 4; i++) ...[
                 TextFormField(

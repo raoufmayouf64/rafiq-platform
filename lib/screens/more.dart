@@ -24,7 +24,7 @@ class CourseScreen extends StatelessWidget {
     Widget row(String k, String v) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 5),
           child: Row(children: [
-            SizedBox(width: 110, child: Text(k, style: const TextStyle(color: AppColors.muted))),
+            SizedBox(width: 110, child: Text(k, style: TextStyle(color: AppColors.muted))),
             Expanded(child: Text(v.isEmpty ? '—' : v, style: numStyle(size: 14))),
           ]),
         );
@@ -55,7 +55,7 @@ class CourseScreen extends StatelessWidget {
         Panel(
           title: 'الأهداف',
           child: c.objectives.isEmpty
-              ? const Text('لم تُضف أهداف بعد', style: TextStyle(color: AppColors.muted))
+              ? Text('لم تُضف أهداف بعد', style: TextStyle(color: AppColors.muted))
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   for (final o in c.objectives)
                     Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text('• $o')),
@@ -64,7 +64,7 @@ class CourseScreen extends StatelessWidget {
         Panel(
           title: 'المحاور الدراسية',
           child: c.axes.isEmpty
-              ? const Text('لم تُضف محاور بعد', style: TextStyle(color: AppColors.muted))
+              ? Text('لم تُضف محاور بعد', style: TextStyle(color: AppColors.muted))
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   for (var i = 0; i < c.axes.length; i++)
                     Padding(
@@ -250,7 +250,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         Panel(
           title: 'بوابة الطالب',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('يدخل الطالب برمز المقياس ورقم تسجيله فيرى حضوره ونقاطه فقط.',
+            Text('يدخل الطالب برمز المقياس ورقم تسجيله فيرى حضوره ونقاطه فقط.',
                 style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 10),
             Row(children: [
@@ -422,6 +422,23 @@ class AppPrefsPanels extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Panel(
+          title: 'المظهر',
+          child: ValueListenableBuilder<bool>(
+            valueListenable: darkMode,
+            builder: (context, dark, _) => Material(
+              color: Colors.transparent,
+              child: SwitchListTile(
+              key: const ValueKey('dark-switch'),
+              contentPadding: EdgeInsets.zero,
+              secondary: Icon(dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined, color: AppColors.primary),
+              title: const Text('الوضع الليلي'),
+              subtitle: const Text('خلفية داكنة مريحة للعين في الليل'),
+              value: dark,
+              onChanged: setDarkMode,
+            )),
+          ),
+        ),
+        Panel(
           title: 'لون الخلفية',
           child: ValueListenableBuilder<Color>(
             valueListenable: bgColor,
@@ -455,7 +472,7 @@ class AppPrefsPanels extends StatelessWidget {
         Panel(
           title: 'التحديثات',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('الإصدار الحالي $kVersionName (رقم $kBuildNumber)', style: const TextStyle(color: AppColors.muted)),
+            Text('الإصدار الحالي $kVersionName (رقم $kBuildNumber)', style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               key: const ValueKey('check-update'),

@@ -223,3 +223,55 @@ test('submissions: only the approved student writes own, only owner lists', asyn
   await assertFails(deleteDoc(doc(S('stu1'), 'portals/code1/submissions/r1')));
   await assertSucceeds(deleteDoc(doc(T('t1'), 'portals/code1/submissions/r1')));
 });
+
+
+test('messages and QR check-in', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' });
+    await setDoc(doc(d, 'portals/code1/live/current'), { sid: 'ses1', token: 'tok2', prev: 'tok1', at: 1 });
+  });
+  const msg = { from: 's', text: 'سؤال', at: 1 };
+  const th = { name: 'a', lastText: 'سؤال', lastAt: 1, lastFrom: 's' };
+  // student writes in his own thread
+  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/threads/r1/msgs/m1'), msg));
+  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/threads/r1'), th));
+  await assertSucceeds(getDoc(doc(S('stu1'), 'portals/code1/threads/r1')));
+  await assertSucceeds(getDocs(collection(S('stu1'), 'portals/code1/threads/r1/msgs')));
+  // not someone else's thread, not as teacher, not unverified, not too long, not extra fields
+  await assertFails(setDoc(doc(S('stu3'), 'portals/code1/threads/r1/msgs/m2'), msg));
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/threads/r1/msgs/m3'), { ...msg, from: 't' }));
+  await assertFails(setDoc(doc(Su('stu1'), 'portals/code1/threads/r1/msgs/m4'), msg));
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/threads/r1/msgs/m5'), { ...msg, text: 'x'.repeat(1001) }));
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/threads/r1/msgs/m6'), { ...msg, extra: 1 }));
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/threads/r1'), { ...th, lastFrom: 't' }));
+  await assertFails(getDocs(collection(S('stu3'), 'portals/code1/threads/r1/msgs')));
+  await assertFails(getDocs(collection(S('stu1'), 'portals/code1/threads')));
+  await assertFails(updateDoc(doc(S('stu1'), 'portals/code1/threads/r1/msgs/m1'), { text: 'edit' }));
+  // teacher replies, lists, other teacher cannot
+  await assertSucceeds(setDoc(doc(T('t1'), 'portals/code1/threads/r1/msgs/m7'), { from: 't', text: 'رد', at: 2 }));
+  await assertSucceeds(setDoc(doc(T('t1'), 'portals/code1/threads/r1'), { ...th, lastFrom: 't' }));
+  await assertSucceeds(getDocs(collection(T('t1'), 'portals/code1/threads')));
+  await assertFails(setDoc(doc(T('t1'), 'portals/code1/threads/r1/msgs/m8'), { from: 's', text: 'x', at: 3 }));
+  await assertFails(setDoc(doc(T('t2'), 'portals/code1/threads/r1/msgs/m9'), { from: 't', text: 'x', at: 3 }));
+  // QR: live code is teacher-only
+  await assertFails(getDoc(doc(S('stu1'), 'portals/code1/live/current')));
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/live/current'), { sid: 'ses1', token: 'mine', prev: '-', at: 1 }));
+  await assertSucceeds(getDoc(doc(T('t1'), 'portals/code1/live/current')));
+  const ci = (token, sid = 'ses1') => ({ sid, reg: 'r1', uid: 'stu1', token, at: 5 });
+  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/checkins/ses1_r1'), ci('tok2')));
+  await assertFails(updateDoc(doc(S('stu1'), 'portals/code1/checkins/ses1_r1'), { token: 'tok1' }));
+  await env.withSecurityRulesDisabled(async (c) => { await deleteDoc(doc(c.firestore(), 'portals/code1/checkins/ses1_r1')); });
+  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/checkins/ses1_r1'), ci('tok1')));            // previous code still works
+  await env.withSecurityRulesDisabled(async (c) => { await deleteDoc(doc(c.firestore(), 'portals/code1/checkins/ses1_r1')); });
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/checkins/ses1_r1'), ci('old')));                // wrong code
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/checkins/ses2_r1'), ci('tok2', 'ses2')));       // other session
+  await assertFails(setDoc(doc(S('stu3'), 'portals/code1/checkins/ses1_r1'), { ...ci('tok2'), uid: 'stu3' })); // not his number
+  await assertFails(setDoc(doc(Su('stu1'), 'portals/code1/checkins/ses1_r1'), ci('tok2')));              // unverified
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/checkins/ses1_zz'), ci('tok2')));               // id mismatch
+  await assertSucceeds(getDocs(collection(T('t1'), 'portals/code1/checkins')));
+  await assertFails(getDocs(collection(S('stu1'), 'portals/code1/checkins')));
+  // session closed: live deleted, nobody can check in
+  await assertSucceeds(deleteDoc(doc(T('t1'), 'portals/code1/live/current')));
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/checkins/ses1_r1'), ci('tok2')));
+});

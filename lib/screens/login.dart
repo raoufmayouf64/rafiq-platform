@@ -125,7 +125,7 @@ class _AuthScreenState extends State<AuthScreen> {
       _field(specialty, 'التخصص', max: 80),
       _field(group, 'الفوج', max: 40),
       _field(year, 'السنة', max: 40),
-      const Padding(
+      Padding(
         padding: EdgeInsets.only(bottom: 12),
         child: Text('بعد التسجيل يصل طلبك إلى الأستاذ، وبعد موافقته ترى نتائجك.',
             style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
@@ -136,7 +136,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -146,7 +146,7 @@ class _AuthScreenState extends State<AuthScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Center(child: Image.asset('assets/logo.png', height: 170)),
                 const SizedBox(height: 4),
-                const Text('نظام المتابعة البيداغوجية وإدارة الحضور والتقييمات',
+                Text('نظام المتابعة البيداغوجية وإدارة الحضور والتقييمات',
                     textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                 const SizedBox(height: 22),
                 SegmentedButton<bool>(
@@ -180,21 +180,21 @@ class _AuthScreenState extends State<AuthScreen> {
                       onPressed: () => setState(() => hide = !hide),
                     )),
                 if (signup && teacher)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(bottom: 10),
                     child: Text('سنرسل رابط تأكيد إلى بريدك الجامعي. لا يمكن استعمال الحساب قبل التأكيد.',
                         style: TextStyle(color: AppColors.muted, fontSize: 13)),
                   ),
                 if (signup && !teacher)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(bottom: 10),
                     child: Text('سنرسل رابط تأكيد إلى بريدك. رقم التسجيل يربط حسابك بنتائجك في كل مقياس.',
                         style: TextStyle(color: AppColors.muted, fontSize: 13)),
                   ),
                 if (error != null)
-                  Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(error!, style: const TextStyle(color: AppColors.bad))),
+                  Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(error!, style: TextStyle(color: AppColors.bad))),
                 if (info != null)
-                  Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(info!, style: const TextStyle(color: AppColors.good))),
+                  Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(info!, style: TextStyle(color: AppColors.good))),
                 FilledButton(
                   onPressed: busy ? null : _submit,
                   child: Padding(
@@ -269,7 +269,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -284,10 +284,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                 const SizedBox(height: 8),
                 Directionality(
                   textDirection: TextDirection.ltr,
-                  child: Text(widget.email, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+                  child: Text(widget.email, textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                 ),
                 const SizedBox(height: 8),
-                const Text('أرسلنا رابط التأكيد. افتحه ثم عد إلى هنا واضغط الزر.',
+                Text('أرسلنا رابط التأكيد. افتحه ثم عد إلى هنا واضغط الزر.',
                     textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                 if (msg != null)
                   Padding(padding: const EdgeInsets.only(top: 12), child: Text(msg!, textAlign: TextAlign.center)),

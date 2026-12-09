@@ -172,11 +172,11 @@ class _UpdateDialogState extends State<_UpdateDialog> {
             LinearProgressIndicator(key: const ValueKey('update-progress'), value: progress > 0 ? progress : null),
             const SizedBox(height: 6),
             Text(progress > 0 ? 'جارٍ التنزيل ${(progress * 100).round()}%' : 'جارٍ التنزيل...',
-                style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
           ],
           if (error != null) ...[
             const SizedBox(height: 12),
-            Text(error!, style: const TextStyle(color: AppColors.bad, fontSize: 13)),
+            Text(error!, style: TextStyle(color: AppColors.bad, fontSize: 13)),
           ],
         ]),
         actions: [

@@ -11,6 +11,7 @@ import '../excel_io.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'qr_screens.dart';
 
 Color _bg(AttStatus s) => switch (s) {
       AttStatus.present => AppColors.good.withValues(alpha: 0.12),
@@ -79,8 +80,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             onTap: () => Navigator.pop(c, 'all'),
           ),
           ListTile(
-            leading: const Icon(Icons.delete_outline, color: AppColors.bad),
-            title: const Text('حذف الحصة', style: TextStyle(color: AppColors.bad)),
+            leading: Icon(Icons.delete_outline, color: AppColors.bad),
+            title: Text('حذف الحصة', style: TextStyle(color: AppColors.bad)),
             onTap: () => Navigator.pop(c, 'del'),
           ),
         ]),
@@ -202,16 +203,16 @@ class RegisterPreview extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.w700)),
           if (p.problems.isNotEmpty) ...[
             const SizedBox(height: 10),
-            const Text('ملاحظات:', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+            Text('ملاحظات:', style: TextStyle(color: AppColors.muted, fontSize: 13)),
             const SizedBox(height: 4),
             for (final pr in p.problems.take(6))
               Padding(
                 padding: const EdgeInsets.only(bottom: 3),
-                child: Text(pr, style: const TextStyle(fontSize: 12, color: AppColors.warn)),
+                child: Text(pr, style: TextStyle(fontSize: 12, color: AppColors.warn)),
               ),
             if (p.problems.length > 6)
               Text('و ${p.problems.length - 6} ملاحظات أخرى',
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ],
         ]),
       ),
@@ -340,7 +341,7 @@ class _SessionHeader extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('الحصة ${session.number}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            Text(dp?.full ?? session.date, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+            Text(dp?.full ?? session.date, style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
             const SizedBox(height: 6),
             Wrap(spacing: 6, children: [
               chip('حاضر', p, AppColors.good),
@@ -358,12 +359,28 @@ class _SessionHeader extends StatelessWidget {
           key: const ValueKey('mark-all'),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.good,
-            side: const BorderSide(color: AppColors.good),
+            side: BorderSide(color: AppColors.good),
             minimumSize: const Size.fromHeight(42),
           ),
           icon: const Icon(Icons.done_all, size: 20),
           label: const Text('تحديد الكل حاضر', style: TextStyle(fontWeight: FontWeight.w700)),
           onPressed: () => app.store.setAllPresent(session.id, app.students.map((e) => e.id).toList()),
+        ),
+       ),
+       const SizedBox(height: 8),
+       Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: FilledButton.icon(
+          key: const ValueKey('qr-start'),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(42)),
+          icon: const Icon(Icons.qr_code_2, size: 20),
+          label: const Text('بدء الحصة بالرمز', style: TextStyle(fontWeight: FontWeight.w700)),
+          onPressed: () async {
+            final ok = await confirmDialog(context,
+                'سيُحدَّد الطلبة غير المسجلين في هذه الحصة غائبين، ثم يتحول إلى حاضر كل من يمسح الرمز. تابع؟',
+                ok: 'ابدأ');
+            if (ok && context.mounted) pushApp(context, QrSessionScreen(session: session));
+          },
         ),
        ),
       ]),
@@ -385,7 +402,7 @@ class _StudentList extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(st.fullName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            Text('الحصة ${session.number}', style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+            Text('الحصة ${session.number}', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
             const SizedBox(height: 12),
             for (final o in const [AttStatus.present, AttStatus.absent, AttStatus.excused])
               Padding(
@@ -425,7 +442,7 @@ class _StudentList extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
       itemCount: s.students.length,
-      separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.border),
+      separatorBuilder: (_, _) => Divider(height: 1, color: AppColors.border),
       itemBuilder: (_, i) {
         final st = s.students[i];
         final cur = Calc.statusOf(s, st.id, session.id);
@@ -433,7 +450,7 @@ class _StudentList extends StatelessWidget {
         return ListTile(
           key: ValueKey('stu-${st.id}'),
           title: Text(st.fullName, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
-          subtitle: abs > 0 ? Text('غيابات: $abs', style: const TextStyle(fontSize: 12, color: AppColors.muted)) : null,
+          subtitle: abs > 0 ? Text('غيابات: $abs', style: TextStyle(fontSize: 12, color: AppColors.muted)) : null,
           trailing: InkWell(
             key: ValueKey('status-${st.id}'),
             borderRadius: BorderRadius.circular(10),

@@ -210,6 +210,71 @@ service cloud.firestore {
         allow delete: if portalOwner();
       }
 
+      // Messages between an approved student and the module's teacher.
+      // One thread per registration number. Only the teacher and that
+      // student read or write it. Messages cannot be edited.
+      match /threads/{reg} {
+        allow get: if request.auth != null && (portalOwner() || claimedBy(reg));
+        allow list: if portalOwner();
+        allow create, update: if request.auth != null
+          && request.resource.data.keys().hasOnly(['name', 'lastText', 'lastAt', 'lastFrom'])
+          && short(request.resource.data.get('name', ''), 120)
+          && short(request.resource.data.get('lastText', ''), 120)
+          && request.resource.data.lastAt is int
+          && ((portalOwner() && request.resource.data.lastFrom == 't')
+            || (request.auth.token.email_verified == true
+              && acct(request.auth.uid).role == 'student'
+              && acct(request.auth.uid).bac == reg
+              && claimedBy(reg)
+              && request.resource.data.lastFrom == 's'));
+        allow delete: if portalOwner();
+
+        match /msgs/{id} {
+          allow get, list: if request.auth != null && (portalOwner() || claimedBy(reg));
+          allow create: if request.auth != null
+            && request.resource.data.keys().hasOnly(['from', 'text', 'at'])
+            && request.resource.data.text is string
+            && request.resource.data.text.size() >= 1
+            && request.resource.data.text.size() <= 1000
+            && request.resource.data.at is int
+            && ((portalOwner() && request.resource.data.from == 't')
+              || (request.auth.token.email_verified == true
+                && acct(request.auth.uid).role == 'student'
+                && acct(request.auth.uid).bac == reg
+                && claimedBy(reg)
+                && request.resource.data.from == 's'));
+          allow update: if false;
+          allow delete: if portalOwner();
+        }
+      }
+
+      // Attendance by code. While a session is open the teacher keeps the
+      // current one-time code in live/current; nobody else can read it. A
+      // student's check-in is accepted only with that code (or the one just
+      // before it) and only for the session being shown.
+      match /live/{doc} {
+        allow read, write: if portalOwner();
+      }
+
+      match /checkins/{id} {
+        allow get: if request.auth != null && (portalOwner() || resource.data.uid == request.auth.uid);
+        allow list: if portalOwner();
+        allow create: if request.auth != null
+          && request.auth.token.email_verified == true
+          && request.resource.data.keys().hasOnly(['sid', 'reg', 'uid', 'token', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && acct(request.auth.uid).role == 'student'
+          && acct(request.auth.uid).bac == request.resource.data.reg
+          && claimedBy(request.resource.data.reg)
+          && id == request.resource.data.sid + '_' + request.resource.data.reg
+          && request.resource.data.at is int
+          && get(/databases/$(database)/documents/portals/$(code)/live/current).data.sid == request.resource.data.sid
+          && (request.resource.data.token == get(/databases/$(database)/documents/portals/$(code)/live/current).data.token
+            || request.resource.data.token == get(/databases/$(database)/documents/portals/$(code)/live/current).data.get('prev', '-'));
+        allow update: if false;
+        allow delete: if portalOwner();
+      }
+
       match /records/{reg} {
         allow get: if request.auth != null
           && (portalOwner()

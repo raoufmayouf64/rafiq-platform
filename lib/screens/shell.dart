@@ -7,6 +7,7 @@ import 'attendance.dart';
 import 'dashboard.dart';
 import 'grades.dart';
 import 'modules.dart';
+import 'chat_screens.dart';
 import 'more.dart';
 import 'requests.dart';
 import 'research_mgmt.dart';
@@ -87,7 +88,7 @@ class TeacherDrawer extends StatelessWidget {
     return Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
-        decoration: const BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0)))),
+        decoration: BoxDecoration(color: AppColors.surface, border: Border(bottom: BorderSide(color: AppColors.border))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Container(
@@ -147,7 +148,7 @@ class TeacherDrawer extends StatelessWidget {
           ),
           const Divider(),
           ListTile(
-            leading: const Icon(Icons.assignment_outlined, color: AppColors.primary),
+            leading: Icon(Icons.assignment_outlined, color: AppColors.primary),
             title: const Text('إدارة البحوث'),
             onTap: () {
               Navigator.pop(context);
@@ -155,7 +156,7 @@ class TeacherDrawer extends StatelessWidget {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.how_to_reg_outlined, color: AppColors.primary),
+            leading: Icon(Icons.how_to_reg_outlined, color: AppColors.primary),
             title: const Text('طلبات الطلبة'),
             onTap: () {
               Navigator.pop(context);
@@ -163,7 +164,15 @@ class TeacherDrawer extends StatelessWidget {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.menu_book_outlined, color: AppColors.primary),
+            leading: Icon(Icons.forum_outlined, color: AppColors.primary),
+            title: const Text('رسائل الطلبة'),
+            onTap: () {
+              Navigator.pop(context);
+              pushApp(context, const TeacherInbox());
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.menu_book_outlined, color: AppColors.primary),
             title: const Text('التعريف بالمقياس'),
             onTap: () {
               Navigator.pop(context);
@@ -171,7 +180,7 @@ class TeacherDrawer extends StatelessWidget {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.library_books_outlined, color: AppColors.primary),
+            leading: Icon(Icons.library_books_outlined, color: AppColors.primary),
             title: const Text('مقاييسي'),
             onTap: () {
               Navigator.pop(context);
@@ -179,7 +188,7 @@ class TeacherDrawer extends StatelessWidget {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.settings_outlined, color: AppColors.primary),
+            leading: Icon(Icons.settings_outlined, color: AppColors.primary),
             title: const Text('الإعدادات'),
             onTap: () {
               Navigator.pop(context);
@@ -192,8 +201,8 @@ class TeacherDrawer extends StatelessWidget {
           const Divider(),
           if (onSignOut != null)
             ListTile(
-              leading: const Icon(Icons.logout, color: AppColors.bad),
-              title: const Text('تسجيل الخروج', style: TextStyle(color: AppColors.bad)),
+              leading: Icon(Icons.logout, color: AppColors.bad),
+              title: Text('تسجيل الخروج', style: TextStyle(color: AppColors.bad)),
               onTap: () async {
                 Navigator.pop(context);
                 await onSignOut!();

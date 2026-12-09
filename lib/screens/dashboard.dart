@@ -27,7 +27,7 @@ class DashboardScreen extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           [s.course.level, s.course.semester].where((e) => e.isNotEmpty).join(' · '),
-          style: const TextStyle(color: AppColors.muted),
+          style: TextStyle(color: AppColors.muted),
         ),
         const SizedBox(height: 12),
         GridView.count(
@@ -53,14 +53,14 @@ class DashboardScreen extends StatelessWidget {
           child: SizedBox(
             height: 190,
             child: s.students.isEmpty
-                ? const Center(child: Text('لا توجد بيانات بعد', style: TextStyle(color: AppColors.muted)))
+                ? Center(child: Text('لا توجد بيانات بعد', style: TextStyle(color: AppColors.muted)))
                 : _Chart(means: means),
           ),
         ),
         Panel(
           title: 'تنبيهات',
           child: alerts.isEmpty
-              ? const Text('لا توجد تنبيهات حالياً', style: TextStyle(color: AppColors.muted))
+              ? Text('لا توجد تنبيهات حالياً', style: TextStyle(color: AppColors.muted))
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -68,13 +68,13 @@ class DashboardScreen extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 3),
                         child: Row(children: [
-                          const Icon(Icons.error_outline, size: 16, color: AppColors.warn),
+                          Icon(Icons.error_outline, size: 16, color: AppColors.warn),
                           const SizedBox(width: 8),
                           Expanded(child: Text(a)),
                         ]),
                       ),
                     if (alerts.length > 8)
-                      Text('و ${alerts.length - 8} أخرى', style: const TextStyle(color: AppColors.muted)),
+                      Text('و ${alerts.length - 8} أخرى', style: TextStyle(color: AppColors.muted)),
                   ],
                 ),
         ),
@@ -114,7 +114,7 @@ class _Chart extends StatelessWidget {
               showTitles: true,
               getTitlesWidget: (v, m) => Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text(labels[v.toInt()], style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+                child: Text(labels[v.toInt()], style: TextStyle(fontSize: 10, color: AppColors.muted)),
               ),
             ),
           ),
@@ -168,7 +168,7 @@ class _Announcements extends StatelessWidget {
       title: 'الإعلانات',
       trailing: IconButton(icon: const Icon(Icons.add), onPressed: () => _add(context)),
       child: list.isEmpty
-          ? const Text('لا توجد إعلانات', style: TextStyle(color: AppColors.muted))
+          ? Text('لا توجد إعلانات', style: TextStyle(color: AppColors.muted))
           : Column(children: [
               for (var i = 0; i < list.length && i < 5; i++)
                 Padding(
