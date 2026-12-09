@@ -38,6 +38,20 @@ class AccountRow {
   bool get isTeacher => role == 'teacher';
   bool get isStudent => role == 'student';
 
+  AccountRow copyWith({bool? verified}) => AccountRow(
+        uid: uid,
+        role: role,
+        name: name,
+        email: email,
+        approved: approved,
+        suspended: suspended,
+        bac: bac,
+        specialty: specialty,
+        year: year,
+        group: group,
+        verified: verified ?? this.verified,
+      );
+
   /// The number the student uses to sign in to a module's portal.
   String get regNo => bac;
 }
@@ -119,6 +133,36 @@ class PlatformCatalog {
 }
 
 /// A platform-wide notice shown as a banner on the home screens.
+/// A student card photo waiting for the managers' decision.
+class CardRequest {
+  final String uid, name, specialty, year, group, imageB64;
+  const CardRequest({
+    required this.uid,
+    this.name = '',
+    this.specialty = '',
+    this.year = '',
+    this.group = '',
+    this.imageB64 = '',
+  });
+}
+
+/// A student asking to join one module, seen from the platform side: which
+/// module it is, and who is asking.
+class JoinRow {
+  final String code, uid;
+  final String module, name, bac, specialty, year, group;
+  const JoinRow({
+    required this.code,
+    required this.uid,
+    this.module = '',
+    this.name = '',
+    this.bac = '',
+    this.specialty = '',
+    this.year = '',
+    this.group = '',
+  });
+}
+
 /// Admin side of the platform: teacher approvals, account state, the platform
 /// lists and notices. In-memory fake for tests is [MemoryAdminStore].
 abstract class AdminStore {
@@ -175,6 +219,20 @@ abstract class AdminStore {
 
   /// Every published module with its student count, average and attendance.
   Future<List<ModuleReport>> reports();
+
+  /// Student cards waiting for a decision.
+  Future<List<CardRequest>> pendingCards();
+
+  /// Accepts a card (which opens the student's account) or rejects it with a
+  /// short reason. Either way the decision lands in the activity log.
+  Future<void> decideCard(CardRequest c, {required bool approve, String reason = ''});
+
+  /// Students asking to join a module, across every published module.
+  Future<List<JoinRow>> pendingJoins();
+
+  /// Accepts a join request (binding the student to the module's record for his
+  /// registration number) or rejects it with a short reason.
+  Future<void> decideJoin(JoinRow r, {required bool approve, String reason = ''});
 }
 
 class FirestoreAdminStore implements AdminStore {
@@ -349,6 +407,92 @@ class FirestoreAdminStore implements AdminStore {
         await d.reference.delete();
       }
     } catch (_) {}
+  }
+
+  @override
+  Future<List<CardRequest>> pendingCards() async {
+    final q = await db.collection('verifications').where('status', isEqualTo: 'pending').get();
+    return [
+      for (final d in q.docs)
+        CardRequest(
+          uid: d.id,
+          name: (d.data()['name'] ?? '').toString(),
+          specialty: (d.data()['specialty'] ?? '').toString(),
+          year: (d.data()['year'] ?? '').toString(),
+          group: (d.data()['group'] ?? '').toString(),
+          imageB64: (d.data()['img'] ?? '').toString(),
+        )
+    ];
+  }
+
+  @override
+  Future<void> decideCard(CardRequest c, {required bool approve, String reason = ''}) async {
+    final at = FieldValue.serverTimestamp();
+    final b = db.batch();
+    b.update(db.collection('verifications').doc(c.uid), {
+      'status': approve ? 'verified' : 'rejected',
+      'reason': approve ? '' : (reason.length > 140 ? reason.substring(0, 140) : reason),
+      'reviewedBy': uid,
+      'reviewedAt': at,
+      'img': '',
+    });
+    if (approve) {
+      b.update(db.collection('accounts').doc(c.uid), {'verified': true, 'verifiedBy': uid, 'verifiedAt': at});
+    }
+    await b.commit();
+    await logAction(
+      action: approve ? 'قبول بطاقة' : 'رفض بطاقة',
+      target: c.name.isEmpty ? c.uid : c.name,
+      detail: approve ? '' : reason,
+    );
+  }
+
+  @override
+  Future<List<JoinRow>> pendingJoins() async {
+    final portals = await db.collection('portals').get();
+    final out = <JoinRow>[];
+    for (final p in portals.docs) {
+      try {
+        final q = await p.reference.collection('requests').get();
+        for (final d in q.docs) {
+          final m = d.data();
+          if ((m['status'] ?? 'pending').toString() != 'pending') continue;
+          out.add(JoinRow(
+            code: p.id,
+            module: (p.data()['courseName'] ?? '').toString(),
+            uid: d.id,
+            name: (m['name'] ?? '').toString(),
+            bac: (m['bac'] ?? '').toString(),
+            specialty: (m['specialty'] ?? '').toString(),
+            year: (m['year'] ?? '').toString(),
+            group: (m['group'] ?? '').toString(),
+          ));
+        }
+      } catch (_) {
+        // A module whose requests the rules keep shut simply does not list.
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<void> decideJoin(JoinRow r, {required bool approve, String reason = ''}) async {
+    final at = FieldValue.serverTimestamp();
+    final portal = db.collection('portals').doc(r.code);
+    if (approve) {
+      await portal.collection('claims').doc(r.bac).set({'uid': r.uid, 'name': r.name});
+    }
+    await portal.collection('requests').doc(r.uid).update({
+      'status': approve ? 'accepted' : 'rejected',
+      'reason': approve ? '' : (reason.length > 140 ? reason.substring(0, 140) : reason),
+      'decidedBy': uid,
+      'decidedAt': at,
+    });
+    await logAction(
+      action: approve ? 'قبول انضمام' : 'رفض انضمام',
+      target: r.name.isEmpty ? r.uid : r.name,
+      detail: approve ? r.module : [r.module, reason].where((e) => e.trim().isNotEmpty).join(' · '),
+    );
   }
 
   @override
@@ -551,6 +695,35 @@ class MemoryAdminStore implements AdminStore {
 
   @override
   Future<List<ModuleReport>> reports() async => reportRows.values.toList();
+
+  final List<CardRequest> cards = [];
+  final List<JoinRow> joins = [];
+
+  @override
+  Future<List<CardRequest>> pendingCards() async => List.of(cards);
+
+  @override
+  Future<void> decideCard(CardRequest c, {required bool approve, String reason = ''}) async {
+    cards.removeWhere((e) => e.uid == c.uid);
+    if (approve) {
+      final i = rows.indexWhere((r) => r.uid == c.uid);
+      if (i >= 0) rows[i] = rows[i].copyWith(verified: true);
+    }
+    await logAction(action: approve ? 'قبول بطاقة' : 'رفض بطاقة', target: c.name, detail: approve ? '' : reason);
+  }
+
+  @override
+  Future<List<JoinRow>> pendingJoins() async => List.of(joins);
+
+  @override
+  Future<void> decideJoin(JoinRow r, {required bool approve, String reason = ''}) async {
+    joins.removeWhere((e) => e.code == r.code && e.uid == r.uid);
+    await logAction(
+      action: approve ? 'قبول انضمام' : 'رفض انضمام',
+      target: r.name,
+      detail: approve ? r.module : [r.module, reason].where((e) => e.trim().isNotEmpty).join(' · '),
+    );
+  }
 }
 
 /// The newest platform notice. Any signed-in user reads it; the home screens

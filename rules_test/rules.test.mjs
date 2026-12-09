@@ -119,28 +119,30 @@ test('matching selectors and a pending request reveal nothing; no self-made clai
   await assertFails(getDocs(collection(T('t2'), 'portals/code1/requests')));
 });
 
-test('approval: only the owning teacher, only for the requesting student and the matching record', async () => {
-  await assertFails(setDoc(doc(T('t2'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' }));       // other teacher
-  await assertFails(setDoc(doc(T('t1'), 'portals/code1/claims/r1'), { uid: 'stu2', name: 'a' }));       // no request from stu2
-  await assertFails(setDoc(doc(T('t1'), 'portals/code1/claims/r2'), { uid: 'stu1', name: 'a' }));       // stu1 asked for r1, not r2
-  await assertFails(setDoc(doc(T('t1'), 'portals/code1/claims/r1'), { uid: 'stu5', name: 'a' }));       // group key mismatch
-  await assertFails(setDoc(doc(T('t1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a', x: 1 }));
-  await assertSucceeds(setDoc(doc(T('t1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' }));
+test('approval: only the platform, only for the requesting student and the matching record', async () => {
+  await assertFails(setDoc(doc(T('t1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' }));       // a teacher decides nothing
+  await assertFails(setDoc(doc(T('t2'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' }));       // not another teacher either
+  await assertFails(setDoc(doc(A('adm1'), 'portals/code1/claims/r1'), { uid: 'stu2', name: 'a' }));          // no request from stu2
+  await assertFails(setDoc(doc(A('adm1'), 'portals/code1/claims/r2'), { uid: 'stu1', name: 'a' }));          // stu1 asked for r1, not r2
+  await assertFails(setDoc(doc(A('adm1'), 'portals/code1/claims/r1'), { uid: 'stu5', name: 'a' }));          // group key mismatch
+  await assertFails(setDoc(doc(A('adm1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a', x: 1 }));
+  await assertSucceeds(setDoc(doc(A('adm1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' }));
   await assertSucceeds(getDoc(doc(S('stu1'), 'portals/code1/records/r1')));                             // now unlocked
   await assertFails(getDoc(doc(S('stu1'), 'portals/code1/records/r2')));                                // only his own record
   await assertFails(getDoc(doc(S('stu3'), 'portals/code1/records/r1')));
-  await assertFails(setDoc(doc(T('t1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'x' }));       // no update
+  await assertFails(setDoc(doc(A('adm1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'x' }));          // no update
 });
 
 test('approval in one module does not unlock another', async () => {
   await assertFails(getDoc(doc(S('stu1'), 'portals/code2/records/r1')));
-  await assertFails(setDoc(doc(T('t2'), 'portals/code2/claims/r1'), { uid: 'stu1', name: 'a' }));       // no request in module 2
+  await assertFails(setDoc(doc(A('adm1'), 'portals/code2/claims/r1'), { uid: 'stu1', name: 'a' }));          // no request in module 2
 });
 
-test('teacher can reject or reset; student can withdraw own request', async () => {
+test('the platform clears a request; a teacher cannot; a student withdraws his own', async () => {
   await assertFails(deleteDoc(doc(T('t2'), 'portals/code1/requests/stu3')));
   await assertFails(deleteDoc(doc(S('stu1'), 'portals/code1/requests/stu3')));
-  await assertSucceeds(deleteDoc(doc(T('t1'), 'portals/code1/requests/stu3')));
+  await assertFails(deleteDoc(doc(T('t1'), 'portals/code1/requests/stu3')));     // a teacher decides nothing
+  await assertSucceeds(deleteDoc(doc(A('adm1'), 'portals/code1/requests/stu3')));
   await assertSucceeds(deleteDoc(doc(S('stu5'), 'portals/code1/requests/stu5')));
   await assertFails(deleteDoc(doc(S('stu1'), 'portals/code1/claims/r1')));
   await assertSucceeds(getDoc(doc(T('t1'), 'portals/code1/claims/r1')));
@@ -311,42 +313,73 @@ test('card: a student files his own photo, with his own identity only', async ()
   await assertFails(setDoc(doc(s, 'verifications/nv1'), CARD({ img: 'B'.repeat(200) })));
 });
 
-test('card: the reviewer decides, students cannot', async () => {
+test('card: the platform decides, teachers and students cannot', async () => {
   const s = S('nv1');
-  await assertFails(getDoc(doc(S('nv2'), 'verifications/nv1')));     // not his own, not a teacher
+  await assertFails(getDoc(doc(S('nv2'), 'verifications/nv1')));     // not his own, not a reviewer
   await assertFails(getDocs(collection(S('nv2'), 'verifications')));
   await assertSucceeds(getDoc(doc(s, 'verifications/nv1')));
-  await assertSucceeds(getDoc(doc(T('t1'), 'verifications/nv1')));
+  await assertSucceeds(getDoc(doc(T('t1'), 'verifications/nv1')));   // a teacher still reads the queue
   await assertSucceeds(getDocs(collection(T('t1'), 'verifications')));
+  await assertSucceeds(getDoc(doc(A('adm1'), 'verifications/nv1')));
+  await assertSucceeds(getDocs(collection(A('adm1'), 'verifications')));
 
-  const decide = (status, over = {}) => ({ status, reason: '', reviewedBy: 't1', reviewedAt: serverTimestamp(), img: '', ...over });
+  const decide = (status, over = {}) => ({ status, reason: '', reviewedBy: 'adm1', reviewedAt: serverTimestamp(), img: '', ...over });
   await assertFails(updateDoc(doc(s, 'verifications/nv1'), decide('verified', { reviewedBy: 'nv1' })));  // self
-  await assertFails(updateDoc(doc(T('t1'), 'verifications/nv1'), decide('verified', { img: 'A'.repeat(200) }))); // photo kept
-  await assertFails(updateDoc(doc(T('t1'), 'verifications/nv1'), decide('verified', { name: 'zz' })));   // verdict only
-  await assertFails(updateDoc(doc(T('t1'), 'verifications/nv1'), decide('maybe')));
-  await assertFails(updateDoc(doc(T('t1'), 'verifications/nv1'), decide('rejected', { reason: 'x'.repeat(141) })));
-  await assertFails(updateDoc(doc(T('t1'), 'verifications/nv2'), decide('verified')));                  // nothing pending
-  await assertSucceeds(updateDoc(doc(T('t1'), 'verifications/nv1'), decide('verified')));
+  await assertFails(updateDoc(doc(T('t1'), 'verifications/nv1'), decide('verified', { reviewedBy: 't1' }))); // a teacher decides nothing
+  await assertFails(updateDoc(doc(A('adm1'), 'verifications/nv1'), decide('verified', { img: 'A'.repeat(200) }))); // photo kept
+  await assertFails(updateDoc(doc(A('adm1'), 'verifications/nv1'), decide('verified', { name: 'zz' })));      // verdict only
+  await assertFails(updateDoc(doc(A('adm1'), 'verifications/nv1'), decide('maybe')));
+  await assertFails(updateDoc(doc(A('adm1'), 'verifications/nv1'), decide('rejected', { reason: 'x'.repeat(141) })));
+  await assertFails(updateDoc(doc(A('adm1'), 'verifications/nv2'), decide('verified')));                     // nothing pending
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'verifications/nv1'), decide('verified')));
 });
 
-test('accounts: only a teacher opens a student account, only with a pending card, only once', async () => {
-  const open = (uid, over = {}) => ({ verified: true, verifiedBy: 't1', verifiedAt: serverTimestamp(), ...over });
+test('accounts: only the platform opens a student account, only with a pending card, only once', async () => {
+  const open = (uid, over = {}) => ({ verified: true, verifiedBy: 'adm1', verifiedAt: serverTimestamp(), ...over });
   await assertFails(updateDoc(doc(S('nv2'), 'accounts/nv2'), open('nv2', { verifiedBy: 'nv2' })));   // self
   await assertFails(updateDoc(doc(S('nv2'), 'accounts/nv2'), { verified: false }));                  // student writes the flag at all
-  await assertFails(updateDoc(doc(T('t1'), 'accounts/nv2'), open('nv2')));                            // no card filed
-  await assertFails(updateDoc(doc(T('t1'), 'accounts/t1'), open('t1')));                              // a teacher is not a student
-  await assertFails(updateDoc(doc(T('t1'), 'accounts/nv2'), { ...open('nv2'), role: 'teacher' }));    // profile frozen
-  await assertFails(updateDoc(doc(T('t1'), 'accounts/nv2'), { verified: true, verifiedBy: 't1', verifiedAt: new Date() }));
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/nv2'), open('nv2')));                                // no card filed
+  await assertFails(updateDoc(doc(T('t1'), 'accounts/nv2'), { verified: true, verifiedBy: 't1', verifiedAt: serverTimestamp() })); // a teacher decides nothing
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/adm1'), open('adm1')));                                // an admin is not a student
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/nv2'), { ...open('nv2'), role: 'teacher' }));        // profile frozen
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/nv2'), { verified: true, verifiedBy: 'adm1', verifiedAt: new Date() }));
 
   await assertSucceeds(setDoc(doc(S('nv2'), 'verifications/nv2'), CARD()));
   // the app sends both writes in one batch
-  const d = T('t1');
+  const d = A('adm1');
   const b = writeBatch(d);
-  b.update(doc(d, 'verifications/nv2'), { status: 'verified', reason: '', reviewedBy: 't1', reviewedAt: serverTimestamp(), img: '' });
+  b.update(doc(d, 'verifications/nv2'), { status: 'verified', reason: '', reviewedBy: 'adm1', reviewedAt: serverTimestamp(), img: '' });
   b.update(doc(d, 'accounts/nv2'), open('nv2'));
   await assertSucceeds(b.commit());
-  await assertFails(updateDoc(doc(T('t1'), 'accounts/nv2'), open('nv2')));                            // already open
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/nv2'), open('nv2')));                                // already open
   await assertSucceeds(getDoc(doc(S('nv2'), 'verifications/nv2')));
+});
+
+test('a join request is decided by the platform, and the student reads the verdict', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, 'accounts/stu9'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r2', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
+  });
+  await assertSucceeds(setDoc(doc(S('stu9'), 'portals/code1/requests/stu9'), REQ('stu9', 'r2')));
+  const verdict = (over = {}) => ({ status: 'accepted', reason: '', decidedBy: 'adm1', decidedAt: serverTimestamp(), ...over });
+  await assertFails(updateDoc(doc(T('t1'), 'portals/code1/requests/stu9'), verdict({ decidedBy: 't1' }))); // a teacher decides nothing
+  await assertFails(updateDoc(doc(S('stu9'), 'portals/code1/requests/stu9'), verdict({ decidedBy: 'stu9' }))); // nor the student
+  await assertFails(updateDoc(doc(A('adm1'), 'portals/code1/requests/stu9'), verdict({ decidedAt: new Date() })));
+  await assertFails(updateDoc(doc(A('adm1'), 'portals/code1/requests/stu9'), verdict({ status: 'maybe' })));
+  await assertFails(updateDoc(doc(A('adm1'), 'portals/code1/requests/stu9'), verdict({ reason: 'x'.repeat(141) })));
+  await assertFails(updateDoc(doc(A('adm1'), 'portals/code1/requests/stu9'), verdict({ name: 'zz' })));      // the verdict only
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'portals/code1/requests/stu9'), verdict()));
+  await assertSucceeds(getDoc(doc(S('stu9'), 'portals/code1/requests/stu9')));                        // the student reads it
+  await assertFails(updateDoc(doc(A('adm1'), 'portals/code1/requests/stu9'), verdict({ status: 'rejected' }))); // one verdict only
+
+  // a rejection carries its reason to the student
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, 'accounts/stu10'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
+  });
+  await assertSucceeds(setDoc(doc(S('stu10'), 'portals/code1/requests/stu10'), REQ('stu10', 'r1')));
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'portals/code1/requests/stu10'), verdict({ status: 'rejected', reason: 'الرقم لا يطابق سجلك' })));
+  await assertSucceeds(getDoc(doc(S('stu10'), 'portals/code1/requests/stu10')));
 });
 
 test('an unverified student cannot ask to join a module', async () => {

@@ -4,11 +4,11 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
-import '../widgets.dart';
 import 'research_mgmt.dart' show softCard;
 
-/// Students who asked to see this module's results. Nothing is visible to a
-/// student until the teacher approves him here.
+/// Students who asked to see this module's results. Read-only on purpose: the
+/// platform's managers decide every request in the admin app, and a teacher
+/// sees what is waiting so he knows who to expect.
 class RequestsScreen extends StatefulWidget {
   const RequestsScreen({super.key});
   @override
@@ -17,7 +17,6 @@ class RequestsScreen extends StatefulWidget {
 
 class _RequestsScreenState extends State<RequestsScreen> {
   Future<List<JoinRequest>>? future;
-  bool busy = false;
 
   String get _code => context.read<AppState>().course.portalCode;
 
@@ -47,62 +46,6 @@ class _RequestsScreenState extends State<RequestsScreen> {
     return null;
   }
 
-  /// A request can be approved when the student is already in the teacher's
-  /// list, or when he told us his group so he can be added to the list.
-  bool _canApprove(AppState app, JoinRequest r) => _record(app, r) != null || r.group.trim().isNotEmpty;
-
-  Future<void> _approve(AppState app, JoinRequest r) async {
-    setState(() => busy = true);
-    try {
-      if (_record(app, r) == null && r.group.trim().isNotEmpty) {
-        final c = app.course;
-        final parts = r.name.trim().split(RegExp(r'\s+'));
-        final st = Student(
-          id: '',
-          regNo: r.bac,
-          firstName: r.first.isNotEmpty ? r.first : parts.first,
-          lastName: r.last.isNotEmpty ? r.last : parts.skip(1).join(' '),
-          group: r.group.trim(),
-          specialty: c.specialty,
-          year: c.level,
-        );
-        await app.store.saveStudent(st);
-        await app.store.syncStudent(
-          Snapshot(
-            course: app.snap.course,
-            students: [...app.students, st],
-            sessions: app.snap.sessions,
-            attendance: app.snap.attendance,
-            grades: app.snap.grades,
-          ),
-          st,
-        );
-      }
-      await app.store.approveRequest(_code, r);
-      if (mounted) toast(context, 'تمت الموافقة');
-    } catch (_) {
-      if (mounted) {
-        toast(context, 'تعذرت الموافقة. اضغط «تحديث بوابة الطلبة» في الإعدادات ثم أعد المحاولة، وتأكد أن فوج الطالب في قائمتك يطابق فوجه.');
-      }
-    } finally {
-      if (mounted) setState(() => busy = false);
-      _load();
-    }
-  }
-
-  Future<void> _reject(AppState app, JoinRequest r) async {
-    if (!await confirmDialog(context, 'رفض طلب ${r.name}؟ يستطيع الطالب أن يطلب من جديد.', ok: 'رفض', danger: true)) return;
-    setState(() => busy = true);
-    try {
-      await app.store.rejectRequest(_code, r.uid);
-    } catch (_) {
-      if (mounted) toast(context, 'تعذر الرفض');
-    } finally {
-      if (mounted) setState(() => busy = false);
-      _load();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -121,23 +64,26 @@ class _RequestsScreenState extends State<RequestsScreen> {
           }
           if (snap.hasError) return const _Note('تعذر تحميل الطلبات. تحقق من الاتصال ثم اضغط تحديث.');
           final list = snap.data ?? const <JoinRequest>[];
-          if (list.isEmpty) return const _Note('لا توجد طلبات في الانتظار.');
-          final ok = [for (final r in list) if (_canApprove(app, r)) r];
           return ListView(padding: const EdgeInsets.all(14), children: [
-            if (ok.length > 1)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: FilledButton(
-                  onPressed: busy
-                      ? null
-                      : () async {
-                          for (final r in ok) {
-                            await _approve(app, r);
-                          }
-                        },
-                  child: Text('قبول الكل (${ok.length})'),
-                ),
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
               ),
+              child: Row(children: [
+                Icon(Icons.info_outline_rounded, size: 18, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'الطلبات تُقبل أو تُرفض من إدارة المنصة. هذه القائمة للعرض فقط.',
+                    style: TextStyle(color: AppColors.primary, fontSize: 13, height: 1.4),
+                  ),
+                ),
+              ]),
+            ),
+            if (list.isEmpty) const _Note('لا توجد طلبات في الانتظار.'),
             for (final r in list) _tile(app, r),
           ]);
         },
@@ -163,26 +109,21 @@ class _RequestsScreenState extends State<RequestsScreen> {
             if (r.group.trim().isNotEmpty) (RegExp(r'^[0-9٠-٩]+$').hasMatch(r.group.trim()) ? 'فوج ${r.group.trim()}' : r.group.trim()),
           ].join(' · '), style: TextStyle(color: AppColors.muted, fontSize: 13)),
         ],
-        const SizedBox(height: 6),
-        st == null
-            ? (r.group.trim().isNotEmpty
-                ? Text('جديد: يُضاف إلى قائمتك عند القبول',
-                    style: TextStyle(color: AppColors.primary, fontSize: 13))
-                : Text('رقم التسجيل غير موجود في قائمة طلبتك. لا يمكن قبوله.',
-                    style: TextStyle(color: AppColors.bad, fontSize: 13)))
-            : Text('في قائمتك: ${st.fullName}${st.group.isEmpty ? '' : ' · ${st.group}'}',
-                style: TextStyle(color: AppColors.good, fontSize: 13)),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(
-            child: FilledButton(
-              onPressed: (busy || !_canApprove(app, r)) ? null : () => _approve(app, r),
-              child: const Text('قبول'),
-            ),
-          ),
-          const SizedBox(width: 10),
-          OutlinedButton(onPressed: busy ? null : () => _reject(app, r), child: const Text('رفض')),
-        ]),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(color: AppColors.warn.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.hourglass_top_rounded, size: 15, color: AppColors.warn),
+            const SizedBox(width: 6),
+            Text('بانتظار قرار الإدارة', style: TextStyle(color: AppColors.warn, fontWeight: FontWeight.w700, fontSize: 12.5)),
+          ]),
+        ),
+        if (st != null) ...[
+          const SizedBox(height: 6),
+          Text('في قائمتك: ${st.fullName}${st.group.isEmpty ? '' : ' · ${st.group}'}',
+              style: TextStyle(color: AppColors.good, fontSize: 13)),
+        ],
       ]),
     );
   }

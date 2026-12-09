@@ -7,12 +7,11 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
-import '../widgets.dart';
 import 'research_mgmt.dart' show softCard;
 
-/// Teacher side of the student-card check: the queue of photos waiting for a
-/// decision. Accepting opens the student's account; rejecting sends a short
-/// reason back and the student can send another photo.
+/// Teacher side of the student-card check: what is waiting for a decision.
+/// Read-only on purpose: the platform's managers accept or reject cards in the
+/// admin app, and a teacher sees the queue so he knows who is coming.
 class VerifyQueueScreen extends StatefulWidget {
   const VerifyQueueScreen({super.key});
   @override
@@ -21,7 +20,6 @@ class VerifyQueueScreen extends StatefulWidget {
 
 class _VerifyQueueScreenState extends State<VerifyQueueScreen> {
   Future<List<PendingVerification>>? future;
-  bool busy = false;
 
   void _load() {
     final f = context.read<AppState>().store.listVerifications();
@@ -34,63 +32,6 @@ class _VerifyQueueScreenState extends State<VerifyQueueScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     future ??= context.read<AppState>().store.listVerifications();
-  }
-
-  Future<void> _accept(PendingVerification v) async {
-    setState(() => busy = true);
-    try {
-      await context.read<AppState>().store.reviewVerification(v.uid, approve: true);
-      if (mounted) toast(context, 'تم التحقق من ${v.name.isEmpty ? 'الطالب' : v.name}');
-    } catch (_) {
-      if (mounted) toast(context, 'تعذر القبول. تحقق من الاتصال ثم أعد المحاولة.');
-    } finally {
-      if (mounted) setState(() => busy = false);
-      if (mounted) _load();
-    }
-  }
-
-  Future<void> _reject(PendingVerification v) async {
-    final reason = await _askReason(v);
-    if (reason == null || !mounted) return;
-    setState(() => busy = true);
-    try {
-      await context.read<AppState>().store.reviewVerification(v.uid, approve: false, reason: reason);
-      if (mounted) toast(context, 'تم الرفض');
-    } catch (_) {
-      if (mounted) toast(context, 'تعذر الرفض. تحقق من الاتصال ثم أعد المحاولة.');
-    } finally {
-      if (mounted) setState(() => busy = false);
-      if (mounted) _load();
-    }
-  }
-
-  /// Optional short reason. Returns '' when sent without one, null on cancel.
-  Future<String?> _askReason(PendingVerification v) {
-    final ctrl = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text('رفض صورة ${v.name.isEmpty ? 'الطالب' : v.name}؟'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('يستطيع الطالب إرسال صورة أخرى.', style: TextStyle(color: AppColors.muted, fontSize: 13)),
-          const SizedBox(height: 12),
-          TextField(
-            controller: ctrl,
-            maxLength: 140,
-            maxLines: 2,
-            textInputAction: TextInputAction.done,
-            decoration: const InputDecoration(labelText: 'السبب (اختياري)', counterText: ''),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
-          TextButton(
-            onPressed: () => Navigator.pop(c, ctrl.text.trim()),
-            child: Text('رفض', style: TextStyle(color: AppColors.bad)),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _photo(String b64) {
@@ -138,8 +79,26 @@ class _VerifyQueueScreenState extends State<VerifyQueueScreen> {
             return const _Note('تعذر تحميل الطلبات. تحقق من الاتصال ثم اضغط تحديث.');
           }
           final list = snap.data ?? const <PendingVerification>[];
-          if (list.isEmpty) return const _Note('لا توجد بطاقات في الانتظار.');
           return ListView(padding: const EdgeInsets.all(14), children: [
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(children: [
+                Icon(Icons.info_outline_rounded, size: 18, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'البطاقات تُقبل أو تُرفض من إدارة المنصة. هذه القائمة للعرض فقط.',
+                    style: TextStyle(color: AppColors.primary, fontSize: 13, height: 1.4),
+                  ),
+                ),
+              ]),
+            ),
+            if (list.isEmpty) const _Note('لا توجد بطاقات في الانتظار.'),
             for (final v in list)
               Container(
                 margin: const EdgeInsets.only(bottom: 12),
@@ -163,16 +122,15 @@ class _VerifyQueueScreenState extends State<VerifyQueueScreen> {
                   const SizedBox(height: 4),
                   Text('اضغط الصورة لتكبيرها', style: TextStyle(color: AppColors.muted, fontSize: 11.5)),
                   const SizedBox(height: 10),
-                  Row(children: [
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: busy ? null : () => _accept(v),
-                        child: const Text('قبول'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    OutlinedButton(onPressed: busy ? null : () => _reject(v), child: const Text('رفض')),
-                  ]),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(color: AppColors.warn.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.hourglass_top_rounded, size: 15, color: AppColors.warn),
+                      const SizedBox(width: 6),
+                      Text('بانتظار قرار الإدارة', style: TextStyle(color: AppColors.warn, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                    ]),
+                  ),
                 ]),
               ),
           ]);

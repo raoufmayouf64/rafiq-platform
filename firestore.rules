@@ -79,11 +79,10 @@ service cloud.firestore {
                 && short(request.resource.data.get('group', ''), 40)
                 && short(request.resource.data.get('tid', ''), 64)
                 && request.resource.data.get('gk', '') is string && request.resource.data.get('gk', '').size() >= 1));
-      // A reviewer opens a student's account. Only a teacher account, only a
-      // student target, only true, only once, and only while that student has
-      // a card waiting for review. Every other field stays frozen.
-      allow update: if request.auth != null
-        && isOwner(request.auth.uid)
+      // The platform opens a student's account after deciding his card. Only an
+      // admin, only a student target, only true, only once. Every other field
+      // stays frozen.
+      allow update: if isAdmin()
         && request.auth.uid != uid
         && resource.data.role == 'student'
         && resource.data.get('verified', false) != true
@@ -217,14 +216,13 @@ service cloud.firestore {
           && request.resource.data.get('year', '') == acct(uid).year
           && request.resource.data.get('group', '') == acct(uid).group;
       }
-      allow get: if request.auth != null && (request.auth.uid == uid || isOwner(request.auth.uid));
-      allow list: if request.auth != null && isOwner(request.auth.uid);
+      allow get: if request.auth != null && (request.auth.uid == uid || isOwner(request.auth.uid) || isAdmin());
+      allow list: if request.auth != null && (isOwner(request.auth.uid) || isAdmin());
       allow create: if own() && okCard() && ownProfile();
       allow update: if own() && okCard() && ownProfile() && resource.data.status != 'pending';
-      // The reviewer's decision: the verdict and its audit trail, and the
-      // photo is dropped either way.
-      allow update: if request.auth != null
-        && isOwner(request.auth.uid)
+      // The platform's decision: the verdict and its audit trail, and the photo
+      // is dropped either way. A teacher reads the queue and decides nothing.
+      allow update: if isAdmin()
         && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reason', 'reviewedBy', 'reviewedAt', 'img'])
         && request.resource.data.status in ['verified', 'rejected']
@@ -380,17 +378,27 @@ service cloud.firestore {
           && live(uid)
           && request.resource.data.bac == acct(uid).bac
           && catalogMatches(uid);
-        allow update: if false;
-        allow delete: if request.auth != null && (request.auth.uid == uid || portalOwner() || isAdmin());
+        // The platform's verdict on the request. The student reads it; the
+        // module's teacher only sees it.
+        allow update: if isAdmin()
+          && resource.data.get('status', 'pending') == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reason', 'decidedBy', 'decidedAt'])
+          && request.resource.data.status in ['accepted', 'rejected']
+          && short(request.resource.data.get('reason', ''), 140)
+          && request.resource.data.decidedBy == request.auth.uid
+          && request.resource.data.decidedAt == request.time;
+        // The student withdraws his own request; the platform clears one.
+        allow delete: if request.auth != null && (request.auth.uid == uid || isAdmin());
       }
 
-      // Only the teacher creates a claim, from a pending request of a student
-      // whose profile bac is this record and whose group matches the record.
+      // The platform creates a claim when it accepts a student's join request:
+      // the request must be on file for this record, and his group must match
+      // the record. A teacher no longer creates claims.
       match /claims/{reg} {
         allow get: if request.auth != null
-          && (resource.data.uid == request.auth.uid || portalOwner());
+          && (resource.data.uid == request.auth.uid || portalOwner() || isAdmin());
         allow list: if false;
-        allow create: if portalOwner()
+        allow create: if isAdmin()
           && request.resource.data.keys().hasOnly(['uid', 'name'])
           && short(request.resource.data.get('name', ''), 120)
           && exists(/databases/$(database)/documents/portals/$(code)/requests/$(request.resource.data.uid))
@@ -401,7 +409,8 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/portals/$(code)/records/$(reg))
           && acct(request.resource.data.uid).gk == get(/databases/$(database)/documents/portals/$(code)/records/$(reg)).data.get('gk', '-');
         allow update: if false;
-        allow delete: if portalOwner();
+        // The module's teacher may still remove a student from his module.
+        allow delete: if portalOwner() || isAdmin();
       }
 
       // The student's submitted research file (metadata only; the PDF itself

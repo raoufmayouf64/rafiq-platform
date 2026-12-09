@@ -19,7 +19,7 @@ import 'qr_screens.dart';
 import '../widgets.dart';
 import 'research_mgmt.dart' show softCard, kBrandGradient;
 
-enum CardState { none, pending, approved }
+enum CardState { none, pending, approved, rejected }
 
 /// One module card on a student's home: published by a teacher for his
 /// specialty, year and group, with where the student stands.
@@ -32,7 +32,9 @@ class ModuleCard {
   final String research;
   /// Teacher name and title from the student's own record (approved cards only).
   final String prof;
-  const ModuleCard(this.entry, this.state, {this.matched = false, this.research = '', this.prof = ''});
+  /// Why the platform turned the request down (rejected cards only).
+  final String reason;
+  const ModuleCard(this.entry, this.state, {this.matched = false, this.research = '', this.prof = '', this.reason = ''});
 }
 
 /// Reads the PII-free projection written by the teacher. Only `get` is allowed
@@ -73,6 +75,7 @@ class FirestorePortalSource extends PortalSource {
       var st = CardState.none;
       var research = '';
       var prof = '';
+      var reason = '';
       try {
         final r = await portal.collection('records').doc(a.bac).get();
         st = r.exists ? CardState.approved : CardState.none;
@@ -84,24 +87,36 @@ class FirestorePortalSource extends PortalSource {
         if (pf is Map) {
           prof = [(pf['title'] ?? '').toString().trim(), (pf['name'] ?? '').toString().trim()].where((e) => e.isNotEmpty).join(' ');
         }
-        if (!r.exists) st = await _pendingOrNone(portal, uid);
+        if (!r.exists) {
+          final (s2, why) = await _requestInfo(portal, uid);
+          st = s2;
+          reason = why;
+        }
       } on FirebaseException catch (ex) {
         if (ex.code != 'permission-denied') rethrow;
-        st = await _pendingOrNone(portal, uid);
+        final (s2, why) = await _requestInfo(portal, uid);
+        st = s2;
+        reason = why;
       }
-      out.add(ModuleCard(e, st, matched: e.looseMatches(specialty: a.specialty, group: a.group), research: research, prof: prof));
+      out.add(ModuleCard(e, st, matched: e.looseMatches(specialty: a.specialty, group: a.group), research: research, prof: prof, reason: reason));
     }
     // Modules that match what he typed come first.
     out.sort((x, y) => (y.matched ? 1 : 0) - (x.matched ? 1 : 0));
     return out;
   }
 
-  Future<CardState> _pendingOrNone(DocumentReference<Map<String, dynamic>> portal, String uid) async {
+  /// Where the student stands on this module: no request, one waiting for the
+  /// platform, or one the platform turned down (with its reason).
+  Future<(CardState, String)> _requestInfo(DocumentReference<Map<String, dynamic>> portal, String uid) async {
     try {
       final d = await portal.collection('requests').doc(uid).get();
-      return d.exists ? CardState.pending : CardState.none;
+      if (!d.exists) return (CardState.none, '');
+      final data = d.data() ?? const <String, dynamic>{};
+      final status = (data['status'] ?? 'pending').toString();
+      if (status == 'rejected') return (CardState.rejected, (data['reason'] ?? '').toString());
+      return (CardState.pending, '');
     } on FirebaseException {
-      return CardState.none;
+      return (CardState.none, '');
     }
   }
 
@@ -110,6 +125,12 @@ class FirestorePortalSource extends PortalSource {
       {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async {
     final user = FirebaseAuth.instance.currentUser!;
     final ref = FirebaseFirestore.instance.collection('portals').doc(code).collection('requests').doc(user.uid);
+    // A request the platform turned down stays on file so the student can read
+    // the reason; asking again replaces it, so clear the old one first.
+    try {
+      final old = await ref.get();
+      if (old.exists) await ref.delete();
+    } catch (_) {}
     try {
       await ref.set({'uid': user.uid, 'bac': bac, 'name': name, 'group': group, 'first': first, 'last': last, 'specialty': specialty, 'year': year});
     } on FirebaseException catch (e) {
@@ -294,7 +315,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         _loadChat();
       }
     } on PortalDenied {
-      setState(() => error = 'لم يوافق الأستاذ على طلبك بعد.');
+      setState(() => error = 'لم توافق إدارة المنصة على طلبك بعد.');
     } catch (_) {
       setState(() => error = 'تعذر الاتصال أو الرمز غير صحيح.');
     } finally {
@@ -569,7 +590,7 @@ class _StudentHomeState extends State<StudentHome> {
     setState(() => busyCode = c.entry.code);
     try {
       await _send(c.entry.code);
-      if (mounted) toast(context, 'أُرسل طلبك إلى الأستاذ');
+      if (mounted) toast(context, 'أُرسل طلبك إلى إدارة المنصة');
     } catch (_) {
       if (mounted) toast(context, 'تعذر إرسال الطلب. تأكد أن بريدك مؤكد وأن بياناتك تطابق المقياس.');
     } finally {
@@ -616,7 +637,7 @@ class _StudentHomeState extends State<StudentHome> {
                   if (!snap.data!.any((m) => m.matched || m.state != CardState.none))
                     Padding(
                       padding: EdgeInsets.only(bottom: 12),
-                      child: Text('لم نجد مقياساً يطابق ما كتبته. اختر المقياس واضغط «طلب الانضمام» ليصل طلبك إلى الأستاذ.',
+                      child: Text('لم نجد مقياساً يطابق ما كتبته. اختر المقياس واضغط «طلب الانضمام» ليصل طلبك إلى إدارة المنصة.',
                           style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                     ),
                   for (var i = 0; i < snap.data!.length; i += 2)
@@ -767,7 +788,8 @@ class _StudentHomeState extends State<StudentHome> {
   Widget _card(ModuleCard m) {
     final (label, color, icon) = switch (m.state) {
       CardState.approved => ('تمت الموافقة', AppColors.good, Icons.check_circle_rounded),
-      CardState.pending => ('في انتظار موافقة الأستاذ', AppColors.warn, Icons.hourglass_top_rounded),
+      CardState.pending => ('في انتظار موافقة الإدارة', AppColors.warn, Icons.hourglass_top_rounded),
+      CardState.rejected => ('رُفض الطلب', AppColors.bad, Icons.cancel_outlined),
       CardState.none => ('لم تطلب بعد', AppColors.muted, Icons.lock_outline_rounded),
     };
     final busy = busyCode == m.entry.code;
@@ -837,8 +859,16 @@ class _StudentHomeState extends State<StudentHome> {
                 if (m.state == CardState.pending)
                   Padding(
                     padding: EdgeInsets.only(top: 10),
-                    child: Text('وصل طلبك إلى الأستاذ. ستظهر نتائجك هنا بمجرد موافقته.',
+                    child: Text('وصل طلبك إلى إدارة المنصة. ستظهر نتائجك هنا بمجرد الموافقة.',
                         style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                  ),
+                if (m.state == CardState.rejected)
+                  Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Text(
+                      m.reason.isEmpty ? 'رُفض طلبك. يمكنك إرساله مرة أخرى.' : 'رُفض طلبك: ${m.reason}',
+                      style: TextStyle(color: AppColors.bad, fontSize: 13),
+                    ),
                   ),
                 if (m.state != CardState.pending) ...[
                   const SizedBox(height: 14),

@@ -4,6 +4,7 @@ import '../admin_store.dart';
 import '../widgets.dart';
 import '../auth_service.dart';
 import 'admin_more.dart';
+import 'admin_requests.dart';
 import 'admin_ui.dart';
 
 /// The admin home: the platform numbers, the teachers waiting, the notices.
@@ -22,6 +23,7 @@ class _AdminHomeState extends State<AdminHome> {
   AdminStats? stats;
   List<TeacherRequest> pending = const [];
   List<Notice> notices = const [];
+  int requests = 0;
   bool busy = false;
 
   @override
@@ -35,11 +37,16 @@ class _AdminHomeState extends State<AdminHome> {
       final s = await widget.store.stats();
       final p = await widget.store.pendingTeachers();
       final n = await widget.store.notices();
+      var req = 0;
+      try {
+        req = (await widget.store.pendingCards()).length + (await widget.store.pendingJoins()).length;
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         stats = s;
         pending = p;
         notices = n;
+        requests = req;
       });
     } catch (_) {
       if (mounted) setState(() => stats ??= const AdminStats());
@@ -98,6 +105,33 @@ class _AdminHomeState extends State<AdminHome> {
                     Expanded(child: _Quick(icon: Icons.school_outlined, label: 'الطلبة', onTap: () => widget.onGoTab?.call(2))),
                     Expanded(child: _Quick(icon: Icons.menu_book_outlined, label: 'الكتالوج', onTap: () => widget.onGoTab?.call(3))),
                   ]),
+                ),
+                const SizedBox(height: 20),
+                AdminCard(
+                  margin: EdgeInsets.zero,
+                  padding: const EdgeInsets.all(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () async {
+                      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminRequests(store: widget.store)));
+                      _load();
+                    },
+                    child: Row(children: [
+                      AdminIconTile(icon: Icons.inbox_outlined, bg: AdminColors.orangeBg, fg: AdminColors.orange),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Text('الطلبات', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 2),
+                          Text(
+                            requests == 0 ? 'بطاقات الطلبة وطلبات الانضمام' : '$requests بانتظار قرارك',
+                            style: TextStyle(fontSize: 12.5, color: requests == 0 ? AdminColors.muted : AdminColors.orange, fontWeight: requests == 0 ? FontWeight.w400 : FontWeight.w700),
+                          ),
+                        ]),
+                      ),
+                      const Icon(Icons.chevron_left, color: AdminColors.muted),
+                    ]),
+                  ),
                 ),
                 const SizedBox(height: 20),
                 const AdminSection(title: 'أدوات'),
