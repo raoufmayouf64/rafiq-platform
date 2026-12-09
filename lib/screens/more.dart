@@ -44,6 +44,12 @@ class CourseScreen extends StatelessWidget {
           child: Column(children: [
             row('المقياس', c.name),
             row('المستوى (السنة)', c.level),
+            if (c.level.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 4),
+                child: Text('سنة المقياس «${c.level}»: لا يرى المقياس إلا طالب سنته وتخصصه مطابقان لها.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              ),
             row('التخصص', c.specialty),
             row('السداسي', c.semester),
             row('الوحدة', c.unit),
@@ -157,12 +163,25 @@ class _CourseEditorState extends State<CourseEditor> {
         const SizedBox(height: 14),
         for (final e in labels.entries) ...[
           if (e.key == 'level')
-            DropdownButtonFormField<String>(
-              initialValue: kYears.contains(c['level']!.text) ? c['level']!.text : null,
-              decoration: InputDecoration(labelText: e.value),
-              items: [for (final y in kYears) DropdownMenuItem(value: y, child: Text(y))],
-              onChanged: (v) => c['level']!.text = v ?? '',
-            )
+            // Free text, prefilled with what is stored, because the student's
+            // own year has to match it letter for letter.
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              TextField(
+                key: const ValueKey('level-field'),
+                controller: c['level'],
+                decoration: const InputDecoration(
+                  labelText: 'المستوى (السنة)',
+                  helperText: 'سنة الطالب في حسابه يجب أن تطابق هذا الحرف (مثال: ماستر 1).',
+                ),
+              ),
+              Wrap(spacing: 8, children: [
+                for (final y in kYears)
+                  ActionChip(
+                    label: Text(y),
+                    onPressed: () => setState(() => c['level']!.text = y),
+                  ),
+              ]),
+            ])
           else
             TextField(controller: c[e.key], decoration: InputDecoration(labelText: e.value)),
           const SizedBox(height: 10),

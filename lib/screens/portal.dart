@@ -598,11 +598,29 @@ class _StudentHomeState extends State<StudentHome> {
     if (auto) f.then(_autoRequest, onError: (_) {});
   }
 
+  /// Same year, when both sides have one.
+  bool _yearFits(CatalogEntry e) {
+    final mine = Student.normKey(widget.account.year);
+    final theirs = Student.normKey(e.year);
+    return mine.isEmpty || theirs.isEmpty || mine == theirs;
+  }
+
   Future<void> _request(ModuleCard c) async {
     setState(() => busyCode = c.entry.code);
     try {
       await _send(c.entry.code);
       if (mounted) toast(context, 'أُرسل طلبك إلى الأستاذ');
+    } on FirebaseException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'permission-denied' && !_yearFits(c.entry)) {
+        // Say which two years disagree and what he can do about it.
+        toast(
+            context,
+            'سنتك في حسابك «${widget.account.year}» وسنة المقياس «${c.entry.year}»، ولا يُقبل الطلب حتى تتطابقا. '
+            'اطلب من إدارة المنصة تصحيح سنتك في حسابك، ثم أعد الطلب.');
+      } else {
+        toast(context, 'تعذر إرسال الطلب. تأكد أن بريدك مؤكد وأن بياناتك تطابق المقياس.');
+      }
     } catch (_) {
       if (mounted) toast(context, 'تعذر إرسال الطلب. تأكد أن بريدك مؤكد وأن بياناتك تطابق المقياس.');
     } finally {
