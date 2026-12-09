@@ -514,6 +514,12 @@ class JoinRequest {
   const JoinRequest({required this.uid, required this.bac, required this.name, this.group = '', this.first = '', this.last = '', this.specialty = '', this.year = ''});
 }
 
+/// A student's card photo waiting for a reviewer. The photo is a base64 JPEG.
+class PendingVerification {
+  final String uid, name, specialty, year, group, imageB64;
+  const PendingVerification({required this.uid, required this.name, this.specialty = '', this.year = '', this.group = '', this.imageB64 = ''});
+}
+
 /// One module a teacher runs. Counts are filled when the list is loaded.
 class ModuleInfo {
   final String id, name, specialty, level, code;

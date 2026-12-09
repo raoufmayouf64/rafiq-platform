@@ -1,6 +1,6 @@
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'node:fs';
-import { doc, getDoc, setDoc, getDocs, collection, deleteDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, getDocs, collection, deleteDoc, updateDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import test from 'node:test';
 
 const env = await initializeTestEnvironment({
@@ -16,14 +16,14 @@ const Su = (uid) => ctx(uid, uid + '@gmail.com', false);   // unverified student
 await env.withSecurityRulesDisabled(async (c) => {
   const d = c.firestore();
   for (const t of ['t1', 't2']) await setDoc(doc(d, `accounts/${t}`), { role: 'teacher', first: 'a', last: 'b' });
-  await setDoc(doc(d, 'accounts/stu1'), { role: 'student', first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
-  await setDoc(doc(d, 'accounts/stu2'), { role: 'student', first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' }); // same bac declared
-  await setDoc(doc(d, 'accounts/stu3'), { role: 'student', first: 'a', last: 'b', bac: 'r2', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
-  await setDoc(doc(d, 'accounts/stu4'), { role: 'student', first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
-  await setDoc(doc(d, 'accounts/stu5'), { role: 'student', first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1', gk: '2' });
-  await setDoc(doc(d, 'accounts/stu6'), { role: 'student', first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1', tid: 't2' });
-  await setDoc(doc(d, 'accounts/stu7'), { role: 'student', first: 'a', last: 'b', bac: 'r7', gk: '1', specialty: 'Other', year: 'Y', group: '1' });  // other specialty
-  await setDoc(doc(d, 'accounts/stu8'), { role: 'student', first: 'a', last: 'b', bac: 'r8', gk: '9', specialty: 'S', year: 'Y', group: '9' });      // group not published
+  await setDoc(doc(d, 'accounts/stu1'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
+  await setDoc(doc(d, 'accounts/stu2'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' }); // same bac declared
+  await setDoc(doc(d, 'accounts/stu3'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r2', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
+  await setDoc(doc(d, 'accounts/stu4'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
+  await setDoc(doc(d, 'accounts/stu5'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1', gk: '2' });
+  await setDoc(doc(d, 'accounts/stu6'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r1', tid: 't1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1', tid: 't2' });
+  await setDoc(doc(d, 'accounts/stu7'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r7', gk: '1', specialty: 'Other', year: 'Y', group: '1' });  // other specialty
+  await setDoc(doc(d, 'accounts/stu8'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r8', gk: '9', specialty: 'S', year: 'Y', group: '9' });      // group not published
   await setDoc(doc(d, 'catalog/t1'), { module: 'M', specialty: 'S', year: 'Y', groups: ['1'], code: 'code1' });
   await setDoc(doc(d, 'portals/code2'), { ownerUid: 't2', courseName: 'c2' });
   await setDoc(doc(d, 'portals/code2/records/r1'), { firstName: 'a', gk: '1' });
@@ -274,4 +274,80 @@ test('messages and QR check-in', async () => {
   // session closed: live deleted, nobody can check in
   await assertSucceeds(deleteDoc(doc(T('t1'), 'portals/code1/live/current')));
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/checkins/ses1_r1'), ci('tok2')));
+});
+
+// ---- v1.3.0: student-card check, reviewed by a teacher in the app ----
+
+const CARD = (over = {}) => ({
+  img: 'A'.repeat(200), name: 'a b', specialty: 'S', year: 'Y', group: '1',
+  status: 'pending', reason: '', submittedAt: serverTimestamp(), ...over,
+});
+
+test('card: a student files his own photo, with his own identity only', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    for (const u of ['nv1', 'nv2', 'nv3']) {
+      await setDoc(doc(d, `accounts/${u}`), { role: 'student', first: 'a', last: 'b', bac: 'abcd', gk: '1', specialty: 'S', year: 'Y', group: '1' });
+    }
+  });
+  const s = S('nv1');
+  await assertFails(setDoc(doc(s, 'verifications/nv2'), CARD()));                       // someone else's card
+  await assertFails(setDoc(doc(T('t1'), 'verifications/t1'), CARD()));                  // a teacher has no card
+  await assertFails(setDoc(doc(s, 'verifications/nv1'), CARD({ name: 'x y' })));         // name not his own
+  await assertFails(setDoc(doc(s, 'verifications/nv1'), CARD({ specialty: 'Other' })));
+  await assertFails(setDoc(doc(s, 'verifications/nv1'), CARD({ group: '9' })));
+  await assertFails(setDoc(doc(s, 'verifications/nv1'), CARD({ img: 'A' })));            // too small
+  await assertFails(setDoc(doc(s, 'verifications/nv1'), CARD({ img: 'A'.repeat(700001) }))); // too large
+  await assertFails(setDoc(doc(s, 'verifications/nv1'), CARD({ status: 'verified' })));  // no self-approval
+  await assertFails(setDoc(doc(s, 'verifications/nv1'), CARD({ extra: 1 })));
+  await assertFails(setDoc(doc(s, 'verifications/nv1'), CARD({ submittedAt: new Date() })));
+  await assertSucceeds(setDoc(doc(s, 'verifications/nv1'), CARD()));
+  // his own photo can be replaced only after a rejection, not while pending
+  await assertFails(setDoc(doc(s, 'verifications/nv1'), CARD({ img: 'B'.repeat(200) })));
+});
+
+test('card: the reviewer decides, students cannot', async () => {
+  const s = S('nv1');
+  await assertFails(getDoc(doc(S('nv2'), 'verifications/nv1')));     // not his own, not a teacher
+  await assertFails(getDocs(collection(S('nv2'), 'verifications')));
+  await assertSucceeds(getDoc(doc(s, 'verifications/nv1')));
+  await assertSucceeds(getDoc(doc(T('t1'), 'verifications/nv1')));
+  await assertSucceeds(getDocs(collection(T('t1'), 'verifications')));
+
+  const decide = (status, over = {}) => ({ status, reason: '', reviewedBy: 't1', reviewedAt: serverTimestamp(), img: '', ...over });
+  await assertFails(updateDoc(doc(s, 'verifications/nv1'), decide('verified', { reviewedBy: 'nv1' })));  // self
+  await assertFails(updateDoc(doc(T('t1'), 'verifications/nv1'), decide('verified', { img: 'A'.repeat(200) }))); // photo kept
+  await assertFails(updateDoc(doc(T('t1'), 'verifications/nv1'), decide('verified', { name: 'zz' })));   // verdict only
+  await assertFails(updateDoc(doc(T('t1'), 'verifications/nv1'), decide('maybe')));
+  await assertFails(updateDoc(doc(T('t1'), 'verifications/nv1'), decide('rejected', { reason: 'x'.repeat(141) })));
+  await assertFails(updateDoc(doc(T('t1'), 'verifications/nv2'), decide('verified')));                  // nothing pending
+  await assertSucceeds(updateDoc(doc(T('t1'), 'verifications/nv1'), decide('verified')));
+});
+
+test('accounts: only a teacher opens a student account, only with a pending card, only once', async () => {
+  const open = (uid, over = {}) => ({ verified: true, verifiedBy: 't1', verifiedAt: serverTimestamp(), ...over });
+  await assertFails(updateDoc(doc(S('nv2'), 'accounts/nv2'), open('nv2', { verifiedBy: 'nv2' })));   // self
+  await assertFails(updateDoc(doc(S('nv2'), 'accounts/nv2'), { verified: false }));                  // student writes the flag at all
+  await assertFails(updateDoc(doc(T('t1'), 'accounts/nv2'), open('nv2')));                            // no card filed
+  await assertFails(updateDoc(doc(T('t1'), 'accounts/t1'), open('t1')));                              // a teacher is not a student
+  await assertFails(updateDoc(doc(T('t1'), 'accounts/nv2'), { ...open('nv2'), role: 'teacher' }));    // profile frozen
+  await assertFails(updateDoc(doc(T('t1'), 'accounts/nv2'), { verified: true, verifiedBy: 't1', verifiedAt: new Date() }));
+
+  await assertSucceeds(setDoc(doc(S('nv2'), 'verifications/nv2'), CARD()));
+  // the app sends both writes in one batch
+  const d = T('t1');
+  const b = writeBatch(d);
+  b.update(doc(d, 'verifications/nv2'), { status: 'verified', reason: '', reviewedBy: 't1', reviewedAt: serverTimestamp(), img: '' });
+  b.update(doc(d, 'accounts/nv2'), open('nv2'));
+  await assertSucceeds(b.commit());
+  await assertFails(updateDoc(doc(T('t1'), 'accounts/nv2'), open('nv2')));                            // already open
+  await assertSucceeds(getDoc(doc(S('nv2'), 'verifications/nv2')));
+});
+
+test('an unverified student cannot ask to join a module', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'accounts/nv4'), { role: 'student', first: 'a', last: 'b', bac: 'r1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
+  });
+  await assertFails(setDoc(doc(S('nv4'), 'portals/code1/requests/nv4'), REQ('nv4', 'r1')));
+  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/requests/stu1'), REQ('stu1', 'r1')));
 });

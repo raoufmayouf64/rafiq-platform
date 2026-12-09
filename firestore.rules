@@ -47,7 +47,72 @@ service cloud.firestore {
                 && short(request.resource.data.get('group', ''), 40)
                 && short(request.resource.data.get('tid', ''), 64)
                 && request.resource.data.get('gk', '') is string && request.resource.data.get('gk', '').size() >= 1));
-      allow update, delete: if false;
+      // A reviewer opens a student's account. Only a teacher account, only a
+      // student target, only true, only once, and only while that student has
+      // a card waiting for review. Every other field stays frozen.
+      allow update: if request.auth != null
+        && isOwner(request.auth.uid)
+        && request.auth.uid != uid
+        && resource.data.role == 'student'
+        && resource.data.get('verified', false) != true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified', 'verifiedBy', 'verifiedAt'])
+        && request.resource.data.verified == true
+        && request.resource.data.verifiedBy == request.auth.uid
+        && request.resource.data.verifiedAt == request.time
+        && exists(/databases/$(database)/documents/verifications/$(uid))
+        && get(/databases/$(database)/documents/verifications/$(uid)).data.status == 'pending';
+      allow delete: if false;
+    }
+
+    // A student's card photo, sent for a teacher's review. The student writes
+    // it only while it is new or was rejected; the reviewer decides. The photo
+    // is a compressed JPEG in base64, kept well under the 1 MB document limit.
+    match /verifications/{uid} {
+      function okCard() {
+        return request.resource.data.keys().hasOnly(['img', 'name', 'specialty', 'year', 'group', 'status', 'reason', 'submittedAt'])
+          && request.resource.data.get('img', '') is string
+          && request.resource.data.img.size() >= 100
+          && request.resource.data.img.size() <= 700000
+          && short(request.resource.data.get('name', ''), 120)
+          && short(request.resource.data.get('specialty', ''), 80)
+          && short(request.resource.data.get('year', ''), 40)
+          && short(request.resource.data.get('group', ''), 40)
+          && request.resource.data.get('status', '') == 'pending'
+          && request.resource.data.get('reason', '') == ''
+          && request.resource.data.submittedAt == request.time;
+      }
+      // The student's own, and only while he is still unverified.
+      function own() {
+        return request.auth != null
+          && request.auth.uid == uid
+          && request.auth.token.email_verified == true
+          && acct(uid).role == 'student'
+          && acct(uid).get('verified', false) != true;
+      }
+      // The identity on the card is what he typed at sign-up, so a photo of
+      // someone else's card cannot be filed under his name.
+      function ownProfile() {
+        return request.resource.data.get('name', '') == acct(uid).first + ' ' + acct(uid).last
+          && request.resource.data.get('specialty', '') == acct(uid).specialty
+          && request.resource.data.get('year', '') == acct(uid).year
+          && request.resource.data.get('group', '') == acct(uid).group;
+      }
+      allow get: if request.auth != null && (request.auth.uid == uid || isOwner(request.auth.uid));
+      allow list: if request.auth != null && isOwner(request.auth.uid);
+      allow create: if own() && okCard() && ownProfile();
+      allow update: if own() && okCard() && ownProfile() && resource.data.status != 'pending';
+      // The reviewer's decision: the verdict and its audit trail, and the
+      // photo is dropped either way.
+      allow update: if request.auth != null
+        && isOwner(request.auth.uid)
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reason', 'reviewedBy', 'reviewedAt', 'img'])
+        && request.resource.data.status in ['verified', 'rejected']
+        && short(request.resource.data.get('reason', ''), 140)
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.img == '';
+      allow delete: if false;
     }
 
     // Public, PII-free list of published courses for student sign-up. Only
@@ -158,6 +223,7 @@ service cloud.firestore {
           && request.resource.data.get('specialty', acct(uid).specialty) == acct(uid).specialty
           && request.resource.data.get('year', acct(uid).year) == acct(uid).year
           && acct(uid).role == 'student'
+          && acct(uid).get('verified', false) == true
           && request.resource.data.bac == acct(uid).bac
           && catalogMatches(uid);
         allow update: if false;
@@ -176,6 +242,7 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/portals/$(code)/requests/$(request.resource.data.uid))
           && get(/databases/$(database)/documents/portals/$(code)/requests/$(request.resource.data.uid)).data.bac == reg
           && acct(request.resource.data.uid).role == 'student'
+          && acct(request.resource.data.uid).get('verified', false) == true
           && acct(request.resource.data.uid).bac == reg
           && exists(/databases/$(database)/documents/portals/$(code)/records/$(reg))
           && acct(request.resource.data.uid).gk == get(/databases/$(database)/documents/portals/$(code)/records/$(reg)).data.get('gk', '-');

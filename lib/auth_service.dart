@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'models.dart';
+import 'verify/card_image.dart';
 
 const _academicMarkers = ['univ', 'edu', 'ens', 'esi', 'cu-', 'ecole', 'usthb', 'ummto'];
 
@@ -57,6 +60,7 @@ class Account {
   final String last;
   final String bac; // student only, normalised like a portal record key
   final String module, specialty, year, group, tid; // student only, picked from the catalog
+  final bool verified; // student card accepted by a reviewer (students only)
   const Account({
     required this.role,
     required this.first,
@@ -67,6 +71,7 @@ class Account {
     this.year = '',
     this.group = '',
     this.tid = '',
+    this.verified = false,
   });
 
   bool get isStudent => role == 'student';
@@ -85,8 +90,17 @@ class Account {
       year: (m['year'] ?? '').toString(),
       group: (m['group'] ?? '').toString(),
       tid: (m['tid'] ?? '').toString(),
+      verified: m['verified'] == true,
     );
   }
+}
+
+/// Where a student's card check stands. status: none | pending | rejected | verified.
+class VerificationState {
+  final String status;
+  final String reason;
+  const VerificationState(this.status, [this.reason = '']);
+  static const none = VerificationState('none');
 }
 
 class AuthService {
@@ -163,6 +177,28 @@ class AuthService {
     await u.reload();
     await auth.currentUser?.getIdToken(true);
     return auth.currentUser?.emailVerified ?? false;
+  }
+
+  Stream<VerificationState> verificationStream(String uid) => db.collection('verifications').doc(uid).snapshots().map((d) {
+        final m = d.data();
+        if (m == null) return VerificationState.none;
+        return VerificationState((m['status'] ?? 'none').toString(), (m['reason'] ?? '').toString());
+      });
+
+  /// Sends the student's card photo for review. Replaces any earlier one.
+  Future<void> submitVerification(String uid, Account a, Uint8List jpeg) {
+    final b64 = base64Encode(jpeg);
+    if (b64.length > maxCardB64) throw const FormatException('image too large');
+    return db.collection('verifications').doc(uid).set({
+      'img': b64,
+      'name': '${a.first} ${a.last}',
+      'specialty': a.specialty,
+      'year': a.year,
+      'group': a.group,
+      'status': 'pending',
+      'reason': '',
+      'submittedAt': FieldValue.serverTimestamp(),
+    });
   }
 
   Future<void> signOut() => auth.signOut();

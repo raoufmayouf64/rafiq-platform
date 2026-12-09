@@ -7,6 +7,7 @@ import 'app_state.dart';
 import 'auth_service.dart';
 import 'firebase_options.dart';
 import 'screens/login.dart';
+import 'screens/verify_card.dart';
 import 'screens/onboarding.dart';
 import 'screens/portal.dart';
 import 'screens/shell.dart';
@@ -122,6 +123,9 @@ class _AuthGateState extends State<AuthGate> {
             if (a == null) return _waiting();
             if (!user.emailVerified) {
               return VerifyEmailScreen(service: service, email: user.email ?? '');
+            }
+            if (a.isStudent && !a.verified) {
+              return VerifyCardScreen(service: service, uid: user.uid, account: a);
             }
             if (a.isStudent) {
               return ExitGuard(

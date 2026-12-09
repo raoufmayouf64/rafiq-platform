@@ -106,6 +106,13 @@ abstract class DataStore {
   /// Rejects (deletes) a request. The student may ask again.
   Future<void> rejectRequest(String code, String uid);
 
+  /// Student-card photos waiting for this reviewer.
+  Future<List<PendingVerification>> listVerifications();
+
+  /// Accepts or rejects one card. Accepting marks the student verified; the
+  /// photo is deleted either way. [reason] is shown to the student on reject.
+  Future<void> reviewVerification(String uid, {required bool approve, String reason = ''});
+
   /// Modules this teacher runs (first one is the original, id "main").
   String get activeModule;
   Future<List<ModuleInfo>> listModules();
@@ -314,6 +321,16 @@ class MemoryStore implements DataStore {
 
   @override
   Future<void> rejectRequest(String code, String uid) async => requests.removeWhere((e) => e.uid == uid);
+
+  final List<PendingVerification> verifications = [];
+  final List<String> reviewed = [];
+  @override
+  Future<List<PendingVerification>> listVerifications() async => List.of(verifications);
+  @override
+  Future<void> reviewVerification(String uid, {required bool approve, String reason = ''}) async {
+    reviewed.add('$uid:${approve ? 'ok' : 'no'}:$reason');
+    verifications.removeWhere((e) => e.uid == uid);
+  }
 
   final List<String> claimResets = [];
   @override
@@ -686,6 +703,39 @@ class FirestoreStore implements DataStore {
     final info = d.data()?['researchInfo'];
     final got = info is Map ? (info['title'] ?? '').toString() : '';
     return got == title;
+  }
+
+  @override
+  Future<List<PendingVerification>> listVerifications() async {
+    final q = await db.collection('verifications').where('status', isEqualTo: 'pending').get();
+    return [
+      for (final d in q.docs)
+        PendingVerification(
+          uid: d.id,
+          name: (d.data()['name'] ?? '').toString(),
+          specialty: (d.data()['specialty'] ?? '').toString(),
+          year: (d.data()['year'] ?? '').toString(),
+          group: (d.data()['group'] ?? '').toString(),
+          imageB64: (d.data()['img'] ?? '').toString(),
+        )
+    ];
+  }
+
+  @override
+  Future<void> reviewVerification(String studentUid, {required bool approve, String reason = ''}) async {
+    final b = db.batch();
+    final at = FieldValue.serverTimestamp();
+    b.update(db.collection('verifications').doc(studentUid), {
+      'status': approve ? 'verified' : 'rejected',
+      'reason': approve ? '' : (reason.length > 140 ? reason.substring(0, 140) : reason),
+      'reviewedBy': uid,
+      'reviewedAt': at,
+      'img': '',
+    });
+    if (approve) {
+      b.update(db.collection('accounts').doc(studentUid), {'verified': true, 'verifiedBy': uid, 'verifiedAt': at});
+    }
+    await b.commit();
   }
 
   @override
