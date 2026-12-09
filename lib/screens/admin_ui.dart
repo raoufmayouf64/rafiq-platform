@@ -209,6 +209,46 @@ class AdminChip extends StatelessWidget {
   }
 }
 
+/// The white search pill every admin list starts with.
+class AdminSearchField extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  const AdminSearchField({super.key, required this.controller, required this.hint});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 50,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [BoxShadow(color: AdminColors.shadow, blurRadius: 18, offset: Offset(0, 6))],
+      ),
+      child: Row(children: [
+        const Icon(Icons.search, color: Color(0xFF94A3B8), size: 20),
+        const SizedBox(width: 8),
+        Expanded(
+          child: TextField(
+            controller: controller,
+            style: const TextStyle(fontSize: 13.5, color: AdminColors.text),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13.5),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              isDense: true,
+              filled: false,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 /// The pill tabs (الكل / بانتظار / نشط) and (التخصصات / السنوات / الأفواج).
 class AdminTabs extends StatelessWidget {
   final List<String> labels;

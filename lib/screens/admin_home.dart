@@ -88,6 +88,23 @@ class _AdminHomeState extends State<AdminHome> {
                   const SizedBox(width: 12),
                   Expanded(child: _Stat(value: '${s.pending}', label: 'طلب معلق', icon: Icons.schedule_outlined, bg: AdminColors.orangeBg, fg: AdminColors.orange)),
                 ]),
+                const SizedBox(height: 20),
+                const AdminSection(title: 'إجراءات سريعة'),
+                AdminCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+                  child: Row(children: [
+                    Expanded(child: _Quick(icon: Icons.groups_outlined, label: 'الأساتذة', onTap: () => widget.onGoTab?.call(1))),
+                    Expanded(child: _Quick(icon: Icons.school_outlined, label: 'الطلبة', onTap: () => widget.onGoTab?.call(2))),
+                    Expanded(child: _Quick(icon: Icons.menu_book_outlined, label: 'الكتالوج', onTap: () => widget.onGoTab?.call(3))),
+                    Expanded(
+                      child: _Quick(
+                        icon: Icons.campaign_outlined,
+                        label: 'إعلان',
+                        onTap: () => showNoticeComposer(context, widget.store, onDone: _load),
+                      ),
+                    ),
+                  ]),
+                ),
                 const SizedBox(height: 22),
                 AdminSection(
                   title: 'بانتظار موافقتك',
@@ -146,6 +163,32 @@ class _AdminHomeState extends State<AdminHome> {
             ),
           ],
         ),
+      ]),
+    );
+  }
+}
+
+class _Quick extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _Quick({required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Column(children: [
+        Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: AdminColors.tealBg, borderRadius: BorderRadius.circular(14)),
+          child: Icon(icon, color: AdminColors.primary, size: 21),
+        ),
+        const SizedBox(height: 7),
+        Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AdminColors.text)),
       ]),
     );
   }

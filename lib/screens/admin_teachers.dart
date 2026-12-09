@@ -1,13 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../admin_store.dart';
+import '../auth_service.dart';
 import '../widgets.dart';
 import 'admin_ui.dart';
 
 /// The teachers screen: every account, searchable, with the decision buttons.
 class AdminTeachers extends StatefulWidget {
   final AdminStore store;
-  const AdminTeachers({super.key, required this.store});
+
+  /// Used only to send a teacher a password-reset mail.
+  final AuthService? service;
+  const AdminTeachers({super.key, required this.store, this.service});
 
   @override
   State<AdminTeachers> createState() => _AdminTeachersState();
@@ -61,12 +65,14 @@ class _AdminTeachersState extends State<AdminTeachers> {
 
   int _modulesOf(String uid) => modules.where((m) => m.ownerUid == uid).length;
 
+  List<ModuleRow> _ownedBy(String uid) => [for (final m in modules) if (m.ownerUid == uid) m];
+
   List<AccountRow> get _shown {
     final q = _search.text.trim().toLowerCase();
     return [
       for (final r in accounts)
         if (_staff(r)
-            && (tab == 0 || (tab == 1 && _isPending(r)) || (tab == 2 && _isActive(r)))
+            && (tab == 0 || (tab == 1 && _isPending(r)) || (tab == 2 && _isActive(r)) || (tab == 3 && r.suspended))
             && (q.isEmpty || r.name.toLowerCase().contains(q) || r.email.toLowerCase().contains(q)))
           r
     ];
@@ -77,6 +83,7 @@ class _AdminTeachersState extends State<AdminTeachers> {
     final teachers = accounts.where(_staff).length;
     final pending = accounts.where(_isPending).length;
     final active = accounts.where(_isActive).length;
+    final stopped = accounts.where((r) => _staff(r) && r.suspended).length;
     final shown = _shown;
     return RefreshIndicator(
       onRefresh: _load,
@@ -91,41 +98,13 @@ class _AdminTeachersState extends State<AdminTeachers> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 132, 16, 0),
-              child: Container(
-                height: 50,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: const [BoxShadow(color: AdminColors.shadow, blurRadius: 18, offset: Offset(0, 6))],
-                ),
-                child: Row(children: [
-                  const Icon(Icons.search, color: Color(0xFF94A3B8), size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _search,
-                      style: const TextStyle(fontSize: 13.5, color: AdminColors.text),
-                      decoration: const InputDecoration(
-                        hintText: 'بحث بالاسم أو البريد...',
-                        hintStyle: TextStyle(color: Color(0xFF94A3B8), fontSize: 13.5),
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        isDense: true,
-                        filled: false,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                  ),
-                ]),
-              ),
+              child: AdminSearchField(controller: _search, hint: 'بحث بالاسم أو البريد...'),
             ),
             const SizedBox(height: 16),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: AdminTabs(
-                labels: ['الكل $teachers', 'بانتظار $pending', 'نشط $active'],
+                labels: ['الكل', 'بانتظار $pending', 'نشط $active', 'موقوف $stopped'],
                 index: tab,
                 onTap: (i) => setState(() => tab = i),
               ),
@@ -160,7 +139,15 @@ class _AdminTeachersState extends State<AdminTeachers> {
                                 await _act(() => widget.store.setSuspended(r.uid, suspended: true), 'تم الإيقاف');
                               },
                               onRestore: () => _act(() => widget.store.setSuspended(r.uid, suspended: false), 'تم إرجاع الحساب'),
-                              onProfile: () => showAccountSheet(context, widget.store, r, modules: _modulesOf(r.uid), onChanged: _load),
+                              onProfile: () => showAccountSheet(
+                                context,
+                                widget.store,
+                                r,
+                                modules: _modulesOf(r.uid),
+                                owned: _ownedBy(r.uid),
+                                service: widget.service,
+                                onChanged: _load,
+                              ),
                             ),
                           ),
                       ],
@@ -236,6 +223,12 @@ class _AccountCard extends StatelessWidget {
             width: double.infinity,
             child: AdminOutlineButton(label: 'إرجاع الحساب', onPressed: busy ? null : onRestore),
           )
+        else if (row.role == 'admin')
+          // The rules never suspend an admin: the button would only fail.
+          SizedBox(
+            width: double.infinity,
+            child: AdminOutlineButton(label: 'عرض الملف', onPressed: onProfile),
+          )
         else
           Row(children: [
             Expanded(child: AdminOutlineButton(label: 'عرض الملف', onPressed: onProfile)),
@@ -253,16 +246,21 @@ Future<void> showAccountSheet(
   AdminStore store,
   AccountRow row, {
   int modules = 0,
+  List<ModuleRow> owned = const [],
+  AuthService? service,
   VoidCallback? onChanged,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.white,
+    isScrollControlled: true,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (c) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * 0.82),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             AdminAvatar(initial: row.name, size: 48),
             const SizedBox(width: 12),
@@ -279,11 +277,54 @@ Future<void> showAccountSheet(
           if (row.isTeacher) _kv('الموافقة', row.approved ? 'مقبول' : 'بانتظار الموافقة'),
           _kv('الحالة', row.suspended ? 'موقوف' : 'نشط'),
           if (row.isTeacher) _kv('المقاييس المنشورة', '$modules'),
-          const SizedBox(height: 8),
-          const Text(
-            'لا يطّلع المدير على نقاط الطلبة ولا على حضورهم ولا على قوائمهم.',
-            style: TextStyle(fontSize: 12.5, color: AdminColors.muted, height: 1.5),
-          ),
+          if (row.isTeacher && owned.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            const Text('مقاييسه:', style: TextStyle(fontSize: 12.5, color: AdminColors.muted)),
+            const SizedBox(height: 6),
+            for (final m in owned.take(6))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(children: [
+                  const Icon(Icons.menu_book_outlined, size: 14, color: AdminColors.muted),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      [m.module, m.specialty, m.year].where((e) => e.isNotEmpty).join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5, color: AdminColors.text),
+                    ),
+                  ),
+                ]),
+              ),
+            if (owned.length > 6)
+              Text('و${owned.length - 6} أخرى', style: const TextStyle(fontSize: 12, color: AdminColors.muted)),
+          ],
+          if (row.isStudent) ...[
+            _kv('رقم التسجيل', row.regNo.isEmpty ? '—' : row.regNo),
+            _kv('التخصص', row.specialty.isEmpty ? '—' : row.specialty),
+            _kv('السنة', row.year.isEmpty ? '—' : row.year),
+            _kv('الفوج', row.group.isEmpty ? '—' : row.group),
+            _kv('بطاقة الطالب', row.verified ? 'موثّقة' : 'بانتظار التوثيق'),
+          ],
+          if (row.isTeacher && row.email.isNotEmpty && service != null) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: AdminOutlineButton(
+                label: 'إرسال رابط إعادة تعيين كلمة السر',
+                icon: Icons.mail_outline,
+                onPressed: () async {
+                  try {
+                    await service.resetPassword(row.email);
+                    if (c.mounted) toast(c, 'أرسلنا رابط إعادة التعيين إلى بريده.');
+                  } catch (_) {
+                    if (c.mounted) toast(c, 'تعذر الإرسال. تحقق من الاتصال.');
+                  }
+                },
+              ),
+            ),
+          ],
           if (row.isTeacher && row.approved && !row.suspended && row.role == 'teacher') ...[
             const SizedBox(height: 16),
             SizedBox(
@@ -303,7 +344,8 @@ Future<void> showAccountSheet(
               ),
             ),
           ],
-        ]),
+          ]),
+        ),
       ),
     ),
   );

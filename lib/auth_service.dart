@@ -179,6 +179,17 @@ class AuthService {
 
   Future<void> resetPassword(String email) => auth.sendPasswordResetEmail(email: email.trim().toLowerCase());
 
+  /// Changes the signed-in manager's password. Firebase only allows it shortly
+  /// after a sign-in, so the current password is used to re-enter first.
+  Future<void> changePassword({required String current, required String next}) async {
+    final u = auth.currentUser;
+    if (u == null) throw StateError('no-session');
+    final email = u.email ?? '';
+    if (email.isEmpty) throw StateError('no-email');
+    await u.reauthenticateWithCredential(EmailAuthProvider.credential(email: email, password: current));
+    await u.updatePassword(next);
+  }
+
   Future<void> resendVerification() async => auth.currentUser?.sendEmailVerification();
 
   /// Reloads the user and refreshes the ID token so the rules see

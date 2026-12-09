@@ -61,6 +61,8 @@ service cloud.firestore {
       allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
       allow create: if request.auth != null && request.auth.uid == uid
+        && (!exists(/databases/$(database)/documents/settings/registration)
+          || get(/databases/$(database)/documents/settings/registration).data.get('open', true) == true)
         && request.resource.data.keys().hasOnly(['role', 'first', 'last', 'email', 'approved', 'bac', 'module', 'specialty', 'year', 'group', 'tid', 'gk'])
         && request.resource.data.get('email', request.auth.token.email) == request.auth.token.email
         && request.resource.data.role in ['teacher', 'student']
@@ -108,6 +110,19 @@ service cloud.firestore {
         && request.resource.data.status in ['active', 'suspended']
         && request.resource.data.statusBy == request.auth.uid
         && request.resource.data.statusAt == request.time;
+      // An admin moves a student to another group, or fixes his specialty or
+      // year. The portal key moves with the group, and the trail says who
+      // moved him. Nothing else in the profile moves.
+      allow update: if isAdmin()
+        && request.auth.uid != uid
+        && resource.data.role == 'student'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['group', 'gk', 'specialty', 'year', 'groupBy', 'groupAt'])
+        && request.resource.data.get('group', '') is string
+        && request.resource.data.get('group', '').size() <= 40
+        && short(request.resource.data.get('specialty', ''), 80)
+        && short(request.resource.data.get('year', ''), 40)
+        && request.resource.data.groupBy == request.auth.uid
+        && request.resource.data.groupAt == request.time;
       // An admin makes another approved teacher an admin. One way only: a
       // client never writes 'admin' anywhere else, and nobody demotes.
       allow update: if isAdmin()
@@ -116,7 +131,10 @@ service cloud.firestore {
         && resource.data.get('approved', true) == true
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
         && request.resource.data.role == 'admin';
-      allow delete: if false;
+      // An admin removes a teacher. The manager app clears the teacher's own
+      // data first; with no profile the mailbox has no role, so it can never
+      // reach the teacher area again.
+      allow delete: if isAdmin() && resource.data.role == 'teacher';
     }
 
     // Platform-wide notices. An admin writes them; every signed-in user reads
@@ -124,7 +142,9 @@ service cloud.firestore {
     match /notices/{id} {
       allow read: if request.auth != null;
       allow create: if isAdmin()
-        && request.resource.data.keys().hasOnly(['title', 'text', 'by', 'at'])
+        && request.resource.data.keys().hasOnly(['title', 'text', 'audience', 'specialty', 'by', 'at'])
+        && request.resource.data.get('audience', 'all') in ['all', 'teachers', 'students']
+        && short(request.resource.data.get('specialty', ''), 80)
         && short(request.resource.data.get('title', ''), 80)
         && request.resource.data.text is string
         && request.resource.data.text.size() >= 1
@@ -132,6 +152,28 @@ service cloud.firestore {
         && request.resource.data.by == request.auth.uid
         && request.resource.data.at == request.time;
       allow update, delete: if isAdmin();
+    }
+
+    // The platform settings the manager app keeps: the academic year, and
+    // whether registration is open. Every signed-in user reads them; only an
+    // admin writes.
+    match /settings/{doc} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    // What the managers did, in order. Written by the manager app only, always
+    // under the writer's own uid, never edited and never deleted.
+    match /activity/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['by', 'at', 'action', 'target', 'detail'])
+        && short(request.resource.data.get('action', ''), 40)
+        && short(request.resource.data.get('target', ''), 120)
+        && short(request.resource.data.get('detail', ''), 200)
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
     }
 
     // The platform lists (specialties, years, groups) an admin keeps. Every
@@ -237,18 +279,22 @@ service cloud.firestore {
           || (isOwner(resource.data.get('ownerUid', '-'))
             && request.resource.data.ownerUid == resource.data.ownerUid
             && request.resource.data.code == tid));
-      allow delete: if isOwner(tid) || isOwner(resource.data.get('ownerUid', '-'));
+      allow delete: if isOwner(tid) || isOwner(resource.data.get('ownerUid', '-')) || isAdmin();
+      // An admin can also correct a published module, though the teacher's own
+      // next publish wins over any edit made here.
+      allow update: if isAdmin() && okCatalog();
     }
 
     // Teacher data
     match /users/{uid}/private/{doc} {
       allow read: if isOwner(uid);
+      allow delete: if isAdmin();
       allow write: if isOwner(uid)
         && short(request.resource.data.get('name', ''), 200)
         && short(request.resource.data.get('portalCode', ''), 32);
     }
     match /users/{uid}/students/{id} {
-      allow read: if isOwner(uid);
+      allow read: if isOwner(uid) || isAdmin();
       allow create, update: if isOwner(uid)
         && short(request.resource.data.get('regNo', ''), 40)
         && short(request.resource.data.get('firstName', ''), 100)
@@ -256,28 +302,30 @@ service cloud.firestore {
         && short(request.resource.data.get('group', ''), 60)
         && short(request.resource.data.get('specialty', ''), 80)
         && short(request.resource.data.get('year', ''), 40);
-      allow delete: if isOwner(uid);
+      allow delete: if isOwner(uid) || isAdmin();
     }
     match /users/{uid}/sessions/{id} {
-      allow read: if isOwner(uid);
+      allow read: if isOwner(uid) || isAdmin();
       allow create, update: if isOwner(uid)
         && request.resource.data.number is int
         && request.resource.data.number >= 1
         && request.resource.data.number <= 500
         && short(request.resource.data.get('date', ''), 10);
-      allow delete: if isOwner(uid);
+      allow delete: if isOwner(uid) || isAdmin();
     }
     match /users/{uid}/attendance/{id} {
-      allow read, write: if isOwner(uid);
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if isOwner(uid);
+      allow delete: if isOwner(uid) || isAdmin();
     }
     match /users/{uid}/grades/{id} {
-      allow read: if isOwner(uid);
+      allow read: if isOwner(uid) || isAdmin();
       allow create, update: if isOwner(uid)
         && okGrade(request.resource.data.get('research', null), 6)
         && okGrade(request.resource.data.get('exam1', null), 5)
         && okGrade(request.resource.data.get('exam2', null), 5)
         && okGrade(request.resource.data.get('participation', null), 2);
-      allow delete: if isOwner(uid);
+      allow delete: if isOwner(uid) || isAdmin();
     }
 
     // Student portal. The code is unguessable but shared in class, and bac
@@ -285,9 +333,10 @@ service cloud.firestore {
     // account by a create-only claim. The teacher can delete a claim.
     match /portals/{code} {
       allow get: if request.auth != null;
-      allow list: if false;
+      allow list: if request.auth != null && isAdmin();
       allow create: if isOwner(request.resource.data.ownerUid);
-      allow update, delete: if isOwner(resource.data.ownerUid);
+      allow update: if isOwner(resource.data.ownerUid);
+      allow delete: if isOwner(resource.data.ownerUid) || isAdmin();
 
       function portalOwner() {
         return isOwner(get(/databases/$(database)/documents/portals/$(code)).data.ownerUid);
@@ -313,8 +362,8 @@ service cloud.firestore {
       }
 
       match /requests/{uid} {
-        allow get: if request.auth != null && (request.auth.uid == uid || portalOwner());
-        allow list: if portalOwner();
+        allow get: if request.auth != null && (request.auth.uid == uid || portalOwner() || isAdmin());
+        allow list: if portalOwner() || isAdmin();
         allow create: if request.auth != null
           && request.auth.uid == uid
           && request.auth.token.email_verified == true
@@ -332,7 +381,7 @@ service cloud.firestore {
           && request.resource.data.bac == acct(uid).bac
           && catalogMatches(uid);
         allow update: if false;
-        allow delete: if request.auth != null && (request.auth.uid == uid || portalOwner());
+        allow delete: if request.auth != null && (request.auth.uid == uid || portalOwner() || isAdmin());
       }
 
       // Only the teacher creates a claim, from a pending request of a student
@@ -432,8 +481,8 @@ service cloud.firestore {
       }
 
       match /checkins/{id} {
-        allow get: if request.auth != null && (portalOwner() || resource.data.uid == request.auth.uid);
-        allow list: if portalOwner();
+        allow get: if request.auth != null && (portalOwner() || resource.data.uid == request.auth.uid || isAdmin());
+        allow list: if portalOwner() || isAdmin();
         allow create: if request.auth != null
           && request.auth.token.email_verified == true
           && request.resource.data.keys().hasOnly(['sid', 'reg', 'uid', 'token', 'at'])
@@ -454,8 +503,9 @@ service cloud.firestore {
       match /records/{reg} {
         allow get: if request.auth != null
           && (portalOwner()
-            || get(/databases/$(database)/documents/portals/$(code)/claims/$(reg)).data.uid == request.auth.uid);
-        allow list: if false;
+            || get(/databases/$(database)/documents/portals/$(code)/claims/$(reg)).data.uid == request.auth.uid
+            || isAdmin());
+        allow list: if request.auth != null && isAdmin();
         allow write: if portalOwner();
       }
     }

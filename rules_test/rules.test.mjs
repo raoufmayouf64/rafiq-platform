@@ -446,11 +446,15 @@ test('notices: the admin writes, everyone reads, nobody else writes', async () =
   await assertSucceeds(deleteDoc(doc(A('adm1'), 'notices/n1')));
 });
 
-test('admin: no teacher area, no grades, no attendance, no rosters', async () => {
-  await assertFails(getDoc(doc(A('adm1'), 'users/t1/grades/s1')));
-  await assertFails(getDocs(collection(A('adm1'), 'users/t1/students')));
-  await assertFails(getDoc(doc(A('adm1'), 'users/t1/attendance/a1')));
+test('admin: reads the teacher data the reports need, but never writes it', async () => {
+  // The admin sees the marks and the rosters; the teacher still owns them.
+  await assertSucceeds(getDoc(doc(A('adm1'), 'users/t1/grades/s1')));
+  await assertSucceeds(getDocs(collection(A('adm1'), 'users/t1/students')));
+  await assertSucceeds(getDoc(doc(A('adm1'), 'users/t1/attendance/a1')));
   await assertFails(setDoc(doc(A('adm1'), 'users/t1/grades/s9'), { research: 1 }));
+  await assertFails(setDoc(doc(A('adm1'), 'users/t1/students/s9'), { regNo: '9', firstName: 'a', lastName: 'b' }));
+  // Another teacher still cannot read them.
+  await assertFails(getDoc(doc(T('t2'), 'users/t1/grades/s1')));
 });
 
 test('platform lists: the admin writes them, teachers publish inside them', async () => {
@@ -470,4 +474,78 @@ test('platform lists: the admin writes them, teachers publish inside them', asyn
   await assertSucceeds(setDoc(doc(T('t1'), 'catalog/codeP5'), entry('codeP5', { specialty: 's' })));  // case is normalised
   await env.withSecurityRulesDisabled(async (c) => { await deleteDoc(doc(c.firestore(), 'platform/catalog')); });
   await assertSucceeds(setDoc(doc(T('t1'), 'catalog/codeP6'), entry('codeP6', { specialty: 'Z' })));  // no lists, no restriction yet
+});
+
+
+test('settings: the admin keeps them, everyone reads, nobody else writes', async () => {
+  await assertFails(setDoc(doc(T('t1'), 'settings/registration'), { open: false }));
+  await assertFails(setDoc(doc(S('stu1'), 'settings/registration'), { open: false }));
+  await assertSucceeds(setDoc(doc(A('adm1'), 'settings/registration'), { open: false }));
+  await assertSucceeds(getDoc(doc(S('stu1'), 'settings/registration')));
+  // Registration closed: no new account, teacher or student.
+  await assertFails(setDoc(doc(ctx('n9', 'n9@x.com'), 'accounts/n9'), { role: 'student', first: 'a', last: 'b', bac: 'abcd', module: 'M', specialty: 'S', year: 'Y', group: '1', tid: 't1', gk: '1' }));
+  await assertSucceeds(setDoc(doc(A('adm1'), 'settings/registration'), { open: true }));
+  await assertSucceeds(setDoc(doc(ctx('n10', 'n10@x.com'), 'accounts/n10'), { role: 'student', first: 'a', last: 'b', bac: 'abcd', module: 'M', specialty: 'S', year: 'Y', group: '1', tid: 't1', gk: '1' }));
+});
+
+test('activity log: the admin writes his own entries only, nobody edits them', async () => {
+  await assertFails(setDoc(doc(T('t1'), 'activity/a1'), { by: 't1', at: serverTimestamp(), action: 'x' }));
+  await assertFails(setDoc(doc(A('adm1'), 'activity/a1'), { by: 'adm2', at: serverTimestamp(), action: 'x' }));  // not under his own uid
+  await assertFails(setDoc(doc(A('adm1'), 'activity/a1'), { by: 'adm1', at: serverTimestamp(), action: 'x'.repeat(41) }));
+  await assertSucceeds(setDoc(doc(A('adm1'), 'activity/a1'), { by: 'adm1', at: serverTimestamp(), action: 'block', target: 'stu1', detail: 'suspended' }));
+  await assertSucceeds(getDocs(collection(A('adm2'), 'activity')));
+  await assertFails(getDocs(collection(T('t1'), 'activity')));
+  await assertFails(updateDoc(doc(A('adm1'), 'activity/a1'), { action: 'y' }));
+  await assertFails(deleteDoc(doc(A('adm1'), 'activity/a1')));
+});
+
+test('admin: moves a student to another group, with the portal key and the trail', async () => {
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/stu3'), { group: '2', gk: '2' }));                                             // no trail
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/stu3'), { group: '2', gk: '2', groupAt: serverTimestamp() }));                  // no writer recorded
+  await assertFails(updateDoc(doc(T('t1'), 'accounts/stu3'), { group: '2', gk: '2', groupBy: 't1', groupAt: serverTimestamp() }));     // a teacher never moves a student
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'accounts/stu3'), { group: '2', gk: '2', groupBy: 'adm1', groupAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/stu3'), { bac: 'r9', group: '2', gk: '2', groupBy: 'adm1', groupAt: serverTimestamp() }));  // only the group fields
+});
+
+test('admin: removes a teacher profile, never a student or another admin', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, 'accounts/del1'), { role: 'teacher', first: 'a', last: 'b', approved: true });
+    await setDoc(doc(d, 'accounts/del2'), { role: 'student', first: 'a', last: 'b', bac: 'r1' });
+  });
+  await assertFails(deleteDoc(doc(A('adm1'), 'accounts/del2')));     // never a student
+  await assertFails(deleteDoc(doc(A('adm1'), 'accounts/adm2')));     // never another admin
+  await assertFails(deleteDoc(doc(T('t1'), 'accounts/del1')));       // never by a teacher
+  await assertSucceeds(deleteDoc(doc(A('adm1'), 'accounts/del1')));
+});
+
+test('admin: clears a teacher data on removal, and moderates the catalog', async () => {
+  await assertSucceeds(deleteDoc(doc(A('adm1'), 'users/t1/students/s1')));
+  await assertSucceeds(deleteDoc(doc(A('adm1'), 'users/t1/grades/s1')));
+  await assertFails(setDoc(doc(A('adm1'), 'users/t1/students/s8'), { regNo: '8', firstName: 'a', lastName: 'b' }));
+  // catalog: the admin can correct or remove a module, a teacher cannot touch another's
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'catalog/codeA1'), { module: 'M', specialty: 'S', year: 'Y', groups: ['g1'], code: 'codeA1', ownerUid: 't2' });
+  });
+  await assertFails(updateDoc(doc(T('t1'), 'catalog/codeA1'), { module: 'X', specialty: 'S', year: 'Y', groups: ['g1'], code: 'codeA1', ownerUid: 't2' }));
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'catalog/codeA1'), { module: 'X', specialty: 'S', year: 'Y', groups: ['g1'], code: 'codeA1', ownerUid: 't2' }));
+  await assertSucceeds(deleteDoc(doc(A('adm1'), 'catalog/codeA1')));
+});
+
+test('admin: sees every module, its records and its check-ins, and decides a join request', async () => {
+  await assertSucceeds(getDocs(collection(A('adm1'), 'portals')));
+  await assertFails(getDocs(collection(T('t1'), 'portals')));
+  await assertSucceeds(getDocs(collection(A('adm1'), 'portals/code1/requests')));
+  await assertSucceeds(getDoc(doc(A('adm1'), 'portals/code1/records/r1')));
+  await assertSucceeds(getDocs(collection(A('adm1'), 'portals/code1/checkins')));
+  await assertFails(getDocs(collection(T('t2'), 'portals/code1/checkins')));
+  // the admin may clear a request, but never write a record
+  await assertSucceeds(deleteDoc(doc(A('adm1'), 'portals/code1/requests/stu1')));
+  await assertFails(setDoc(doc(A('adm1'), 'portals/code1/records/r9'), { firstName: 'x', gk: '1' }));
+});
+
+test('notices: an audience the admin picks, still readable by everyone', async () => {
+  await assertSucceeds(setDoc(doc(A('adm1'), 'notices/nA'), { title: 'للمدرسين', text: 'x', audience: 'teachers', by: 'adm1', at: serverTimestamp() }));
+  await assertFails(setDoc(doc(A('adm1'), 'notices/nB'), { title: 'x', text: 'y', audience: 'aliens', by: 'adm1', at: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(A('adm1'), 'notices/nC'), { title: 'x', text: 'y', audience: 'students', specialty: 'S', by: 'adm1', at: serverTimestamp() }));
 });

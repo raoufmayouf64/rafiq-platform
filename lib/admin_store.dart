@@ -15,6 +15,13 @@ class AccountRow {
   final String uid, role, name, email;
   final bool approved;
   final bool suspended;
+
+  /// What a student typed at sign-up: registration number, specialty, year and
+  /// group. Empty on a teacher's row.
+  final String bac, specialty, year, group;
+
+  /// True once a teacher has approved the student's card photo.
+  final bool verified;
   const AccountRow({
     required this.uid,
     required this.role,
@@ -22,8 +29,17 @@ class AccountRow {
     this.email = '',
     this.approved = false,
     this.suspended = false,
+    this.bac = '',
+    this.specialty = '',
+    this.year = '',
+    this.group = '',
+    this.verified = false,
   });
   bool get isTeacher => role == 'teacher';
+  bool get isStudent => role == 'student';
+
+  /// The number the student uses to sign in to a module's portal.
+  String get regNo => bac;
 }
 
 /// The numbers on the admin home.
@@ -101,6 +117,11 @@ class FirestoreAdminStore implements AdminStore {
         email: (m['email'] ?? '').toString(),
         approved: m['approved'] != false,
         suspended: (m['status'] ?? 'active') == 'suspended',
+        bac: (m['bac'] ?? '').toString(),
+        specialty: (m['specialty'] ?? '').toString(),
+        year: (m['year'] ?? '').toString(),
+        group: (m['group'] ?? '').toString(),
+        verified: m['verified'] == true,
       );
 
   @override
