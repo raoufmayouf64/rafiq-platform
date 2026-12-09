@@ -13,7 +13,6 @@ import 'more.dart';
 import 'requests.dart';
 import 'research_mgmt.dart';
 import 'students.dart';
-import 'verify_queue.dart';
 
 class TeacherShell extends StatefulWidget {
   final SignOut? onSignOut;
@@ -165,14 +164,6 @@ class TeacherDrawer extends StatelessWidget {
             onTap: () {
               Navigator.pop(context);
               pushApp(context, const RequestsScreen());
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.badge_outlined, color: AppColors.primary),
-            title: const Text('توثيق الطلبة'),
-            onTap: () {
-              Navigator.pop(context);
-              pushApp(context, const VerifyQueueScreen());
             },
           ),
           ListTile(
