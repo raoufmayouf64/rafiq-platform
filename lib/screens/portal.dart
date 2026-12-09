@@ -26,7 +26,9 @@ class ModuleCard {
   final bool matched;
   /// Title of the research the teacher assigned to him in this module, if any.
   final String research;
-  const ModuleCard(this.entry, this.state, {this.matched = false, this.research = ''});
+  /// Teacher name and title from the student's own record (approved cards only).
+  final String prof;
+  const ModuleCard(this.entry, this.state, {this.matched = false, this.research = '', this.prof = ''});
 }
 
 /// Reads the PII-free projection written by the teacher. Only `get` is allowed
@@ -66,6 +68,7 @@ class FirestorePortalSource extends PortalSource {
       final portal = db.collection('portals').doc(e.code);
       var st = CardState.none;
       var research = '';
+      var prof = '';
       try {
         final r = await portal.collection('records').doc(a.bac).get();
         st = r.exists ? CardState.approved : CardState.none;
@@ -73,12 +76,16 @@ class FirestorePortalSource extends PortalSource {
         if (info is Map && info['notified'] == true) {
           research = (info['title'] ?? '').toString().trim();
         }
+        final pf = r.data()?['prof'];
+        if (pf is Map) {
+          prof = [(pf['title'] ?? '').toString().trim(), (pf['name'] ?? '').toString().trim()].where((e) => e.isNotEmpty).join(' ');
+        }
         if (!r.exists) st = await _pendingOrNone(portal, uid);
       } on FirebaseException catch (ex) {
         if (ex.code != 'permission-denied') rethrow;
         st = await _pendingOrNone(portal, uid);
       }
-      out.add(ModuleCard(e, st, matched: e.looseMatches(specialty: a.specialty, group: a.group), research: research));
+      out.add(ModuleCard(e, st, matched: e.looseMatches(specialty: a.specialty, group: a.group), research: research, prof: prof));
     }
     // Modules that match what he typed come first.
     out.sort((x, y) => (y.matched ? 1 : 0) - (x.matched ? 1 : 0));
@@ -339,6 +346,20 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         ]),
       ),
       const SizedBox(height: 14),
+      if (r['prof'] is Map && ('${(r['prof'] as Map)['name'] ?? ''}'.isNotEmpty || '${(r['prof'] as Map)['bio'] ?? ''}'.isNotEmpty || '${(r['prof'] as Map)['title'] ?? ''}'.isNotEmpty))
+        Panel(
+          title: 'عن الأستاذ',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if ('${(r['prof'] as Map)['name'] ?? ''}'.isNotEmpty)
+              Text('${(r['prof'] as Map)['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            if ('${(r['prof'] as Map)['title'] ?? ''}'.isNotEmpty)
+              Text('${(r['prof'] as Map)['title']}', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+            if ('${(r['prof'] as Map)['bio'] ?? ''}'.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('${(r['prof'] as Map)['bio']}'),
+            ],
+          ]),
+        ),
       Row(children: [
         Expanded(child: Kpi(label: 'نسبة حضورك', value: rate == null ? '—' : '${(rate * 100).round()}%', icon: Icons.fact_check_outlined)),
         const SizedBox(width: 10),
@@ -364,18 +385,6 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                   Text('${Calc.fmt((c['s'] as num?)?.toDouble())} / 1', style: numStyle(size: 15, weight: FontWeight.w700)),
                 ]),
               ),
-          ]),
-        ),
-      if (r['prof'] is Map)
-        Panel(
-          title: 'عن الأستاذ',
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if ('${(r['prof'] as Map)['name'] ?? ''}'.isNotEmpty)
-              Text('${(r['prof'] as Map)['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-            if ('${(r['prof'] as Map)['bio'] ?? ''}'.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text('${(r['prof'] as Map)['bio']}'),
-            ],
           ]),
         ),
       Panel(
@@ -723,6 +732,14 @@ class _StudentHomeState extends State<StudentHome> {
                     child: Text(m.entry.module, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
                   ),
                 ]),
+                if (m.state == CardState.approved && m.prof.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Row(children: [
+                    const Icon(Icons.person_outline_rounded, size: 15, color: AppColors.muted),
+                    const SizedBox(width: 5),
+                    Expanded(child: Text(m.prof, key: ValueKey('prof-line-${m.entry.code}'), style: const TextStyle(color: AppColors.muted, fontSize: 13))),
+                  ]),
+                ],
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

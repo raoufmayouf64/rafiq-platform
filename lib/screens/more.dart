@@ -10,6 +10,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../update_check.dart';
 import '../widgets.dart';
+import 'research_mgmt.dart' show publishProfileToAll;
 
 typedef SignOut = Future<void> Function();
 
@@ -89,6 +90,7 @@ class _CourseEditorState extends State<CourseEditor> {
   late final TextEditingController axes;
   late final TextEditingController profName;
   late final TextEditingController profBio;
+  late final TextEditingController profTitle;
 
   @override
   void initState() {
@@ -108,6 +110,7 @@ class _CourseEditorState extends State<CourseEditor> {
     axes = TextEditingController(text: k.axes.join('\n'));
     profName = TextEditingController(text: k.profName);
     profBio = TextEditingController(text: k.profBio);
+    profTitle = TextEditingController(text: k.profTitle);
   }
 
   List<String> _lines(String t) =>
@@ -128,6 +131,30 @@ class _CourseEditorState extends State<CourseEditor> {
     return Scaffold(
       appBar: AppBar(title: const Text('تعديل المقياس')),
       body: ListView(padding: const EdgeInsets.all(14), children: [
+        Panel(
+          title: 'تعريف بالأستاذ',
+          child: Column(children: [
+            TextField(
+              key: const ValueKey('prof-name'),
+              controller: profName,
+              decoration: const InputDecoration(labelText: 'اسم الأستاذ (يظهر للطلبة)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const ValueKey('prof-title'),
+              controller: profTitle,
+              decoration: const InputDecoration(labelText: 'اللقب العلمي / الرتبة (اختياري، مثل: أستاذ محاضر)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const ValueKey('prof-bio'),
+              controller: profBio,
+              maxLines: 5,
+              decoration: const InputDecoration(labelText: 'نبذة عن الأستاذ (تظهر للطلبة)'),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 14),
         for (final e in labels.entries) ...[
           if (e.key == 'level')
             DropdownButtonFormField<String>(
@@ -151,25 +178,13 @@ class _CourseEditorState extends State<CourseEditor> {
           maxLines: 6,
           decoration: const InputDecoration(labelText: 'المحاور (محور في كل سطر)'),
         ),
-        const SizedBox(height: 10),
-        TextField(
-          key: const ValueKey('prof-name'),
-          controller: profName,
-          decoration: const InputDecoration(labelText: 'اسم الأستاذ (يظهر للطلبة)'),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          key: const ValueKey('prof-bio'),
-          controller: profBio,
-          maxLines: 5,
-          decoration: const InputDecoration(labelText: 'فقرة تعريفية بالأستاذ (تظهر للطلبة)'),
-        ),
         const SizedBox(height: 16),
         FilledButton(
           onPressed: () async {
             final app = context.read<AppState>();
             final name = c['name']!.text.trim();
-            await app.store.saveCourse(app.course.copyWith(
+            final prev = app.course;
+            final next = app.course.copyWith(
               name: name.isEmpty ? 'اسم المقياس' : name,
               level: c['level']!.text.trim(),
               specialty: c['specialty']!.text.trim(),
@@ -182,7 +197,18 @@ class _CourseEditorState extends State<CourseEditor> {
               axes: _lines(axes.text),
               profName: profName.text.trim(),
               profBio: profBio.text.trim(),
-            ));
+              profTitle: profTitle.text.trim(),
+            );
+            await app.store.saveCourse(next);
+            final profChanged = prev.profName != next.profName || prev.profBio != next.profBio || prev.profTitle != next.profTitle;
+            final hasProf = next.profName.isNotEmpty || next.profBio.isNotEmpty || next.profTitle.isNotEmpty;
+            if (next.portalCode.isNotEmpty && (profChanged || hasProf)) {
+              final why = await publishProfileToAll(app, next);
+              if (context.mounted) {
+                toast(context, why == null ? 'وصل التعريف بالأستاذ إلى الطلبة' : 'لم يصل التعريف: $why. اضغط حفظ للمحاولة مجددا');
+              }
+              if (why != null) return;
+            }
             if (context.mounted) Navigator.pop(context);
           },
           child: const Text('حفظ'),

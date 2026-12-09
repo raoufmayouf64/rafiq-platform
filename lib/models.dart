@@ -328,6 +328,7 @@ class Course {
   final List<RubricItem> rubric;
   final String profName;
   final String profBio;
+  final String profTitle;
 
   const Course({
     this.name = 'اسم المقياس',
@@ -347,6 +348,7 @@ class Course {
     this.rubric = kDefaultRubric,
     this.profName = '',
     this.profBio = '',
+    this.profTitle = '',
   });
 
   Course copyWith({
@@ -367,6 +369,7 @@ class Course {
     List<RubricItem>? rubric,
     String? profName,
     String? profBio,
+    String? profTitle,
   }) =>
       Course(
         name: name ?? this.name,
@@ -386,12 +389,14 @@ class Course {
         rubric: rubric ?? this.rubric,
         profName: profName ?? this.profName,
         profBio: profBio ?? this.profBio,
+        profTitle: profTitle ?? this.profTitle,
       );
 
   Map<String, dynamic> toMap() => {
         'rubric': rubric.map((r) => r.toMap()).toList(),
         'profName': profName,
         'profBio': profBio,
+        'profTitle': profTitle,
         'name': name,
         'level': level,
         'specialty': specialty,
@@ -433,6 +438,7 @@ class Course {
         portalCode: (m['portalCode'] ?? '').toString(),
         profName: (m['profName'] ?? '').toString(),
         profBio: (m['profBio'] ?? '').toString(),
+        profTitle: (m['profTitle'] ?? '').toString(),
         rubric: (m['rubric'] as List?) == null || (m['rubric'] as List).length != kDefaultRubric.length
             ? kDefaultRubric
             : (m['rubric'] as List).map((e) => RubricItem.fromMap(Map<String, dynamic>.from(e as Map))).toList(),

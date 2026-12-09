@@ -753,6 +753,7 @@ void main() {
     await t.pump();
     await t.ensureVisible(find.byKey(const ValueKey('prof-name')));
     await t.enterText(find.byKey(const ValueKey('prof-name')), 'د. محمد');
+    await t.enterText(find.byKey(const ValueKey('prof-title')), 'أستاذ محاضر');
     await t.enterText(find.byKey(const ValueKey('prof-bio')), 'أستاذ محاضر في المنهجية');
     await t.ensureVisible(find.text('حفظ'));
     await t.tap(find.text('حفظ'));
@@ -763,6 +764,7 @@ void main() {
     final st = app.snap.students[0];
     final rec = portalRecord(app.snap, st);
     expect((rec['prof'] as Map)['name'], 'د. محمد');
+    expect((rec['prof'] as Map)['title'], 'أستاذ محاضر');
     final data = PortalData(course: 'x', announcements: const [], record: rec);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
@@ -775,6 +777,22 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('عن الأستاذ', skipOffstage: false), findsOneWidget);
     expect(find.text('أستاذ محاضر في المنهجية', skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('professor intro is published to students on save', (t) async {
+    t.view.physicalSize = const Size(1080, 6000);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    final app = (await t.runAsync(seeded))!;
+    await t.runAsync(() => app.store.saveCourse(app.course.copyWith(portalCode: 'abcd1234')));
+    await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const CourseEditor())));
+    await t.pump();
+    await t.enterText(find.byKey(const ValueKey('prof-name')), 'د. محمد');
+    await t.tap(find.text('حفظ'));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await t.pump();
+    expect((app.store as MemoryStore).synced.length, app.snap.students.where((s) => s.regKey.isNotEmpty).length);
+    expect(find.text('وصل التعريف بالأستاذ إلى الطلبة'), findsOneWidget);
   });
 
 }

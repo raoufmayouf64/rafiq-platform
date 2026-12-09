@@ -26,8 +26,12 @@ Map<String, dynamic> portalRecord(Snapshot s, Student st) {
     'participation': g.participation,
     'attendancePoints': Calc.attendancePoints(s, st.id),
     'average': Calc.average(s, st.id),
-    if (s.course.profName.trim().isNotEmpty || s.course.profBio.trim().isNotEmpty)
-      'prof': {'name': s.course.profName.trim(), 'bio': s.course.profBio.trim()},
+    if (s.course.profName.trim().isNotEmpty || s.course.profBio.trim().isNotEmpty || s.course.profTitle.trim().isNotEmpty)
+      'prof': {
+        'name': s.course.profName.trim(),
+        'bio': s.course.profBio.trim(),
+        if (s.course.profTitle.trim().isNotEmpty) 'title': s.course.profTitle.trim(),
+      },
   };
 }
 
@@ -81,6 +85,10 @@ abstract class DataStore {
   /// Reads the student's record back from the server and tells whether it
   /// carries [title] (or no research when [title] is empty).
   Future<bool> verifyPublished(String code, String regKey, String title) async => true;
+
+  /// Reads the student's record back from the server and tells whether it
+  /// carries the teacher profile [name] (empty means no profile).
+  Future<bool> verifyProfile(String code, String regKey, String name, String title, String bio) async => true;
 
   /// Creates a fresh portal code and moves the portal to it.
   Future<String> regeneratePortalCode(Snapshot s);
@@ -289,6 +297,8 @@ class MemoryStore implements DataStore {
   final List<Student> synced = [];
   @override
   Future<void> syncStudent(Snapshot s, Student st) async => synced.add(st);
+  @override
+  Future<bool> verifyProfile(String code, String regKey, String name, String title, String bio) async => true;
   @override
   Future<bool> verifyPublished(String code, String regKey, String title) async => true;
 
@@ -659,6 +669,16 @@ class FirestoreStore implements DataStore {
   @override
   Future<void> syncStudent(Snapshot s, Student st) =>
       _portal(s.course.portalCode).collection('records').doc(st.regKey).set(portalRecord(s, st));
+
+  @override
+  Future<bool> verifyProfile(String code, String regKey, String name, String title, String bio) async {
+    final d = await _portal(code).collection('records').doc(regKey).get(const GetOptions(source: Source.server));
+    final p = d.data()?['prof'];
+    final gn = p is Map ? (p['name'] ?? '').toString() : '';
+    final gt = p is Map ? (p['title'] ?? '').toString() : '';
+    final gb = p is Map ? (p['bio'] ?? '').toString() : '';
+    return gn == name && gt == title && gb == bio;
+  }
 
   @override
   Future<bool> verifyPublished(String code, String regKey, String title) async {

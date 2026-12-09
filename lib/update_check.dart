@@ -14,8 +14,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'theme.dart';
 
 /// Build number of this app. Keep in step with pubspec.yaml (+N).
-const int kBuildNumber = 9;
-const String kVersionName = '1.1.7';
+const int kBuildNumber = 10;
+const String kVersionName = '1.1.8';
 
 class UpdateInfo {
   final int build;

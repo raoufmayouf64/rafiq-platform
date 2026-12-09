@@ -59,6 +59,33 @@ Future<String?> publishResearchTo(AppState app, Course course, List<Student> stu
   }
 }
 
+/// Publishes the teacher profile to every student record and checks one of
+/// them on the server. Returns null on success, else the reason.
+Future<String?> publishProfileToAll(AppState app, Course course) async {
+  final code = course.portalCode;
+  if (code.isEmpty) return publishFailReason('no portal code');
+  try {
+    final snap = Snapshot(
+      course: course,
+      students: app.snap.students,
+      sessions: app.snap.sessions,
+      attendance: app.snap.attendance,
+      grades: app.snap.grades,
+    );
+    final all = app.snap.students.where((s) => s.regKey.isNotEmpty).toList();
+    if (all.isEmpty) return null;
+    for (final st in all) {
+      await app.store.syncStudent(snap, st).timeout(const Duration(seconds: 20));
+    }
+    final ok = await app.store
+        .verifyProfile(code, all.first.regKey, course.profName.trim(), course.profTitle.trim(), course.profBio.trim())
+        .timeout(const Duration(seconds: 15));
+    return ok ? null : 'لم يُؤكَّد وصوله للسيرفر';
+  } catch (e) {
+    return publishFailReason(e);
+  }
+}
+
 String fmtDueShort(String d) {
   if (d.length != 10) return d;
   return '${d.substring(8, 10)}/${d.substring(5, 7)}/${d.substring(0, 4)}';
