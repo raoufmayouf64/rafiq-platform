@@ -1,16 +1,15 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../admin_store.dart';
 import '../widgets.dart';
 import 'admin_ui.dart';
 
-/// Every request the platform decides: a student's card photo, and a student
-/// asking to join a module. Both wait here until a manager acts, and every
-/// decision leaves a line in the activity log.
+/// The student cards waiting for the platform's decision. A card opens the
+/// student's account or turns him down with a reason, and every decision leaves
+/// a line in the activity log. Module join requests stay with the teacher.
 class AdminRequests extends StatefulWidget {
   final AdminStore store;
   const AdminRequests({super.key, required this.store});
@@ -19,10 +18,8 @@ class AdminRequests extends StatefulWidget {
   State<AdminRequests> createState() => _AdminRequestsState();
 }
 
-class _AdminRequestsState extends State<AdminRequests> with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 2, vsync: this);
+class _AdminRequestsState extends State<AdminRequests> {
   List<CardRequest> cards = const [];
-  List<JoinRow> joins = const [];
   bool loading = true;
   String? busyId;
 
@@ -32,26 +29,15 @@ class _AdminRequestsState extends State<AdminRequests> with SingleTickerProvider
     _load();
   }
 
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
-  }
-
   Future<void> _load() async {
     setState(() => loading = true);
     var c = const <CardRequest>[];
-    var j = const <JoinRow>[];
     try {
       c = await widget.store.pendingCards();
-    } catch (_) {}
-    try {
-      j = await widget.store.pendingJoins();
     } catch (_) {}
     if (!mounted) return;
     setState(() {
       cards = c;
-      joins = j;
       loading = false;
     });
   }
@@ -95,27 +81,6 @@ class _AdminRequestsState extends State<AdminRequests> with SingleTickerProvider
     }
   }
 
-  Future<void> _decideJoin(JoinRow r, {required bool approve, String reason = ''}) async {
-    setState(() => busyId = r.uid);
-    try {
-      await widget.store.decideJoin(r, approve: approve, reason: reason);
-      if (mounted) toast(context, approve ? 'انضم ${r.name.isEmpty ? 'الطالب' : r.name} إلى المقياس' : 'رُفض طلب الانضمام');
-    } on FirebaseException catch (e) {
-      // The rules bind a claim to the student's group: a mismatch is refused,
-      // and the admin fixes the group from the students screen.
-      if (mounted) {
-        toast(context, e.code == 'permission-denied'
-            ? 'لم يُقبل الطلب: فوج الطالب لا يطابق فوج سجل الأستاذ.'
-            : 'تعذر تنفيذ القرار. تحقق من الاتصال ثم أعد المحاولة.');
-      }
-    } catch (_) {
-      if (mounted) toast(context, 'تعذر تنفيذ القرار. تحقق من الاتصال ثم أعد المحاولة.');
-    } finally {
-      if (mounted) setState(() => busyId = null);
-      if (mounted) await _load();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -125,27 +90,12 @@ class _AdminRequestsState extends State<AdminRequests> with SingleTickerProvider
         appBar: AppBar(
           backgroundColor: AdminColors.deep,
           foregroundColor: Colors.white,
-          title: const Text('الطلبات'),
+          title: Text('بطاقات الطلبة${cards.isEmpty ? '' : ' (${cards.length})'}'),
           actions: [
             IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: _load),
           ],
-          bottom: TabBar(
-            controller: _tabs,
-            indicatorColor: Colors.white,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white70,
-            tabs: [
-              Tab(text: 'بطاقات الطلبة${cards.isEmpty ? '' : ' (${cards.length})'}'),
-              Tab(text: 'طلبات الانضمام${joins.isEmpty ? '' : ' (${joins.length})'}'),
-            ],
-          ),
         ),
-        body: loading
-            ? const Center(child: CircularProgressIndicator())
-            : TabBarView(controller: _tabs, children: [
-                _cardsTab(),
-                _joinsTab(),
-              ]),
+        body: loading ? const Center(child: CircularProgressIndicator()) : _cardsTab(),
       ),
     );
   }
@@ -157,21 +107,8 @@ class _AdminRequestsState extends State<AdminRequests> with SingleTickerProvider
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
       children: [
-        _hint('قبول البطاقة يفتح حساب الطالب. الرفض يحمل سبباً يظهر له في تطبيقه.'),
+        _hint('قبول البطاقة يفتح حساب الطالب. الرفض يحمل سبباً يظهر له في تطبيقه. طلبات الانضمام إلى المقاييس تبقى عند الأستاذ.'),
         for (final c in cards) _cardTile(c),
-      ],
-    );
-  }
-
-  Widget _joinsTab() {
-    if (joins.isEmpty) {
-      return _empty('لا توجد طلبات انضمام في الانتظار.', Icons.how_to_reg_outlined);
-    }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
-      children: [
-        _hint('قبول الطلب يربط الطالب بسجل الأستاذ في هذا المقياس، وتظهر له نتائجه.'),
-        for (final r in joins) _joinTile(r),
       ],
     );
   }
@@ -258,48 +195,6 @@ class _AdminRequestsState extends State<AdminRequests> with SingleTickerProvider
                     final reason = await _askReason('رفض بطاقة ${c.name.isEmpty ? 'الطالب' : c.name}؟');
                     if (reason == null) return;
                     await _decideCard(c, approve: false, reason: reason);
-                  },
-          ),
-        ]),
-      ]),
-    );
-  }
-
-  Widget _joinTile(JoinRow r) {
-    final busy = busyId == r.uid;
-    return AdminCard(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(r.name.isEmpty ? 'طالب' : r.name, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 4),
-        Text('رقم التسجيل: ${r.bac}', style: TextStyle(color: AdminColors.muted, fontSize: 13)),
-        const SizedBox(height: 4),
-        Text(
-          [
-            if (r.module.trim().isNotEmpty) r.module.trim(),
-            if (r.specialty.trim().isNotEmpty) r.specialty.trim(),
-            if (r.year.trim().isNotEmpty) r.year.trim(),
-            if (r.group.trim().isNotEmpty) (RegExp(r'^[0-9٠-٩]+$').hasMatch(r.group.trim()) ? 'فوج ${r.group.trim()}' : r.group.trim()),
-          ].join(' · '),
-          style: TextStyle(color: AdminColors.muted, fontSize: 13),
-        ),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(
-            child: AdminPrimaryButton(
-              label: 'قبول',
-              onPressed: busy ? null : () => _decideJoin(r, approve: true),
-            ),
-          ),
-          const SizedBox(width: 10),
-          AdminOutlineButton(
-            label: 'رفض',
-            onPressed: busy
-                ? null
-                : () async {
-                    final reason = await _askReason('رفض طلب ${r.name.isEmpty ? 'الطالب' : r.name}؟');
-                    if (reason == null) return;
-                    await _decideJoin(r, approve: false, reason: reason);
                   },
           ),
         ]),

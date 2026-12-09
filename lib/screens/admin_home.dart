@@ -39,7 +39,7 @@ class _AdminHomeState extends State<AdminHome> {
       final n = await widget.store.notices();
       var req = 0;
       try {
-        req = (await widget.store.pendingCards()).length + (await widget.store.pendingJoins()).length;
+        req = (await widget.store.pendingCards()).length;
       } catch (_) {}
       if (!mounted) return;
       setState(() {
@@ -121,10 +121,10 @@ class _AdminHomeState extends State<AdminHome> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          const Text('الطلبات', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                          const Text('بطاقات الطلبة', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 2),
                           Text(
-                            requests == 0 ? 'بطاقات الطلبة وطلبات الانضمام' : '$requests بانتظار قرارك',
+                            requests == 0 ? 'بطاقات الطلبة' : '$requests بطاقة بانتظار قرارك',
                             style: TextStyle(fontSize: 12.5, color: requests == 0 ? AdminColors.muted : AdminColors.orange, fontWeight: requests == 0 ? FontWeight.w400 : FontWeight.w700),
                           ),
                         ]),

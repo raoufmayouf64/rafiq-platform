@@ -590,7 +590,7 @@ class _StudentHomeState extends State<StudentHome> {
     setState(() => busyCode = c.entry.code);
     try {
       await _send(c.entry.code);
-      if (mounted) toast(context, 'أُرسل طلبك إلى إدارة المنصة');
+      if (mounted) toast(context, 'أُرسل طلبك إلى الأستاذ');
     } catch (_) {
       if (mounted) toast(context, 'تعذر إرسال الطلب. تأكد أن بريدك مؤكد وأن بياناتك تطابق المقياس.');
     } finally {
@@ -788,7 +788,7 @@ class _StudentHomeState extends State<StudentHome> {
   Widget _card(ModuleCard m) {
     final (label, color, icon) = switch (m.state) {
       CardState.approved => ('تمت الموافقة', AppColors.good, Icons.check_circle_rounded),
-      CardState.pending => ('في انتظار موافقة الإدارة', AppColors.warn, Icons.hourglass_top_rounded),
+      CardState.pending => ('في انتظار موافقة الأستاذ', AppColors.warn, Icons.hourglass_top_rounded),
       CardState.rejected => ('رُفض الطلب', AppColors.bad, Icons.cancel_outlined),
       CardState.none => ('لم تطلب بعد', AppColors.muted, Icons.lock_outline_rounded),
     };
@@ -859,7 +859,7 @@ class _StudentHomeState extends State<StudentHome> {
                 if (m.state == CardState.pending)
                   Padding(
                     padding: EdgeInsets.only(top: 10),
-                    child: Text('وصل طلبك إلى إدارة المنصة. ستظهر نتائجك هنا بمجرد الموافقة.',
+                    child: Text('وصل طلبك إلى الأستاذ. ستظهر نتائجك هنا بمجرد الموافقة.',
                         style: TextStyle(color: AppColors.muted, fontSize: 13)),
                   ),
                 if (m.state == CardState.rejected)
