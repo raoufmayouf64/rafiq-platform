@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../admin_store.dart';
+import '../notices.dart';
 import '../theme.dart';
 
 /// The newest platform notice, shown as a banner on the home screens. Any

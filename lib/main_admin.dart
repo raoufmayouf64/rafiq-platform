@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'admin_store.dart';
 import 'auth_service.dart';
 import 'brand.dart';
-import 'firebase_options.dart';
+import 'firebase_options_admin.dart';
 import 'screens/admin.dart';
 import 'screens/admin_login.dart';
 import 'screens/login.dart';
@@ -18,7 +18,7 @@ import 'update_check.dart';
 /// admin area. Teacher and student work stays in the main app.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: firebaseOptions);
+  await Firebase.initializeApp(options: firebaseOptionsAdmin);
   // Its own build pointer, so the two apps update apart.
   updateFetcher = () async {
     final d = await FirebaseFirestore.instance.collection('app').doc('latestAdmin').get();

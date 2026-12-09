@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APKs
 on:
   workflow_dispatch:
   push:
@@ -20,14 +20,20 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - run: flutter build apk --release
+      # Two apps, one backend: the teacher/student app and the manager app.
+      - run: flutter build apk --release --flavor user -t lib/main.dart
+      - run: flutter build apk --release --flavor admin -t lib/main_admin.dart
       - run: |
-          cp build/app/outputs/flutter-apk/app-release.apk rafiq-platform.apk
+          cp build/app/outputs/flutter-apk/app-user-release.apk rafiq-platform.apk
+          cp build/app/outputs/flutter-apk/app-admin-release.apk rafiq-admin.apk
           md5sum rafiq-platform.apk | tee rafiq-platform.apk.md5
-          ls -l rafiq-platform.apk
+          md5sum rafiq-admin.apk | tee rafiq-admin.apk.md5
+          ls -l rafiq-platform.apk rafiq-admin.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: rafiq-platform-apk
+          name: rafiq-apks
           path: |
             rafiq-platform.apk
             rafiq-platform.apk.md5
+            rafiq-admin.apk
+            rafiq-admin.apk.md5

@@ -29,6 +29,22 @@ android {
         versionName = flutter.versionName
     }
 
+    // Two apps, one backend: the teacher/student app and the manager app.
+    // Separate applicationIds so both install side by side.
+    flavorDimensions += "app"
+    productFlavors {
+        create("user") {
+            dimension = "app"
+            applicationId = "com.rafiq.platform"
+            resValue("string", "app_name", "الرفيق")
+        }
+        create("admin") {
+            dimension = "app"
+            applicationId = "dz.rafiq.admin"
+            resValue("string", "app_name", "الرفيق - المدير")
+        }
+    }
+
     signingConfigs {
         getByName("debug") {
             storeFile = file("debug.keystore")

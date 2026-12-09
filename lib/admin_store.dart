@@ -1,5 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'notices.dart';
+
+export 'notices.dart';
+
 /// A teacher who signed up and is waiting for an admin's approval.
 class TeacherRequest {
   final String uid, name, email, specialty, institution;
@@ -43,12 +47,6 @@ class PlatformCatalog {
 }
 
 /// A platform-wide notice shown as a banner on the home screens.
-class Notice {
-  final String id, title, text, by;
-  final DateTime? at;
-  const Notice({required this.id, required this.text, this.title = '', this.by = '', this.at});
-}
-
 /// Admin side of the platform: teacher approvals, account state, the platform
 /// lists and notices. In-memory fake for tests is [MemoryAdminStore].
 abstract class AdminStore {
@@ -317,20 +315,3 @@ class MemoryAdminStore implements AdminStore {
 }
 
 /// The newest platform notice. Any signed-in user reads it; the home screens
-/// show it as a banner.
-Future<Notice?> latestNotice({FirebaseFirestore? db}) async {
-  final q = await (db ?? FirebaseFirestore.instance)
-      .collection('notices')
-      .orderBy('at', descending: true)
-      .limit(1)
-      .get();
-  if (q.docs.isEmpty) return null;
-  final d = q.docs.first;
-  return Notice(
-    id: d.id,
-    title: (d.data()['title'] ?? '').toString(),
-    text: (d.data()['text'] ?? '').toString(),
-    by: (d.data()['by'] ?? '').toString(),
-    at: (d.data()['at'] as Timestamp?)?.toDate(),
-  );
-}
