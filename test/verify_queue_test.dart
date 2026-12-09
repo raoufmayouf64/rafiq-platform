@@ -55,40 +55,16 @@ void main() {
     expect(find.text('عبد رؤوف معيوف'), findsOneWidget);
     expect(find.textContaining('علوم انسانية واجتماعية'), findsOneWidget);
     expect(find.textContaining('فوج 1'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'قبول'), findsOneWidget);
+    expect(find.textContaining('بانتظار قرار الإدارة'), findsOneWidget);
   });
 
-  testWidgets('accept marks the student verified', (t) async {
+  testWidgets('the teacher decides nothing here: the platform decides', (t) async {
     await size(t);
     final store = await show(t);
-    await t.tap(find.widgetWithText(FilledButton, 'قبول'));
-    await t.pump();
-    await t.pump();
-    expect(store.reviewed, ['u1:ok:']);
-    expect(find.textContaining('لا توجد بطاقات'), findsOneWidget);
-  });
-
-  testWidgets('reject sends the optional reason', (t) async {
-    await size(t);
-    final store = await show(t);
-    await t.tap(find.widgetWithText(OutlinedButton, 'رفض'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('رفض صورة'), findsOneWidget);
-    await t.enterText(find.byType(TextField), 'الصورة غير واضحة');
-    await t.tap(find.text('رفض').last);
-    await t.pumpAndSettle();
-    expect(store.reviewed, ['u1:no:الصورة غير واضحة']);
-  });
-
-  testWidgets('reject can be cancelled', (t) async {
-    await size(t);
-    final store = await show(t);
-    await t.tap(find.widgetWithText(OutlinedButton, 'رفض'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('إلغاء'));
-    await t.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'قبول'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'رفض'), findsNothing);
+    expect(find.textContaining('إدارة المنصة'), findsWidgets);
     expect(store.reviewed, isEmpty);
-    expect(find.text('عبد رؤوف معيوف'), findsOneWidget);
   });
 
   testWidgets('empty queue says so', (t) async {
