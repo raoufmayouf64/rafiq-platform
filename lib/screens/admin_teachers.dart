@@ -45,6 +45,10 @@ class _AdminTeachersState extends State<AdminTeachers> {
     }
   }
 
+  /// Writes one line in the managers' log; a failed line never blocks the act.
+  Future<void> _log(String action, String target, [String detail = '']) =>
+      widget.store.logAction(action: action, target: target, detail: detail);
+
   Future<void> _act(Future<void> Function() f, String ok) async {
     setState(() => busy = true);
     try {
@@ -129,16 +133,28 @@ class _AdminTeachersState extends State<AdminTeachers> {
                               row: r,
                               modules: _modulesOf(r.uid),
                               busy: busy,
-                              onApprove: () => _act(() => widget.store.approveTeacher(r.uid), 'تمت الموافقة'),
+                              onApprove: () => _act(() async {
+                                await widget.store.approveTeacher(r.uid);
+                                await _log('approve', r.name);
+                              }, 'تمت الموافقة'),
                               onReject: () async {
                                 if (!await confirmDialog(context, 'رفض حساب ${r.name}؟ يبقى الحساب موقوفا ولا يستطيع الدخول.', ok: 'رفض', danger: true)) return;
-                                await _act(() => widget.store.rejectTeacher(r.uid), 'تم الرفض');
+                                await _act(() async {
+                                  await widget.store.rejectTeacher(r.uid);
+                                  await _log('reject', r.name);
+                                }, 'تم الرفض');
                               },
                               onSuspend: () async {
                                 if (!await confirmDialog(context, 'إيقاف حساب ${r.name}؟ يحتفظ ببياناته ولا يستطيع الدخول.', ok: 'إيقاف', danger: true)) return;
-                                await _act(() => widget.store.setSuspended(r.uid, suspended: true), 'تم الإيقاف');
+                                await _act(() async {
+                                  await widget.store.setSuspended(r.uid, suspended: true);
+                                  await _log('suspend', r.name);
+                                }, 'تم الإيقاف');
                               },
-                              onRestore: () => _act(() => widget.store.setSuspended(r.uid, suspended: false), 'تم إرجاع الحساب'),
+                              onRestore: () => _act(() async {
+                                await widget.store.setSuspended(r.uid, suspended: false);
+                                await _log('restore', r.name);
+                              }, 'تم إرجاع الحساب'),
                               onProfile: () => showAccountSheet(
                                 context,
                                 widget.store,
@@ -320,6 +336,30 @@ Future<void> showAccountSheet(
                     if (c.mounted) toast(c, 'أرسلنا رابط إعادة التعيين إلى بريده.');
                   } catch (_) {
                     if (c.mounted) toast(c, 'تعذر الإرسال. تحقق من الاتصال.');
+                  }
+                },
+              ),
+            ),
+          ],
+          if (row.isTeacher && row.role == 'teacher') ...[
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: AdminQuietButton(
+                label: 'حذف الأستاذ',
+                icon: Icons.delete_outline,
+                onPressed: () async {
+                  final first = await confirmDialog(c, 'حذف حساب ${row.name}؟ يُمحى ملفه ومقاييسه وبيانات طلبته من المنصة.', ok: 'حذف', danger: true);
+                  if (!first || !c.mounted) return;
+                  final second = await confirmDialog(c, 'هذا لا رجعة فيه. تأكيد الحذف النهائي؟', ok: 'حذف نهائي', danger: true);
+                  if (!second || !c.mounted) return;
+                  try {
+                    await store.deleteTeacher(row.uid);
+                    await store.logAction(action: 'delete_teacher', target: row.name);
+                    if (c.mounted) Navigator.of(c).pop();
+                    onChanged?.call();
+                  } catch (_) {
+                    if (c.mounted) toast(c, 'تعذر الحذف. تحقق من الاتصال.');
                   }
                 },
               ),

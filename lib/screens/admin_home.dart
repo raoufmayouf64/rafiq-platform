@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../admin_store.dart';
 import '../widgets.dart';
 import '../auth_service.dart';
+import 'admin_more.dart';
 import 'admin_ui.dart';
 
 /// The admin home: the platform numbers, the teachers waiting, the notices.
@@ -96,6 +97,34 @@ class _AdminHomeState extends State<AdminHome> {
                     Expanded(child: _Quick(icon: Icons.groups_outlined, label: 'الأساتذة', onTap: () => widget.onGoTab?.call(1))),
                     Expanded(child: _Quick(icon: Icons.school_outlined, label: 'الطلبة', onTap: () => widget.onGoTab?.call(2))),
                     Expanded(child: _Quick(icon: Icons.menu_book_outlined, label: 'الكتالوج', onTap: () => widget.onGoTab?.call(3))),
+                  ]),
+                ),
+                const SizedBox(height: 20),
+                const AdminSection(title: 'أدوات'),
+                AdminCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+                  child: Row(children: [
+                    Expanded(
+                      child: _Quick(
+                        icon: Icons.bar_chart_outlined,
+                        label: 'التقارير',
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminReports(store: widget.store))),
+                      ),
+                    ),
+                    Expanded(
+                      child: _Quick(
+                        icon: Icons.history,
+                        label: 'السجل',
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminActivity(store: widget.store))),
+                      ),
+                    ),
+                    Expanded(
+                      child: _Quick(
+                        icon: Icons.settings_outlined,
+                        label: 'الإعدادات',
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminSettingsScreen(store: widget.store))),
+                      ),
+                    ),
                     Expanded(
                       child: _Quick(
                         icon: Icons.campaign_outlined,

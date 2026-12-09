@@ -185,7 +185,7 @@ class _AdminAccountState extends State<AdminAccount> {
         ListView(
           padding: EdgeInsets.zero,
           children: [
-            const SizedBox(height: 152),
+            const SizedBox(height: 186),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -51,8 +51,64 @@ class AdminStats {
 /// One published module, as the admin's catalog screen counts them.
 class ModuleRow {
   final String module, specialty, year, ownerUid;
+
+  /// The module's portal code: the catalog document id, which is also the
+  /// portals document id.
+  final String code;
   final List<String> groups;
-  const ModuleRow({required this.module, this.specialty = '', this.year = '', this.ownerUid = '', this.groups = const []});
+  const ModuleRow({
+    required this.module,
+    this.specialty = '',
+    this.year = '',
+    this.ownerUid = '',
+    this.code = '',
+    this.groups = const [],
+  });
+}
+
+/// One line of the managers' log.
+class ActivityRow {
+  final String by, action, target, detail;
+  final DateTime? at;
+  const ActivityRow({required this.by, this.action = '', this.target = '', this.detail = '', this.at});
+  String get label => switch (action) {
+        'approve' => 'قبول أستاذ',
+        'reject' => 'رفض أستاذ',
+        'suspend' => 'حجب حساب',
+        'restore' => 'إرجاع حساب',
+        'promote' => 'ترقية إلى مدير',
+        'delete_teacher' => 'حذف أستاذ',
+        'notice' => 'إعلان جديد',
+        'catalog' => 'تعديل الكتالوج',
+        'settings' => 'تغيير الإعدادات',
+        'group' => 'تغيير فوج طالب',
+        _ => action.isEmpty ? 'إجراء' : action,
+      };
+}
+
+/// What the manager keeps in settings/registration: whether sign-up is open,
+/// and the academic year shown across the apps.
+class AdminSettings {
+  final bool registrationOpen;
+  final String year;
+  const AdminSettings({this.registrationOpen = true, this.year = ''});
+}
+
+/// One module as the reports screen counts it.
+class ModuleReport {
+  final String code, module, specialty, year, ownerUid;
+  final int students;
+  final double? average, attendance;
+  const ModuleReport({
+    required this.code,
+    this.module = '',
+    this.specialty = '',
+    this.year = '',
+    this.ownerUid = '',
+    this.students = 0,
+    this.average,
+    this.attendance,
+  });
 }
 
 /// The platform lists the admin controls. Teachers publish against them.
@@ -102,6 +158,23 @@ abstract class AdminStore {
   Future<List<Notice>> notices();
 
   Future<void> deleteNotice(String id);
+
+  /// Removes a teacher: his own data first, then the profile. With no profile
+  /// the mailbox has no role, so it cannot reach the teacher area again.
+  Future<void> deleteTeacher(String uid);
+
+  /// One line in the managers' log, written under the writer's own uid.
+  Future<void> logAction({required String action, String target = '', String detail = ''});
+
+  /// The newest log lines first.
+  Future<List<ActivityRow>> activity();
+
+  Future<AdminSettings> loadSettings();
+
+  Future<void> saveSettings(AdminSettings s);
+
+  /// Every published module with its student count, average and attendance.
+  Future<List<ModuleReport>> reports();
 }
 
 class FirestoreAdminStore implements AdminStore {
@@ -157,6 +230,7 @@ class FirestoreAdminStore implements AdminStore {
           specialty: (d.data()['specialty'] ?? '').toString(),
           year: (d.data()['year'] ?? '').toString(),
           ownerUid: (d.data()['ownerUid'] ?? '').toString(),
+          code: d.id,
           groups: [for (final g in (d.data()['groups'] as List? ?? const [])) g.toString()],
         )
     ];
@@ -248,6 +322,124 @@ class FirestoreAdminStore implements AdminStore {
   Future<void> deleteNotice(String id) => db.collection('notices').doc(id).delete();
 
   @override
+  Future<void> deleteTeacher(String uid) async {
+    for (final sub in ['students', 'sessions', 'attendance', 'grades', 'private']) {
+      await _clear(db.collection('users').doc(uid).collection(sub));
+    }
+    final cats = await db.collection('catalog').get();
+    for (final d in cats.docs) {
+      if ((d.data()['ownerUid'] ?? '').toString() == uid) await d.reference.delete();
+    }
+    final ports = await db.collection('portals').get();
+    for (final p in ports.docs) {
+      if ((p.data()['ownerUid'] ?? '').toString() != uid) continue;
+      for (final sub in ['records', 'claims', 'requests', 'checkins', 'threads', 'submissions', 'live']) {
+        await _clear(p.reference.collection(sub));
+      }
+      await p.reference.delete();
+    }
+    await db.collection('accounts').doc(uid).delete();
+  }
+
+  /// Best effort: a subcollection the rules keep closed is skipped, not fatal.
+  Future<void> _clear(CollectionReference<Map<String, dynamic>> c) async {
+    try {
+      final q = await c.limit(300).get();
+      for (final d in q.docs) {
+        await d.reference.delete();
+      }
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> logAction({required String action, String target = '', String detail = ''}) async {
+    try {
+      await db.collection('activity').add({
+        'by': uid,
+        'at': FieldValue.serverTimestamp(),
+        'action': action,
+        'target': target,
+        'detail': detail,
+      });
+    } catch (_) {
+      // A failed log line never blocks the action it describes.
+    }
+  }
+
+  @override
+  Future<List<ActivityRow>> activity() async {
+    final q = await db.collection('activity').orderBy('at', descending: true).limit(60).get();
+    return [
+      for (final d in q.docs)
+        ActivityRow(
+          by: (d.data()['by'] ?? '').toString(),
+          action: (d.data()['action'] ?? '').toString(),
+          target: (d.data()['target'] ?? '').toString(),
+          detail: (d.data()['detail'] ?? '').toString(),
+          at: (d.data()['at'] is Timestamp) ? (d.data()['at'] as Timestamp).toDate() : null,
+        )
+    ];
+  }
+
+  @override
+  Future<AdminSettings> loadSettings() async {
+    try {
+      final d = await db.collection('settings').doc('registration').get();
+      final m = d.data() ?? const <String, dynamic>{};
+      return AdminSettings(registrationOpen: m['open'] != false, year: (m['year'] ?? '').toString());
+    } catch (_) {
+      return const AdminSettings();
+    }
+  }
+
+  @override
+  Future<void> saveSettings(AdminSettings s) => db.collection('settings').doc('registration').set({
+        'open': s.registrationOpen,
+        'year': s.year,
+        'by': uid,
+        'at': FieldValue.serverTimestamp(),
+      });
+
+  @override
+  Future<List<ModuleReport>> reports() async {
+    final mods = await modules();
+    final ports = await db.collection('portals').get();
+    final byCode = {for (final p in ports.docs) p.id: p.reference};
+    final out = <ModuleReport>[];
+    for (final m in mods) {
+      final ref = byCode[m.code];
+      var count = 0;
+      final avgs = <double>[];
+      final atts = <double>[];
+      if (ref != null) {
+        try {
+          final recs = await ref.collection('records').limit(500).get();
+          for (final r in recs.docs) {
+            count++;
+            final a = r.data()['average'];
+            final t = r.data()['attendanceRate'];
+            if (a is num) avgs.add(a.toDouble());
+            if (t is num) atts.add(t.toDouble());
+          }
+        } catch (_) {}
+      }
+      double? mean(List<double> v) => v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
+      out.add(ModuleReport(
+        code: m.code,
+        module: m.module,
+        specialty: m.specialty,
+        year: m.year,
+        ownerUid: m.ownerUid,
+        students: count,
+        average: mean(avgs),
+        attendance: mean(atts),
+      ));
+    }
+    out.sort((a, b) => a.module.compareTo(b.module));
+    return out;
+  }
+
+  @override
   Future<List<Notice>> notices() async {
     final q = await db.collection('notices').orderBy('at', descending: true).limit(20).get();
     return [
@@ -333,6 +525,32 @@ class MemoryAdminStore implements AdminStore {
 
   @override
   Future<List<Notice>> notices() async => List.of(sent.reversed);
+
+  final List<ActivityRow> log = [];
+  AdminSettings settings = const AdminSettings();
+  final Map<String, ModuleReport> reportRows = {};
+
+  @override
+  Future<void> deleteTeacher(String uid) async {
+    rows.removeWhere((r) => r.uid == uid);
+    published.removeWhere((m) => m.ownerUid == uid);
+  }
+
+  @override
+  Future<void> logAction({required String action, String target = '', String detail = ''}) async =>
+      log.insert(0, ActivityRow(by: uid, action: action, target: target, detail: detail, at: DateTime.now()));
+
+  @override
+  Future<List<ActivityRow>> activity() async => List.of(log);
+
+  @override
+  Future<AdminSettings> loadSettings() async => settings;
+
+  @override
+  Future<void> saveSettings(AdminSettings s) async => settings = s;
+
+  @override
+  Future<List<ModuleReport>> reports() async => reportRows.values.toList();
 }
 
 /// The newest platform notice. Any signed-in user reads it; the home screens
