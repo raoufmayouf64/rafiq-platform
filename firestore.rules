@@ -5,14 +5,31 @@ service cloud.firestore {
     function acct(uid) {
       return get(/databases/$(database)/documents/accounts/$(uid)).data;
     }
-    // Teacher: verified .dz mailbox and a teacher profile. Everything under
-    // users/{uid} is private to that teacher.
+    // An admin runs the platform: teacher approvals, account state, the
+    // platform lists and notices. The first admin is set once by hand in the
+    // console; after that an admin can promote another approved teacher.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && acct(request.auth.uid).get('role', '') == 'admin'
+        && acct(request.auth.uid).get('status', 'active') == 'active';
+    }
+    // A suspended account keeps its data and reads, but writes nothing.
+    function live(uid) {
+      return acct(uid).get('status', 'active') == 'active';
+    }
+    // Teacher: verified .dz mailbox, a teacher profile, an admin's approval and
+    // a live account. Everything under users/{uid} is private to that teacher.
+    // An account written before approvals existed has no 'approved' field and
+    // keeps working; a new sign-up writes false and waits.
     function isOwner(uid) {
       return request.auth != null
         && request.auth.uid == uid
         && request.auth.token.email_verified == true
         && request.auth.token.email.matches('.*[.]dz')
-        && acct(uid).role == 'teacher';
+        && acct(uid).get('role', '') == 'teacher'
+        && acct(uid).get('approved', true) == true
+        && live(uid);
     }
     function okGrade(v, max) {
       return v == null || ((v is int || v is float) && v >= 0 && v <= max);
@@ -41,11 +58,14 @@ service cloud.firestore {
     // Profile written once at sign-up. No update or delete, so the role
     // cannot be changed from a client.
     match /accounts/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
-      allow list: if false;
+      allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
       allow create: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['role', 'first', 'last', 'bac', 'module', 'specialty', 'year', 'group', 'tid', 'gk'])
+        && request.resource.data.keys().hasOnly(['role', 'first', 'last', 'email', 'approved', 'bac', 'module', 'specialty', 'year', 'group', 'tid', 'gk'])
+        && request.resource.data.get('email', request.auth.token.email) == request.auth.token.email
         && request.resource.data.role in ['teacher', 'student']
+        && (request.resource.data.role == 'student'
+            || request.resource.data.get('approved', true) == false)
         && short(request.resource.data.get('first', ''), 60)
         && short(request.resource.data.get('last', ''), 60)
         && (request.resource.data.role == 'teacher'
@@ -71,7 +91,53 @@ service cloud.firestore {
         && request.resource.data.verifiedAt == request.time
         && exists(/databases/$(database)/documents/verifications/$(uid))
         && get(/databases/$(database)/documents/verifications/$(uid)).data.status == 'pending';
+      // An admin decides a teacher's request. The verdict and its audit trail
+      // only; nothing else in the profile moves.
+      allow update: if isAdmin()
+        && request.auth.uid != uid
+        && resource.data.role == 'teacher'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved', 'approvedBy', 'approvedAt'])
+        && request.resource.data.approved is bool
+        && request.resource.data.approvedBy == request.auth.uid
+        && request.resource.data.approvedAt == request.time;
+      // An admin suspends an account or lifts it. Data stays, writes stop.
+      allow update: if isAdmin()
+        && request.auth.uid != uid
+        && resource.data.role in ['teacher', 'student']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusBy', 'statusAt'])
+        && request.resource.data.status in ['active', 'suspended']
+        && request.resource.data.statusBy == request.auth.uid
+        && request.resource.data.statusAt == request.time;
+      // An admin makes another approved teacher an admin. One way only: a
+      // client never writes 'admin' anywhere else, and nobody demotes.
+      allow update: if isAdmin()
+        && request.auth.uid != uid
+        && resource.data.get('role', '') == 'teacher'
+        && resource.data.get('approved', true) == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role == 'admin';
       allow delete: if false;
+    }
+
+    // Platform-wide notices. An admin writes them; every signed-in user reads
+    // them and the home screen shows the newest as a banner.
+    match /notices/{id} {
+      allow read: if request.auth != null;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['text', 'by', 'at'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 500
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time;
+      allow update, delete: if isAdmin();
+    }
+
+    // The platform lists (specialties, years, groups) an admin keeps. Every
+    // signed-in user reads them to pick from; teachers publish against them.
+    match /platform/{doc} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
     }
 
     // A student's card photo, sent for a teacher's review. The student writes
@@ -97,7 +163,8 @@ service cloud.firestore {
           && request.auth.uid == uid
           && request.auth.token.email_verified == true
           && acct(uid).role == 'student'
-          && acct(uid).get('verified', false) != true;
+          && acct(uid).get('verified', false) != true
+          && live(uid);
       }
       // The identity on the card is what he typed at sign-up, so a photo of
       // someone else's card cannot be filed under his name.
@@ -130,6 +197,23 @@ service cloud.firestore {
     // One entry per published module, keyed by its portal code and tagged with
     // the owning teacher. Older builds wrote one entry per teacher under his
     // uid; those stay valid until the teacher publishes again.
+    function PLAT() {
+      return /databases/$(database)/documents/platform/catalog;
+    }
+    // A teacher publishes only inside the admin's lists, compared with the same
+    // normalisation the app uses. An empty list restricts nothing yet. The
+    // caller guards with exists(), so a missing catalog never blocks publishing.
+    function platformOk() {
+      let d = get(PLAT()).data;
+      let sp = d.get('specialtiesNorm', []);
+      let yr = d.get('yearsNorm', []);
+      let gr = d.get('groups', []);
+      return (sp.size() == 0 || norm(request.resource.data.get('specialty', '')) in sp)
+        && (yr.size() == 0 || norm(request.resource.data.get('year', '')) in yr)
+        // Group names are compared as the admin wrote them: the list is the
+        // canonical spelling, and the teacher picks from it.
+        && (gr.size() == 0 || gr.toSet().hasAll(request.resource.data.groups));
+    }
     function okCatalog() {
       return request.resource.data.keys().hasOnly(['module', 'specialty', 'year', 'groups', 'code', 'ownerUid'])
         && short(request.resource.data.get('module', ''), 80)
@@ -143,9 +227,11 @@ service cloud.firestore {
     match /catalog/{tid} {
       allow read: if true;
       allow create: if okCatalog()
+        && (!exists(PLAT()) || platformOk())
         && (isOwner(tid)
           || (isOwner(request.resource.data.get('ownerUid', '-')) && request.resource.data.code == tid));
       allow update: if okCatalog()
+        && (!exists(PLAT()) || platformOk())
         && (isOwner(tid)
           || (isOwner(resource.data.get('ownerUid', '-'))
             && request.resource.data.ownerUid == resource.data.ownerUid
@@ -241,6 +327,7 @@ service cloud.firestore {
           && request.resource.data.get('year', acct(uid).year) == acct(uid).year
           && acct(uid).role == 'student'
           && acct(uid).get('verified', false) == true
+          && live(uid)
           && request.resource.data.bac == acct(uid).bac
           && catalogMatches(uid);
         allow update: if false;
@@ -282,6 +369,7 @@ service cloud.firestore {
         allow create, update: if request.auth != null
           && request.auth.token.email_verified == true
           && acct(request.auth.uid).role == 'student'
+          && live(request.auth.uid)
           && acct(request.auth.uid).bac == reg
           && claimedBy(reg)
           && request.resource.data.keys().hasOnly(['name', 'bytes', 'at'])
@@ -308,6 +396,7 @@ service cloud.firestore {
           && ((portalOwner() && request.resource.data.lastFrom == 't')
             || (request.auth.token.email_verified == true
               && acct(request.auth.uid).role == 'student'
+              && live(request.auth.uid)
               && acct(request.auth.uid).bac == reg
               && claimedBy(reg)
               && request.resource.data.lastFrom == 's'));
@@ -324,6 +413,7 @@ service cloud.firestore {
             && ((portalOwner() && request.resource.data.from == 't')
               || (request.auth.token.email_verified == true
                 && acct(request.auth.uid).role == 'student'
+                && live(request.auth.uid)
                 && acct(request.auth.uid).bac == reg
                 && claimedBy(reg)
                 && request.resource.data.from == 's'));
@@ -348,6 +438,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['sid', 'reg', 'uid', 'token', 'at'])
           && request.resource.data.uid == request.auth.uid
           && acct(request.auth.uid).role == 'student'
+          && live(request.auth.uid)
           && acct(request.auth.uid).bac == request.resource.data.reg
           && claimedBy(request.resource.data.reg)
           && id == request.resource.data.sid + '_' + request.resource.data.reg

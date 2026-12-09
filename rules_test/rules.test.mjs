@@ -45,8 +45,11 @@ test('accounts: create once, no role change, no reading others', async () => {
   await assertSucceeds(getDoc(doc(S('stu3'), 'accounts/stu3')));
 });
 
-test('teacher sign-up profile is accepted', async () => {
-  await assertSucceeds(setDoc(doc(ctx('tn', 'tn@univ-msila.dz', false), 'accounts/tn'), { role: 'teacher', first: 'mayouf', last: 'raouf' }));
+test('teacher sign-up profile is accepted, and starts unapproved', async () => {
+  await assertSucceeds(setDoc(doc(ctx('tn', 'tn@univ-msila.dz', false), 'accounts/tn'), { role: 'teacher', first: 'mayouf', last: 'raouf', approved: false }));
+  // the approval flag is not optional: a teacher sign-up cannot skip the queue
+  await assertFails(setDoc(doc(ctx('tn2', 'tn2@univ-msila.dz', false), 'accounts/tn2'), { role: 'teacher', first: 'mayouf', last: 'raouf' }));
+  await assertFails(setDoc(doc(ctx('tn3', 'tn3@univ-msila.dz', false), 'accounts/tn3'), { role: 'teacher', first: 'mayouf', last: 'raouf', approved: true }));
 });
 
 test('teacher can save a student the way the app writes it', async () => {
@@ -367,4 +370,103 @@ test('specialty: the same field written differently still matches, another field
   await assertSucceeds(setDoc(doc(S('sp1'), 'portals/codeS/requests/sp1'), REQ('sp1', 'r1')));
   await assertFails(setDoc(doc(S('sp2'), 'portals/codeS/requests/sp2'), REQ('sp2', 'r1')));   // another field
   await assertFails(setDoc(doc(S('sp3'), 'portals/codeS/requests/sp3'), REQ('sp3', 'r1')));   // no field at all
+});
+
+// ---- admin role
+const A = (uid) => ctx(uid, uid + '@rafiq-admin.dz');
+
+await env.withSecurityRulesDisabled(async (c) => {
+  const d = c.firestore();
+  await setDoc(doc(d, 'accounts/adm1'), { role: 'admin', first: 'a', last: 'b' });
+  await setDoc(doc(d, 'accounts/adm2'), { role: 'admin', first: 'a', last: 'b' });
+  await setDoc(doc(d, 'accounts/pend1'), { role: 'teacher', first: 'a', last: 'b', approved: false });
+  await setDoc(doc(d, 'accounts/pend2'), { role: 'teacher', first: 'a', last: 'b', approved: true });
+  await setDoc(doc(d, 'accounts/sus2'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r1', gk: '1', specialty: 'S', year: 'Y', group: '1' });
+});
+
+test('admin: lists every account; a teacher or a student cannot', async () => {
+  await assertSucceeds(getDocs(collection(A('adm1'), 'accounts')));
+  await assertFails(getDocs(collection(T('t1'), 'accounts')));
+  await assertFails(getDocs(collection(S('stu1'), 'accounts')));
+  await assertSucceeds(getDoc(doc(A('adm1'), 'accounts/pend1')));
+  await assertFails(getDoc(doc(T('t1'), 'accounts/pend1')));
+});
+
+test('admin: a new teacher works only after the approval, and only the admin approves', async () => {
+  const roster = { regNo: '1', firstName: 'a', lastName: 'b', group: 'g', specialty: 'S', year: 'Y' };
+  await assertFails(setDoc(doc(T('pend1'), 'users/pend1/students/s1'), roster));               // waiting for approval
+  await assertFails(updateDoc(doc(T('pend1'), 'accounts/pend1'), { approved: true, approvedBy: 'pend1', approvedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(T('t1'), 'accounts/pend1'), { approved: true, approvedBy: 't1', approvedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/pend1'), { approved: true }));          // no audit trail
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/pend1'), { first: 'x' }));              // profile stays frozen
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'accounts/pend1'), { approved: true, approvedBy: 'adm1', approvedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(T('pend1'), 'users/pend1/students/s1'), roster));
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'accounts/pend1'), { approved: false, approvedBy: 'adm1', approvedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(T('pend1'), 'users/pend1/students/s2'), roster));               // taken back
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'accounts/pend1'), { approved: true, approvedBy: 'adm1', approvedAt: serverTimestamp() }));
+});
+
+test('admin: a suspended account keeps its data and loses its writes', async () => {
+  const roster = { regNo: '1', firstName: 'a', lastName: 'b', group: 'g', specialty: 'S', year: 'Y' };
+  await assertSucceeds(setDoc(doc(T('pend2'), 'users/pend2/students/s1'), roster));
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/pend2'), { status: 'paused', statusBy: 'adm1', statusAt: serverTimestamp() })); // not a status we know
+  await assertFails(updateDoc(doc(T('t1'), 'accounts/pend2'), { status: 'suspended', statusBy: 't1', statusAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'accounts/pend2'), { status: 'suspended', statusBy: 'adm1', statusAt: serverTimestamp() }));
+  await assertFails(getDoc(doc(T('pend2'), 'users/pend2/students/s1')));                       // data is there, access is not
+  await assertSucceeds(getDoc(doc(A('adm1'), 'accounts/pend2')));                              // the record itself stays readable
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'accounts/pend2'), { status: 'active', statusBy: 'adm1', statusAt: serverTimestamp() }));
+  await assertSucceeds(getDoc(doc(T('pend2'), 'users/pend2/students/s1')));
+
+  // a suspended student cannot ask to join a module
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'accounts/sus2'), { status: 'suspended', statusBy: 'adm1', statusAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(S('sus2'), 'portals/code1/requests/sus2'), REQ('sus2', 'r1')));
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'accounts/sus2'), { status: 'active', statusBy: 'adm1', statusAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(S('sus2'), 'portals/code1/requests/sus2'), REQ('sus2', 'r1')));
+
+  // an admin account is not suspended from a client, so nobody locks everyone out
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/adm2'), { status: 'suspended', statusBy: 'adm1', statusAt: serverTimestamp() }));
+});
+
+test('admin: promotes an approved teacher only, never himself', async () => {
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/tn'), { role: 'admin' }));     // never approved
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'accounts/pend2'), { role: 'admin' }));
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/adm1'), { role: 'admin' }));  // self promotion
+  await assertFails(updateDoc(doc(T('t1'), 'accounts/t2'), { role: 'admin' }));      // a teacher never promotes
+  await assertFails(updateDoc(doc(A('adm1'), 'accounts/pend2'), { role: 'student' })); // one way only
+});
+
+test('notices: the admin writes, everyone reads, nobody else writes', async () => {
+  await assertSucceeds(setDoc(doc(A('adm1'), 'notices/n1'), { text: 'عطلة يوم الخميس', by: 'adm1', at: serverTimestamp() }));
+  await assertFails(setDoc(doc(T('t1'), 'notices/n2'), { text: 'x', by: 't1', at: serverTimestamp() }));
+  await assertFails(setDoc(doc(S('stu1'), 'notices/n3'), { text: 'x', by: 'stu1', at: serverTimestamp() }));
+  await assertFails(setDoc(doc(A('adm1'), 'notices/n4'), { text: '', by: 'adm1', at: serverTimestamp() }));
+  await assertSucceeds(getDocs(collection(S('stu1'), 'notices')));
+  await assertSucceeds(getDocs(collection(T('t1'), 'notices')));
+  await assertSucceeds(deleteDoc(doc(A('adm1'), 'notices/n1')));
+});
+
+test('admin: no teacher area, no grades, no attendance, no rosters', async () => {
+  await assertFails(getDoc(doc(A('adm1'), 'users/t1/grades/s1')));
+  await assertFails(getDocs(collection(A('adm1'), 'users/t1/students')));
+  await assertFails(getDoc(doc(A('adm1'), 'users/t1/attendance/a1')));
+  await assertFails(setDoc(doc(A('adm1'), 'users/t1/grades/s9'), { research: 1 }));
+});
+
+test('platform lists: the admin writes them, teachers publish inside them', async () => {
+  await assertFails(setDoc(doc(T('t1'), 'platform/catalog'), { specialtiesNorm: ['x'] }));
+  await assertSucceeds(getDoc(doc(S('stu1'), 'platform/catalog')));      // missing doc reads as empty
+  await assertSucceeds(setDoc(doc(A('adm1'), 'platform/catalog'), {
+    specialties: ['S'], years: ['Y'], groups: ['g1'],
+    specialtiesNorm: ['s'], yearsNorm: ['y'],
+    updatedBy: 'adm1', updatedAt: serverTimestamp(),
+  }));
+  const entry = (code, over = {}) => ({ module: 'M', specialty: 'S', year: 'Y', groups: ['g1'], code, ownerUid: 't1', ...over });
+  await assertSucceeds(setDoc(doc(T('t1'), 'catalog/codeP1'), entry('codeP1')));
+  await assertFails(setDoc(doc(T('t1'), 'catalog/codeP2'), entry('codeP2', { specialty: 'Z' })));
+  await assertFails(setDoc(doc(T('t1'), 'catalog/codeP3'), entry('codeP3', { year: 'Z' })));
+  await assertFails(setDoc(doc(T('t1'), 'catalog/codeP4'), entry('codeP4', { groups: ['g1', 'g7'] })));
+  await assertFails(setDoc(doc(T('t1'), 'catalog/codeP4b'), entry('codeP4b', { groups: ['g 1'] })));  // groups match the list as written
+  await assertSucceeds(setDoc(doc(T('t1'), 'catalog/codeP5'), entry('codeP5', { specialty: 's' })));  // case is normalised
+  await env.withSecurityRulesDisabled(async (c) => { await deleteDoc(doc(c.firestore(), 'platform/catalog')); });
+  await assertSucceeds(setDoc(doc(T('t1'), 'catalog/codeP6'), entry('codeP6', { specialty: 'Z' })));  // no lists, no restriction yet
 });

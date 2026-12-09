@@ -61,6 +61,8 @@ class Account {
   final String bac; // student only, normalised like a portal record key
   final String module, specialty, year, group, tid; // student only, picked from the catalog
   final bool verified; // student card accepted by a reviewer (students only)
+  final bool approved; // teacher accepted by an admin (teachers only)
+  final String status; // active | suspended
   const Account({
     required this.role,
     required this.first,
@@ -72,9 +74,14 @@ class Account {
     this.group = '',
     this.tid = '',
     this.verified = false,
+    this.approved = false,
+    this.status = 'active',
   });
 
   bool get isStudent => role == 'student';
+  bool get isTeacher => role == 'teacher';
+  bool get isAdmin => role == 'admin';
+  bool get suspended => status == 'suspended';
   String get name => '$first $last'.trim();
 
   static Account? fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
@@ -91,6 +98,8 @@ class Account {
       group: (m['group'] ?? '').toString(),
       tid: (m['tid'] ?? '').toString(),
       verified: m['verified'] == true,
+      approved: m['approved'] != false,
+      status: (m['status'] ?? 'active').toString(),
     );
   }
 }
@@ -151,6 +160,9 @@ class AuthService {
       'role': role,
       'first': first.trim(),
       'last': last.trim(),
+      'email': email.trim().toLowerCase(),
+      // A teacher waits for an admin's approval; the rules refuse him until then.
+      if (role == 'teacher') 'approved': false,
       if (role == 'student') ...{
         'bac': Student.regKeyOf(bac),
         'specialty': specialty,

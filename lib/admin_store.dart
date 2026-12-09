@@ -1,0 +1,252 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// A teacher who signed up and is waiting for an admin's approval.
+class TeacherRequest {
+  final String uid, name, email, specialty, institution;
+  const TeacherRequest({required this.uid, required this.name, this.email = '', this.specialty = '', this.institution = ''});
+}
+
+/// One account as the admin list shows it.
+class AccountRow {
+  final String uid, role, name, email;
+  final bool approved;
+  final bool suspended;
+  const AccountRow({
+    required this.uid,
+    required this.role,
+    required this.name,
+    this.email = '',
+    this.approved = false,
+    this.suspended = false,
+  });
+  bool get isTeacher => role == 'teacher';
+}
+
+/// The platform lists the admin controls. Teachers publish against them.
+class PlatformCatalog {
+  final List<String> specialties, years, groups;
+  const PlatformCatalog({this.specialties = const [], this.years = const [], this.groups = const []});
+  bool get isEmpty => specialties.isEmpty && years.isEmpty && groups.isEmpty;
+}
+
+/// A platform-wide notice shown as a banner on the home screens.
+class Notice {
+  final String id, text, by;
+  final DateTime? at;
+  const Notice({required this.id, required this.text, this.by = '', this.at});
+}
+
+/// Admin side of the platform: teacher approvals, account state, the platform
+/// lists and notices. In-memory fake for tests is [MemoryAdminStore].
+abstract class AdminStore {
+  String get uid;
+
+  /// Teachers waiting for approval, oldest first.
+  Future<List<TeacherRequest>> pendingTeachers();
+
+  /// Every account, teachers first.
+  Future<List<AccountRow>> accounts();
+
+  Future<void> approveTeacher(String uid);
+
+  /// Refuses a teacher: the account stays but cannot be used.
+  Future<void> rejectTeacher(String uid);
+
+  Future<void> setSuspended(String uid, {required bool suspended});
+
+  /// Makes an approved teacher an admin. One way; nobody demotes.
+  Future<void> promoteAdmin(String uid);
+
+  Future<PlatformCatalog> loadCatalog();
+
+  Future<void> saveCatalog(PlatformCatalog c);
+
+  Future<void> sendNotice(String text);
+
+  Future<List<Notice>> notices();
+}
+
+class FirestoreAdminStore implements AdminStore {
+  final FirebaseFirestore db;
+  @override
+  final String uid;
+  FirestoreAdminStore(this.uid, {FirebaseFirestore? firestore}) : db = firestore ?? FirebaseFirestore.instance;
+
+  AccountRow _row(String uid, Map<String, dynamic> m) => AccountRow(
+        uid: uid,
+        role: (m['role'] ?? '').toString(),
+        name: '${(m['first'] ?? '').toString()} ${(m['last'] ?? '').toString()}'.trim(),
+        email: (m['email'] ?? '').toString(),
+        approved: m['approved'] != false,
+        suspended: (m['status'] ?? 'active') == 'suspended',
+      );
+
+  @override
+  Future<List<AccountRow>> accounts() async {
+    final q = await db.collection('accounts').get();
+    final rows = [for (final d in q.docs) _row(d.id, d.data())];
+    rows.sort((a, b) {
+      final t = (b.isTeacher ? 1 : 0) - (a.isTeacher ? 1 : 0);
+      return t != 0 ? t : a.name.compareTo(b.name);
+    });
+    return rows;
+  }
+
+  @override
+  Future<List<TeacherRequest>> pendingTeachers() async {
+    // One equality filter only, so no composite index is needed; the rest is
+    // decided here.
+    final q = await db.collection('accounts').where('role', isEqualTo: 'teacher').get();
+    return [
+      for (final d in q.docs)
+        if (d.data()['approved'] == false && (d.data()['status'] ?? 'active') != 'suspended')
+          TeacherRequest(
+            uid: d.id,
+            name: '${(d.data()['first'] ?? '').toString()} ${(d.data()['last'] ?? '').toString()}'.trim(),
+            email: (d.data()['email'] ?? '').toString(),
+            specialty: (d.data()['specialty'] ?? '').toString(),
+            institution: (d.data()['institution'] ?? '').toString(),
+          )
+    ];
+  }
+
+  @override
+  Future<void> approveTeacher(String target) => db.collection('accounts').doc(target).update({
+        'approved': true,
+        'approvedBy': uid,
+        'approvedAt': FieldValue.serverTimestamp(),
+      });
+
+  @override
+  Future<void> rejectTeacher(String target) => setSuspended(target, suspended: true);
+
+  @override
+  Future<void> setSuspended(String target, {required bool suspended}) => db.collection('accounts').doc(target).update({
+        'status': suspended ? 'suspended' : 'active',
+        'statusBy': uid,
+        'statusAt': FieldValue.serverTimestamp(),
+      });
+
+  @override
+  Future<void> promoteAdmin(String target) => db.collection('accounts').doc(target).update({'role': 'admin'});
+
+  @override
+  Future<PlatformCatalog> loadCatalog() async {
+    final d = await db.collection('platform').doc('catalog').get();
+    final m = d.data() ?? const <String, dynamic>{};
+    List<String> list(String k) => ((m[k] as List?) ?? const []).map((e) => e.toString()).toList();
+    return PlatformCatalog(specialties: list('specialties'), years: list('years'), groups: list('groups'));
+  }
+
+  /// Same normalisation the rules apply, so a teacher's published value is
+  /// compared like for like.
+  static String norm(String v) => v
+      .toLowerCase()
+      .replaceAll(RegExp('[أإآ]'), 'ا')
+      .replaceAll('ة', 'ه')
+      .replaceAll('ى', 'ي')
+      .replaceAll(RegExp(r'[ ._-]'), '');
+
+  @override
+  Future<void> saveCatalog(PlatformCatalog c) => db.collection('platform').doc('catalog').set({
+        'specialties': c.specialties,
+        'years': c.years,
+        'groups': c.groups,
+        'specialtiesNorm': [for (final v in c.specialties) norm(v)],
+        'yearsNorm': [for (final v in c.years) norm(v)],
+        'updatedBy': uid,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+  @override
+  Future<void> sendNotice(String text) => db.collection('notices').add({
+        'text': text,
+        'by': uid,
+        'at': FieldValue.serverTimestamp(),
+      });
+
+  @override
+  Future<List<Notice>> notices() async {
+    final q = await db.collection('notices').orderBy('at', descending: true).limit(20).get();
+    return [
+      for (final d in q.docs)
+        Notice(
+          id: d.id,
+          text: (d.data()['text'] ?? '').toString(),
+          by: (d.data()['by'] ?? '').toString(),
+          at: (d.data()['at'] as Timestamp?)?.toDate(),
+        )
+    ];
+  }
+}
+
+/// In-memory store for tests and previews.
+class MemoryAdminStore implements AdminStore {
+  @override
+  final String uid;
+  MemoryAdminStore({this.uid = 'admin1'});
+
+  final List<AccountRow> rows = [];
+  final List<Notice> sent = [];
+  PlatformCatalog catalog = const PlatformCatalog();
+
+  @override
+  Future<List<AccountRow>> accounts() async => List.of(rows);
+
+  @override
+  Future<List<TeacherRequest>> pendingTeachers() async => [
+        for (final r in rows)
+          if (r.isTeacher && !r.approved && !r.suspended)
+            TeacherRequest(uid: r.uid, name: r.name, email: r.email),
+      ];
+
+  void _set(String target, AccountRow Function(AccountRow) f) {
+    final i = rows.indexWhere((e) => e.uid == target);
+    if (i >= 0) rows[i] = f(rows[i]);
+  }
+
+  @override
+  Future<void> approveTeacher(String target) async => _set(
+      target, (r) => AccountRow(uid: r.uid, role: r.role, name: r.name, email: r.email, approved: true, suspended: r.suspended));
+
+  @override
+  Future<void> rejectTeacher(String target) => setSuspended(target, suspended: true);
+
+  @override
+  Future<void> setSuspended(String target, {required bool suspended}) async => _set(
+      target, (r) => AccountRow(uid: r.uid, role: r.role, name: r.name, email: r.email, approved: r.approved, suspended: suspended));
+
+  @override
+  Future<void> promoteAdmin(String target) async => _set(
+      target, (r) => AccountRow(uid: r.uid, role: 'admin', name: r.name, email: r.email, approved: r.approved, suspended: r.suspended));
+
+  @override
+  Future<PlatformCatalog> loadCatalog() async => catalog;
+
+  @override
+  Future<void> saveCatalog(PlatformCatalog c) async => catalog = c;
+
+  @override
+  Future<void> sendNotice(String text) async => sent.add(Notice(id: 'n${sent.length}', text: text, by: uid, at: DateTime.now()));
+
+  @override
+  Future<List<Notice>> notices() async => List.of(sent.reversed);
+}
+
+/// The newest platform notice. Any signed-in user reads it; the home screens
+/// show it as a banner.
+Future<Notice?> latestNotice({FirebaseFirestore? db}) async {
+  final q = await (db ?? FirebaseFirestore.instance)
+      .collection('notices')
+      .orderBy('at', descending: true)
+      .limit(1)
+      .get();
+  if (q.docs.isEmpty) return null;
+  final d = q.docs.first;
+  return Notice(
+    id: d.id,
+    text: (d.data()['text'] ?? '').toString(),
+    by: (d.data()['by'] ?? '').toString(),
+    at: (d.data()['at'] as Timestamp?)?.toDate(),
+  );
+}
