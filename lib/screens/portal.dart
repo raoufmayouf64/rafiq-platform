@@ -617,7 +617,12 @@ class _StudentHomeState extends State<StudentHome> {
                       child: Text('لم نجد مقياساً يطابق ما كتبته. اختر المقياس واضغط «طلب الانضمام» ليصل طلبك إلى الأستاذ.',
                           style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                     ),
-                  for (final m in snap.data!) _card(m),
+                  for (var i = 0; i < snap.data!.length; i += 2)
+                    IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Expanded(child: _card(snap.data![i])),
+                      const SizedBox(width: 12),
+                      if (i + 1 < snap.data!.length) Expanded(child: _card(snap.data![i + 1])) else const Spacer(),
+                    ])),
                 ],
               ]),
             ),
@@ -773,18 +778,18 @@ class _StudentHomeState extends State<StudentHome> {
           Container(width: 5, color: color),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-                    child: Icon(Icons.menu_book_rounded, color: AppColors.primary),
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(11)),
+                    child: Icon(Icons.menu_book_rounded, color: AppColors.primary, size: 21),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 9),
                   Expanded(
-                    child: Text(m.entry.module, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+                    child: Text(m.entry.module, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
                   ),
                 ]),
                 if (m.state == CardState.approved && m.prof.isNotEmpty) ...[
@@ -838,7 +843,8 @@ class _StudentHomeState extends State<StudentHome> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
-                      icon: Icon(m.state == CardState.approved ? Icons.insights_rounded : Icons.send_rounded, size: 18),
+                      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                      icon: Icon(m.state == CardState.approved ? Icons.insights_rounded : Icons.send_rounded, size: 17),
                       onPressed: busy
                           ? null
                           : m.state == CardState.approved
