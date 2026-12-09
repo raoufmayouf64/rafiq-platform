@@ -177,24 +177,23 @@ class _AuthScreenState extends State<AuthScreen> {
                 Text('نظام المتابعة البيداغوجية وإدارة الحضور والتقييمات',
                     textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                 const SizedBox(height: 22),
-                // The teacher/student choice belongs to sign-up only. At login
-                // the account itself decides where the user lands, so no role
-                // is picked here and any mailbox is accepted.
-                if (signup) ...[
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: true, label: Text('أستاذ'), icon: Icon(Icons.badge_outlined)),
-                      ButtonSegment(value: false, label: Text('طالب'), icon: Icon(Icons.person_outline)),
-                    ],
-                    selected: {teacher},
-                    onSelectionChanged: (s) => setState(() {
-                      teacher = s.first;
-                      error = null;
-                      info = null;
-                    }),
-                  ),
-                  const SizedBox(height: 18),
-                ],
+                // The teacher/student choice is shown first, as a clear way in
+                // for new people. It only picks the sign-up form; at login the
+                // account itself decides where the user lands, and any mailbox
+                // is accepted.
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: true, label: Text('أستاذ'), icon: Icon(Icons.badge_outlined)),
+                    ButtonSegment(value: false, label: Text('طالب'), icon: Icon(Icons.person_outline)),
+                  ],
+                  selected: {teacher},
+                  onSelectionChanged: (s) => setState(() {
+                    teacher = s.first;
+                    error = null;
+                    info = null;
+                  }),
+                ),
+                const SizedBox(height: 18),
                 Text(signup ? 'إنشاء حساب ${teacher ? 'أستاذ' : 'طالب'}' : 'تسجيل الدخول',
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 12),
@@ -203,7 +202,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   _field(first, 'الاسم'),
                   _field(last, 'اللقب'),
                 ],
-                _field(email, signup && teacher ? 'البريد الجامعي' : 'البريد الإلكتروني', type: TextInputType.emailAddress, ltr: true),
+                _field(email, 'البريد الإلكتروني', type: TextInputType.emailAddress, ltr: true),
                 if (signup && !teacher) _catalogPickers(),
                 _field(pass, 'كلمة السر',
                     ltr: true,
