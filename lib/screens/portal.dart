@@ -111,10 +111,10 @@ class FirestorePortalSource extends PortalSource {
 
   /// Same specialty, and the same year when both sides have one.
   bool _fits(CatalogEntry e, Account a) {
-    final sp = Student.normKey(a.specialty);
-    if (sp.isEmpty || Student.normKey(e.specialty) != sp) return false;
-    final mine = Student.normKey(a.year);
-    final theirs = Student.normKey(e.year);
+    final sp = Student.matchKey(a.specialty);
+    if (sp.isEmpty || Student.matchKey(e.specialty) != sp) return false;
+    final mine = Student.yearKey(a.year);
+    final theirs = Student.yearKey(e.year);
     return mine.isEmpty || theirs.isEmpty || mine == theirs;
   }
 
@@ -618,8 +618,8 @@ class _StudentHomeState extends State<StudentHome> {
 
   /// Same year, when both sides have one.
   bool _yearFits(CatalogEntry e) {
-    final mine = Student.normKey(widget.account.year);
-    final theirs = Student.normKey(e.year);
+    final mine = Student.yearKey(widget.account.year);
+    final theirs = Student.yearKey(e.year);
     return mine.isEmpty || theirs.isEmpty || mine == theirs;
   }
 

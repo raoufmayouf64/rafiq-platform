@@ -231,3 +231,83 @@ class _ExitGuardState extends State<ExitGuard> {
     );
   }
 }
+
+/// A field that offers the values the platform already knows and still lets a
+/// new one be typed. The teacher's module form and the student's sign-up read
+/// the same list, so both sides say the same words.
+class PickOrType extends StatefulWidget {
+  final TextEditingController controller;
+  final String label;
+  final List<String> options;
+  final String hint;
+  final int max;
+  const PickOrType({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.options = const [],
+    this.hint = '',
+    this.max = 80,
+  });
+
+  @override
+  State<PickOrType> createState() => _PickOrTypeState();
+}
+
+class _PickOrTypeState extends State<PickOrType> {
+  static const _manual = 'إدخال يدوي…';
+  bool manual = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final typed = widget.controller.text.trim();
+    final match = typed.isEmpty ? '' : Student.matchKey(typed);
+    final picked = widget.options.where((o) => Student.matchKey(o) == match).toList();
+    final known = typed.isEmpty || picked.isNotEmpty;
+    if (manual || widget.options.isEmpty || !known) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          controller: widget.controller,
+          maxLength: widget.max,
+          decoration: InputDecoration(
+            labelText: widget.label,
+            hintText: widget.hint,
+            counterText: '',
+            suffixIcon: widget.options.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'اختر من القائمة',
+                    icon: const Icon(Icons.list),
+                    onPressed: () => setState(() {
+                      manual = false;
+                      widget.controller.clear();
+                    }),
+                  ),
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: DropdownButtonFormField<String>(
+        initialValue: picked.isEmpty ? null : picked.first,
+        decoration: InputDecoration(labelText: widget.label, hintText: widget.hint),
+        items: [
+          for (final o in widget.options) DropdownMenuItem(value: o, child: Text(o)),
+          const DropdownMenuItem(value: _manual, child: Text(_manual)),
+        ],
+        onChanged: (v) {
+          if (v == _manual) {
+            setState(() {
+              manual = true;
+              widget.controller.clear();
+            });
+            return;
+          }
+          widget.controller.text = v ?? '';
+        },
+      ),
+    );
+  }
+}

@@ -586,3 +586,21 @@ test('shared space: one thread per module, the teacher and that module students 
   await assertFails(updateDoc(doc(T('t1'), 'portals/code1/discussion/m1'), { text: 'x' }));
   await assertFails(deleteDoc(doc(T('t1'), 'portals/code1/discussion/m1')));
 });
+
+test('matching: the same specialty typed two ways still finds the module', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, 'accounts/stu20'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r20', tid: 't1', gk: '1', module: 'M', specialty: 'علوم انسانية', year: 'اولى', group: '1' });
+    await setDoc(doc(d, 'accounts/stu21'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r21', tid: 't1', gk: '1', module: 'M', specialty: 'علوم سياسية', year: 'اولى', group: '1' });
+    await setDoc(doc(d, 'accounts/stu22'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r22', tid: 't1', gk: '1', module: 'M', specialty: 'علوم انسانية', year: 'ليسانس 2', group: '1' });
+    await setDoc(doc(d, 'portals/code20'), { ownerUid: 't1', courseName: 'c20' });
+    await setDoc(doc(d, 'portals/code20/records/r20'), { firstName: 'a', gk: '1' });
+  });
+  // the teacher published "جذع مشترك علوم إنسانية" / "ليسانس 1"
+  await assertSucceeds(setDoc(doc(T('t1'), 'catalog/code20'), { module: 'مدخل الى علم المكتبات', specialty: 'جذع مشترك علوم إنسانية', year: 'ليسانس 1', groups: ['1'], code: 'code20', ownerUid: 't1' }));
+  // his own student, who typed the specialty and the year his own way, gets in
+  await assertSucceeds(setDoc(doc(S('stu20'), 'portals/code20/requests/stu20'), { uid: 'stu20', bac: 'r20', name: 'a b', group: '1', first: 'a', last: 'b', specialty: 'علوم انسانية', year: 'اولى' }));
+  // another specialty, and another year, still get nowhere
+  await assertFails(setDoc(doc(S('stu21'), 'portals/code20/requests/stu21'), { uid: 'stu21', bac: 'r21', name: 'a b', group: '1', first: 'a', last: 'b', specialty: 'علوم سياسية', year: 'اولى' }));
+  await assertFails(setDoc(doc(S('stu22'), 'portals/code20/requests/stu22'), { uid: 'stu22', bac: 'r22', name: 'a b', group: '1', first: 'a', last: 'b', specialty: 'علوم انسانية', year: 'ليسانس 2' }));
+});

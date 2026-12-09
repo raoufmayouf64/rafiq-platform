@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
+import '../auth_service.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -145,6 +146,15 @@ class _AddModuleSheetState extends State<AddModuleSheet> {
   final specialty = TextEditingController();
   final level = TextEditingController();
   bool busy = false;
+  CatalogLists lists = const CatalogLists();
+
+  @override
+  void initState() {
+    super.initState();
+    loadPlatformLists().then((v) {
+      if (mounted) setState(() => lists = v);
+    }).catchError((_) {});
+  }
 
   @override
   void dispose() {
@@ -188,8 +198,8 @@ class _AddModuleSheetState extends State<AddModuleSheet> {
             const Text('إضافة مقياس جديد', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             const SizedBox(height: 12),
             Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(controller: name, decoration: _dec('اسم المقياس'))),
-            Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(controller: specialty, decoration: _dec('التخصص'))),
-            Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(controller: level, decoration: _dec('المستوى / السنة'))),
+            PickOrType(controller: specialty, label: 'التخصص', hint: 'مثال: علوم انسانية', options: lists.specialties),
+            PickOrType(controller: level, label: 'المستوى / السنة', hint: 'مثال: ليسانس 1', options: lists.years),
             FilledButton(
               onPressed: busy ? null : _save,
               style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),

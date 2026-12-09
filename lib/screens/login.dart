@@ -4,6 +4,7 @@ import '../auth_service.dart';
 import '../brand.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets.dart';
 
 /// Sign-up and login for teachers and students (email + password).
 class AuthScreen extends StatefulWidget {
@@ -29,6 +30,15 @@ class _AuthScreenState extends State<AuthScreen> {
   final group = TextEditingController();
   final year = TextEditingController();
   final pass = TextEditingController();
+  CatalogLists lists = const CatalogLists();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.service.loadLists().then((v) {
+      if (mounted) setState(() => lists = v);
+    }).catchError((_) {});
+  }
 
   String? _validate() {
     if (signup && (first.text.trim().isEmpty || last.text.trim().isEmpty)) return 'أدخل الاسم واللقب.';
@@ -122,9 +132,9 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Widget _catalogPickers() {
     return Column(children: [
-      _field(specialty, 'التخصص', max: 80),
-      _field(group, 'الفوج', max: 40),
-      _field(year, 'السنة', max: 40),
+      PickOrType(controller: specialty, label: 'التخصص', hint: 'مثال: علوم انسانية', options: lists.specialties),
+      PickOrType(controller: group, label: 'الفوج', hint: 'مثال: 1', options: lists.groups, max: 40),
+      PickOrType(controller: year, label: 'السنة', hint: 'مثال: ليسانس 1', options: lists.years, max: 40),
       Padding(
         padding: EdgeInsets.only(bottom: 12),
         child: Text('بعد التسجيل يصل طلبك إلى الأستاذ، وبعد موافقته ترى نتائجك.',

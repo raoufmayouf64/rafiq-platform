@@ -71,6 +71,34 @@ class Student {
     return b.toString();
   }
 
+  /// Words people put in front of a specialty's own name: "جذع مشترك علوم
+  /// إنسانية", "كلية علوم إنسانية" and "علوم انسانية" are one specialty. They
+  /// are stripped from [normKey]'s output, which has no spaces left in it.
+  static const _noise = ['جذعمشترك', 'جذع', 'مشترك', 'كليه', 'قسم', 'شعبه', 'تخصص'];
+
+  /// Matching key for a specialty: [normKey] with those words taken out. The
+  /// rules repeat the same steps in `key()`, so both sides compare one value.
+  static String matchKey(String v) {
+    var s = normKey(v);
+    for (final w in _noise) {
+      s = s.replaceAll(w, '');
+    }
+    return s;
+  }
+
+  /// A year compared by its number, so "ليسانس 1", "اولى" and "السنة الأولى"
+  /// are all "1". Falls back to the whole key when there is no number in it.
+  static String yearKey(String v) {
+    final s = matchKey(v);
+    final d = RegExp(r'\d+').firstMatch(s)?.group(0);
+    if (d != null) return d.replaceFirst(RegExp(r'^0+(?=.)'), '');
+    const words = {'اول': '1', 'ثاني': '2', 'ثالث': '3', 'رابع': '4', 'خامس': '5', 'سادس': '6'};
+    for (final e in words.entries) {
+      if (s.contains(e.key)) return e.value;
+    }
+    return s;
+  }
+
   /// Group key: "فوج 1", "groupe 1" and "1" all match.
   static String groupKey(String v) =>
       normKey(v).replaceFirst(RegExp(r'^(فوج|groupe|group|g)'), '');
@@ -493,14 +521,24 @@ class CatalogEntry {
   /// (hamza, spaces, digits, "فوج 7" = "7"). The year is free text, so it is
   /// not compared. The teacher still approves every request.
   bool looseMatches({required String specialty, required String group}) =>
-      Student.normKey(this.specialty) == Student.normKey(specialty) &&
+      Student.matchKey(this.specialty) == Student.matchKey(specialty) &&
       groups.any((g) => _gk(g) == _gk(group));
 
   static String _gk(String v) => Student.groupKey(v).replaceFirst(RegExp(r'^0+(?=.)'), '');
 
   /// A student sees this module's card when specialty, year and group match.
   bool matches({required String specialty, required String year, required String group}) =>
-      this.specialty == specialty && this.year == year && groups.contains(group);
+      Student.matchKey(this.specialty) == Student.matchKey(specialty) &&
+      Student.yearKey(this.year) == Student.yearKey(year) &&
+      groups.contains(group);
+}
+
+/// The values a specialty, a year and a group are chosen from. A teacher's
+/// module and a student's sign-up read the same list, so the two sides cannot
+/// drift apart by typing the same thing in two ways.
+class CatalogLists {
+  final List<String> specialties, years, groups;
+  const CatalogLists({this.specialties = const [], this.years = const [], this.groups = const []});
 }
 
 /// A student's request to see a module's results. It grants nothing until the

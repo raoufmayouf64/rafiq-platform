@@ -116,7 +116,8 @@ class AuthService {
   final FirebaseAuth? _auth;
   final FirebaseFirestore? _db;
   final Future<List<CatalogEntry>> Function()? catalogLoader;
-  AuthService({FirebaseAuth? auth, FirebaseFirestore? db, this.catalogLoader})
+  final Future<CatalogLists> Function()? listsLoader;
+  AuthService({FirebaseAuth? auth, FirebaseFirestore? db, this.catalogLoader, this.listsLoader})
       // ignore: prefer_initializing_formals
       : _auth = auth,
         // ignore: prefer_initializing_formals
@@ -131,6 +132,13 @@ class AuthService {
     if (catalogLoader != null) return catalogLoader!();
     final q = await db.collection('catalog').limit(300).get();
     return [for (final d in q.docs) CatalogEntry.fromMap(d.id, d.data())];
+  }
+
+  /// The values a specialty, a year and a group are picked from, so a student
+  /// and a teacher choose the same words.
+  Future<CatalogLists> loadLists() async {
+    if (listsLoader != null) return listsLoader!();
+    return loadPlatformLists(db: db);
   }
 
   final _verified = StreamController<void>.broadcast();
@@ -225,4 +233,51 @@ class AuthService {
   }
 
   Future<void> signOut() => auth.signOut();
+}
+
+/// The values a specialty, a year and a group are picked from: the admin's own
+/// platform list first, then every value a published module already carries.
+/// A teacher publishing a module and a student signing up read the same list,
+/// so the two sides cannot drift apart by typing one specialty two ways.
+/// Never throws: with nothing readable the fields fall back to typing.
+Future<CatalogLists> loadPlatformLists({FirebaseFirestore? db}) async {
+  final store = db ?? FirebaseFirestore.instance;
+  final specs = <String, String>{};
+  final years = <String, String>{};
+  final groups = <String, String>{};
+  void add(Map<String, String> into, String v) {
+    final t = v.trim();
+    final k = Student.matchKey(t);
+    if (t.isNotEmpty && k.isNotEmpty && !into.containsKey(k)) into[k] = t;
+  }
+
+  try {
+    final d = await store.collection('platform').doc('catalog').get();
+    final m = d.data() ?? const <String, dynamic>{};
+    for (final v in ((m['specialties'] as List?) ?? const [])) {
+      add(specs, v.toString());
+    }
+    for (final v in ((m['years'] as List?) ?? const [])) {
+      add(years, v.toString());
+    }
+    for (final v in ((m['groups'] as List?) ?? const [])) {
+      add(groups, v.toString());
+    }
+  } catch (_) {}
+  try {
+    final q = await store.collection('catalog').limit(300).get();
+    for (final d in q.docs) {
+      final e = CatalogEntry.fromMap(d.id, d.data());
+      add(specs, e.specialty);
+      add(years, e.year);
+      for (final g in e.groups) {
+        add(groups, g);
+      }
+    }
+  } catch (_) {}
+  return CatalogLists(
+    specialties: specs.values.toList(),
+    years: years.isEmpty ? kYears : years.values.toList(),
+    groups: groups.values.toList(),
+  );
 }

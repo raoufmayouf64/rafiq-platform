@@ -47,6 +47,37 @@ service cloud.firestore {
         .replace('ى', 'ي')
         .replace('[ ._-]', '');
     }
+    // A specialty compared the way a person means it. After norm() there are no
+    // spaces left, so the words people put in front of the name come out in one
+    // piece: "جذع مشترك علوم إنسانية", "كلية علوم إنسانية" and "علوم انسانية" all
+    // end up as "علومانسانيه". Mirrors Student.matchKey in the app.
+    function key(v) {
+      return norm(v)
+        .replace('[ً-ْـ]', '')
+        .replace('جذعمشترك', '')
+        .replace('جذع', '')
+        .replace('مشترك', '')
+        .replace('كليه', '')
+        .replace('قسم', '')
+        .replace('شعبه', '')
+        .replace('تخصص', '');
+    }
+    // A year by its number, so "ليسانس 1", "اولى" and "السنة الاولى" are all "1".
+    // Mirrors Student.yearKey in the app.
+    function yearKey(v) {
+      let s = key(v)
+        .replace('٠', '0').replace('١', '1').replace('٢', '2').replace('٣', '3').replace('٤', '4')
+        .replace('٥', '5').replace('٦', '6').replace('٧', '7').replace('٨', '8').replace('٩', '9');
+      let digits = s.replace('[^0-9]', '');
+      return digits.size() > 0 ? digits
+        : s.matches('.*اول.*') ? '1'
+        : s.matches('.*ثان.*') ? '2'
+        : s.matches('.*ثالث.*') ? '3'
+        : s.matches('.*رابع.*') ? '4'
+        : s.matches('.*خامس.*') ? '5'
+        : s.matches('.*سادس.*') ? '6'
+        : s;
+    }
 
     // Latest published build, for the in-app update check. Read-only for
     // signed-in users; written only from the Firebase console.
@@ -353,15 +384,15 @@ service cloud.firestore {
         let byCode = /databases/$(database)/documents/catalog/$(code);
         let byOwner = /databases/$(database)/documents/catalog/$(owner);
         let cat = (exists(byCode) && get(byCode).data.get('ownerUid', '') == owner) ? get(byCode).data : get(byOwner).data;
-        let mine = norm(acct(uid).get('specialty', ''));
-        let myYear = norm(acct(uid).get('year', ''));
+        let mine = key(acct(uid).get('specialty', ''));
+        let myYear = yearKey(acct(uid).get('year', ''));
         return cat.code == code
           && mine.size() > 0
-          && norm(cat.get('specialty', '')) == mine
+          && key(cat.get('specialty', '')) == mine
           // The year too, so an account from another year cannot ask to join.
           // A student who left the year empty is not blocked; the teacher still
           // decides every request.
-          && (myYear.size() == 0 || norm(cat.get('year', '')) == myYear);
+          && (myYear.size() == 0 || yearKey(cat.get('year', '')) == myYear);
       }
 
       match /requests/{uid} {
