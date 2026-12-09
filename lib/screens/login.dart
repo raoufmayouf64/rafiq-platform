@@ -135,8 +135,36 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: !signup,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && signup) {
+          setState(() {
+            signup = false;
+            error = null;
+            info = null;
+          });
+        }
+      },
+      child: Scaffold(
       backgroundColor: AppColors.surface,
+      appBar: signup
+          ? AppBar(
+              backgroundColor: AppColors.surface,
+              elevation: 0,
+              leading: IconButton(
+                tooltip: 'رجوع',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: busy
+                    ? null
+                    : () => setState(() {
+                          signup = false;
+                          error = null;
+                          info = null;
+                        }),
+              ),
+            )
+          : null,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -219,6 +247,7 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
