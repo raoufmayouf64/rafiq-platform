@@ -157,14 +157,17 @@ test('owner reads records; others cannot write; portal ownership', async () => {
   await assertFails(setDoc(doc(T('t2'), 'portals/code3'), { ownerUid: 't1' }));
 });
 
-test('catalog: public read, only the owning teacher writes own entry', async () => {
+test('catalog: signed-in read, only the owning teacher writes own entry', async () => {
   const e = { module: 'M', specialty: 'S', year: 'Y', groups: ['1'], code: 'code1' };
   await assertSucceeds(setDoc(doc(T('t1'), 'catalog/t1'), e));
   await assertFails(setDoc(doc(T('t2'), 'catalog/t1'), e));          // other teacher
   await assertFails(setDoc(doc(S('stu1'), 'catalog/stu1'), e));      // student
   await assertFails(setDoc(doc(T('t1'), 'catalog/t1'), { ...e, extra: 1 }));
-  await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'catalog/t1')));
-  await assertSucceeds(getDocs(collection(env.unauthenticatedContext().firestore(), 'catalog')));
+  // Signed-in students read the list of modules; a stranger with no account does not.
+  await assertSucceeds(getDoc(doc(S('stu1'), 'catalog/t1')));
+  await assertSucceeds(getDocs(collection(S('stu1'), 'catalog')));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'catalog/t1')));
+  await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(), 'catalog')));
   await assertFails(deleteDoc(doc(T('t2'), 'catalog/t1')));
 });
 
@@ -179,7 +182,8 @@ test('catalog per module: keyed by code, owner tagged, joinable, not hijackable'
   await assertFails(setDoc(doc(S('stu1'), 'catalog/code8'), { ...e, code: 'code8', ownerUid: 'stu1' })); // student
   await assertSucceeds(setDoc(doc(T('t1'), 'catalog/code5'), { ...e, module: 'M2b' }));  // owner updates
   await assertFails(setDoc(doc(T('t1'), 'catalog/code5'), { ...e, ownerUid: 't2' }));    // cannot hand it over
-  await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'catalog/code5')));
+  await assertSucceeds(getDoc(doc(S('stu1'), 'catalog/code5')));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'catalog/code5')));
   // students can join the second module through its code-keyed entry
   await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code5/requests/stu1'), REQ('stu1', 'r1')));
   await assertFails(setDoc(doc(S('stu7'), 'portals/code5/requests/stu7'), REQ('stu7', 'r7'))); // other specialty

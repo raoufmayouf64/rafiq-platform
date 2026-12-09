@@ -12,29 +12,42 @@ String _cell(Data? d) => d?.value?.toString().trim() ?? '';
 
 /// Parses students from an .xlsx. Expected columns:
 /// registration number, last name, first name, group, specialty, year.
-/// A header row is skipped.
-List<Student> parseStudents(Uint8List bytes) {
+/// A header row is skipped. A row without a group is skipped and counted:
+/// the group is what ties the student to his module.
+class StudentsParse {
+  final List<Student> students;
+  final int skippedNoGroup;
+  const StudentsParse(this.students, this.skippedNoGroup);
+}
+
+StudentsParse parseStudents(Uint8List bytes) {
   final book = Excel.decodeBytes(bytes);
-  if (book.tables.isEmpty) return [];
+  if (book.tables.isEmpty) return const StudentsParse([], 0);
   final sheet = book.tables.values.first;
   final out = <Student>[];
+  var skipped = 0;
   for (var r = 0; r < sheet.rows.length; r++) {
     final row = sheet.rows[r];
     final reg = row.isNotEmpty ? _cell(row[0]) : '';
     if (reg.isEmpty) continue;
     final looksLikeHeader = r == 0 && RegExp(r'[^\d/\-\s.]').hasMatch(reg) && reg.length > 3;
     if (looksLikeHeader) continue;
+    final group = row.length > 3 ? _cell(row[3]) : '';
+    if (group.isEmpty) {
+      skipped++;
+      continue;
+    }
     out.add(Student(
       id: '',
       regNo: reg.endsWith('.0') ? reg.substring(0, reg.length - 2) : reg,
       lastName: row.length > 1 ? _cell(row[1]) : '',
       firstName: row.length > 2 ? _cell(row[2]) : '',
-      group: row.length > 3 ? _cell(row[3]) : '',
+      group: group,
       specialty: row.length > 4 ? _cell(row[4]) : '',
       year: row.length > 5 ? _cell(row[5]) : '',
     ));
   }
-  return out;
+  return StudentsParse(out, skipped);
 }
 
 /// One attendance cell parsed from a register file.

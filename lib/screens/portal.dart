@@ -98,11 +98,23 @@ class FirestorePortalSource extends PortalSource {
         st = s2;
         reason = why;
       }
-      out.add(ModuleCard(e, st, matched: e.looseMatches(specialty: a.specialty, group: a.group), research: research, prof: prof, reason: reason));
+      final fits = _fits(e, a);
+      // His modules: the ones of his specialty and year. A module he is
+      // already bound to stays visible even if the teacher edited its
+      // specialty later, so no old approval is lost.
+      if (!fits && st == CardState.none) continue;
+      out.add(ModuleCard(e, st, matched: fits, research: research, prof: prof, reason: reason));
     }
-    // Modules that match what he typed come first.
-    out.sort((x, y) => (y.matched ? 1 : 0) - (x.matched ? 1 : 0));
     return out;
+  }
+
+  /// Same specialty, and the same year when both sides have one.
+  bool _fits(CatalogEntry e, Account a) {
+    final sp = Student.normKey(a.specialty);
+    if (sp.isEmpty || Student.normKey(e.specialty) != sp) return false;
+    final mine = Student.normKey(a.year);
+    final theirs = Student.normKey(e.year);
+    return mine.isEmpty || theirs.isEmpty || mine == theirs;
   }
 
   /// Where the student stands on this module: no request, one waiting for the
@@ -632,12 +644,12 @@ class _StudentHomeState extends State<StudentHome> {
                 else if (snap.hasError)
                   _empty(Icons.wifi_off_rounded, 'تعذر تحميل المقاييس. تحقق من الاتصال ثم اضغط تحديث.')
                 else if (snap.data!.isEmpty)
-                  _empty(Icons.menu_book_outlined, 'لا توجد مقاييس منشورة بعد. ينشرها الأستاذ من حسابه.')
+                  _empty(Icons.menu_book_outlined, 'لا توجد مقاييس لتخصصك وسنتك بعد. حين ينشر أستاذك مقياسه سيظهر هنا، وتضغط «طلب الانضمام».')
                 else ...[
                   if (!snap.data!.any((m) => m.matched || m.state != CardState.none))
                     Padding(
                       padding: EdgeInsets.only(bottom: 12),
-                      child: Text('لم نجد مقياساً يطابق ما كتبته. اختر المقياس واضغط «طلب الانضمام» ليصل طلبك إلى إدارة المنصة.',
+                      child: Text('لا يوجد مقياس يطابق تخصصك وسنتك حالياً.',
                           style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                     ),
                   for (var i = 0; i < snap.data!.length; i += 2)

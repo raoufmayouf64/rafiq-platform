@@ -236,6 +236,7 @@ void main() {
     await t.enterText(fields.at(0), '99001122'); // رقم التسجيل
     await t.enterText(fields.at(1), 'بوقرة'); // اللقب
     await t.enterText(fields.at(2), 'ياسين'); // الاسم
+    await t.enterText(fields.at(3), '3'); // الفوج (مطلوب)
     await t.enterText(fields.at(4), 'علم النفس'); // التخصص
     await t.tap(find.text('السنة'));
     await t.pumpAndSettle();
@@ -396,7 +397,8 @@ void main() {
     await shot(t, '06_course');
     await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: SettingsScreen(onSignOut: () async {}))));
     await t.pump();
-    expect(find.text('k7m2xq4p'), findsOneWidget);
+    // The portal code is internal now: it is never shown to the teacher.
+    expect(find.text('k7m2xq4p'), findsNothing);
     expect(find.text('من هو الرفيق', skipOffstage: false), findsOneWidget);
     await t.ensureVisible(find.byKey(const ValueKey('bg-ffe8f6f3')));
     await t.tap(find.byKey(const ValueKey('bg-ffe8f6f3')));

@@ -93,6 +93,11 @@ abstract class DataStore {
   /// Creates a fresh portal code and moves the portal to it.
   Future<String> regeneratePortalCode(Snapshot s);
 
+  /// Gives the module its internal key if it has none yet. The code is never
+  /// shown or typed: it only names the portal document, so publishing works
+  /// with nothing to set up.
+  Future<String> ensurePortalCode(Snapshot s);
+
   /// Removes the account binding of one registration number so the real
   /// student can claim it again.
   Future<void> resetClaim(String code, String regNo);
@@ -300,6 +305,10 @@ class MemoryStore implements DataStore {
     portalWrites = s.students.length;
     return s.students.length;
   }
+
+  @override
+  Future<String> ensurePortalCode(Snapshot s) async =>
+      s.course.portalCode.isEmpty ? 'testportal' : s.course.portalCode;
 
   final List<Student> synced = [];
   @override
@@ -642,17 +651,29 @@ class FirestoreStore implements DataStore {
       db.collection('portals').doc(code);
 
   @override
+  Future<String> ensurePortalCode(Snapshot s) async {
+    final current = s.course.portalCode;
+    if (current.isNotEmpty) return current;
+    final code = newPortalCode();
+    await saveCourse(s.course.copyWith(portalCode: code));
+    return code;
+  }
+
+  @override
   Future<int> syncPortal(Snapshot s) async {
-    final code = s.course.portalCode;
-    if (code.isEmpty) throw StateError('no portal code');
+    final code = await ensurePortalCode(s);
     await _portal(code).set({
       'ownerUid': uid,
       'courseName': s.course.name,
       'announcements': s.course.announcements.map((a) => a.toMap()).toList(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+    // Publishing does not wait for the students list. A module with its name,
+    // specialty and year is listed at once (its internal key is created on the
+    // first publish), and students of that specialty and year join it
+    // themselves; the groups are only a hint, so an empty list is fine.
     final groups = {for (final st in s.students) if (st.group.trim().isNotEmpty) st.group.trim()}.toList()..sort();
-    if (s.course.name != 'اسم المقياس' && s.course.specialty.isNotEmpty && s.course.level.isNotEmpty && groups.isNotEmpty) {
+    if (s.course.name != 'اسم المقياس' && s.course.specialty.isNotEmpty && s.course.level.isNotEmpty) {
       await db.collection('catalog').doc(code).set({
         'module': s.course.name,
         'specialty': s.course.specialty,

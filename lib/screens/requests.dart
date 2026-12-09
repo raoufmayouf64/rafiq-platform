@@ -54,10 +54,14 @@ class _RequestsScreenState extends State<RequestsScreen> {
   Future<void> _approve(AppState app, JoinRequest r) async {
     setState(() => busy = true);
     try {
-      if (_record(app, r) == null && r.group.trim().isNotEmpty) {
-        final c = app.course;
+      final c = app.course;
+      final list = [...app.students];
+      var st = _record(app, r);
+      if (st == null) {
+        // A student the teacher never registered: he joins with the portal
+        // code, so his own profile fills the row.
         final parts = r.name.trim().split(RegExp(r'\s+'));
-        final st = Student(
+        st = Student(
           id: '',
           regNo: r.bac,
           firstName: r.first.isNotEmpty ? r.first : parts.first,
@@ -67,22 +71,43 @@ class _RequestsScreenState extends State<RequestsScreen> {
           year: c.level,
         );
         await app.store.saveStudent(st);
-        await app.store.syncStudent(
-          Snapshot(
-            course: app.snap.course,
-            students: [...app.students, st],
-            sessions: app.snap.sessions,
-            attendance: app.snap.attendance,
-            grades: app.snap.grades,
-          ),
-          st,
+        list.add(st);
+      } else if (Student.groupKey(st.group) != Student.groupKey(r.group)) {
+        // His own group is the one his account carries; the claim is checked
+        // against it, so the list follows the student here.
+        st = Student(
+          id: st.id,
+          regNo: st.regNo,
+          firstName: st.firstName,
+          lastName: st.lastName,
+          group: r.group.trim(),
+          specialty: st.specialty,
+          year: st.year,
+          email: st.email,
+          phone: st.phone,
         );
+        await app.store.saveStudent(st);
+        list.removeWhere((x) => x.id == st!.id);
+        list.add(st);
       }
+      final fresh = st;
+      // The claim is only allowed once the student has a record in the portal,
+      // so write his profile there before accepting him.
+      await app.store.syncStudent(
+        Snapshot(
+          course: c,
+          students: list,
+          sessions: app.snap.sessions,
+          attendance: app.snap.attendance,
+          grades: app.snap.grades,
+        ),
+        fresh,
+      );
       await app.store.approveRequest(_code, r);
       if (mounted) toast(context, 'تمت الموافقة');
     } catch (_) {
       if (mounted) {
-        toast(context, 'تعذرت الموافقة. اضغط «تحديث بوابة الطلبة» في الإعدادات ثم أعد المحاولة، وتأكد أن فوج الطالب في قائمتك يطابق فوجه.');
+        toast(context, 'تعذرت الموافقة. تحقق من الاتصال ثم أعد المحاولة، أو أضف الطالب يدوياً في «الطلبة» بنفس رقم تسجيله وفوجه.');
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -117,7 +142,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (app.course.portalCode.isEmpty) {
-            return const _Note('أنشئ رمز البوابة وانشر المقياس من الإعدادات أولاً.');
+            return const _Note('انشر المقياس من الإعدادات أولاً، ثم ستصل هنا طلبات الطلبة.');
           }
           if (snap.hasError) return const _Note('تعذر تحميل الطلبات. تحقق من الاتصال ثم اضغط تحديث.');
           final list = snap.data ?? const <JoinRequest>[];

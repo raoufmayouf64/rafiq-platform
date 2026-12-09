@@ -26,11 +26,15 @@ class _StudentsScreenState extends State<StudentsScreen> {
   Future<void> _import(AppState app) async {
     final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['xlsx']);
     if (f == null || f.path == null) return;
-    final list = parseStudents(await File(f.path!).readAsBytes());
+    final parsed = parseStudents(await File(f.path!).readAsBytes());
+    final list = parsed.students;
     if (!mounted) return;
     if (list.isEmpty) {
-      toast(context, 'لم أجد طلبة في الملف. الأعمدة: رقم التسجيل، اللقب، الاسم، الفوج.');
+      toast(context, 'لم أجد طلبة في الملف. الأعمدة: رقم التسجيل، اللقب، الاسم، الفوج (مطلوب).');
       return;
+    }
+    if (parsed.skippedNoGroup > 0) {
+      toast(context, 'تم تجاهل ${parsed.skippedNoGroup} سطراً بلا فوج. الفوج مطلوب لكل طالب.');
     }
     final mode = await showDialog<String>(
       context: context,
@@ -50,12 +54,14 @@ class _StudentsScreenState extends State<StudentsScreen> {
     );
     if (mode == null) return;
     await app.store.replaceStudents(list, replace: mode == 'replace');
+    unawaited(app.publishQuietly());
     if (mounted) toast(context, 'تم استيراد ${list.length} طالب');
   }
 
   Future<void> _confirmDelete(BuildContext c, AppState app, Student st) async {
     if (!await confirmDialog(c, 'حذف ${st.fullName} مع حضوره ونقاطه؟', ok: 'حذف', danger: true)) return;
     unawaited(app.store.deleteStudent(st.id).then((_) {
+      unawaited(app.publishQuietly());
       if (mounted) toast(context, 'تم حذف الطالب');
     }).catchError((Object e) {
       if (mounted) toast(context, _writeErrorText('حذف الطالب', e));
@@ -119,7 +125,15 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 validator: (v) => (v ?? '').trim().isEmpty ? 'مطلوب' : null,
               ),
               const SizedBox(height: 10),
-              TextFormField(controller: grp, decoration: const InputDecoration(labelText: 'الفوج')),
+              TextFormField(
+                controller: grp,
+                decoration: const InputDecoration(
+                  labelText: 'الفوج',
+                  hintText: 'مثال: 1',
+                  helperText: 'رقم الفوج أو «فوج 1». مطلوب: به يربط الطالب نفسه بالمقياس.',
+                ),
+                validator: (v) => (v ?? '').trim().isEmpty ? 'مطلوب' : null,
+              ),
               const SizedBox(height: 10),
               TextFormField(controller: spec, decoration: const InputDecoration(labelText: 'التخصص')),
               const SizedBox(height: 10),
@@ -150,7 +164,9 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       // Fire-and-report: the stream removes the row locally at
                       // once; a server rejection is surfaced as a message
                       // instead of hanging the sheet.
-                      unawaited(app.store.deleteStudent(st.id).catchError((Object e) {
+                      unawaited(app.store.deleteStudent(st.id).then((_) {
+                        unawaited(app.publishQuietly());
+                      }).catchError((Object e) {
                         if (mounted) toast(this.context, _writeErrorText('حذف الطالب', e));
                       }));
                     },
@@ -179,6 +195,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     // Firestore shows the write locally right away through
                     // the stream, and a rejection is reported as a message.
                     unawaited(app.store.saveStudent(s).then((_) {
+                      unawaited(app.publishQuietly());
                       if (mounted) toast(this.context, 'تم حفظ الطالب');
                     }).catchError((Object e) {
                       if (mounted) toast(this.context, _writeErrorText('حفظ الطالب', e));

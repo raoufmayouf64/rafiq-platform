@@ -35,6 +35,17 @@ class AppState extends ChangeNotifier {
     super.dispose();
   }
 
+  /// Re-publishes the module after a local edit, in the background. Best
+  /// effort: the list is already saved, and a failed publish must not read as
+  /// a failed save. The short wait lets the store's own echo land first, so
+  /// the published copy carries the edit.
+  Future<void> publishQuietly() async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    try {
+      await store.syncPortal(snap);
+    } catch (_) {}
+  }
+
   /// Reloads the submitted research files (teacher side).
   Future<void> refreshSubmissions() async {
     final byReg = await store.listSubmissions(snap.course.portalCode);

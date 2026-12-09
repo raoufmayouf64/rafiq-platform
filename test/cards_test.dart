@@ -90,7 +90,7 @@ void main() {
     await t.pump();
     await t.pump();
     expect(src.requested, isEmpty);
-    expect(find.textContaining('لم نجد مقياساً يطابق'), findsOneWidget);
+    expect(find.textContaining('لا يوجد مقياس يطابق تخصصك وسنتك'), findsOneWidget);
     await t.tap(find.text('طلب الانضمام'));
     await t.pump();
     await t.pump();
@@ -135,7 +135,7 @@ void main() {
     await t.pumpWidget(_host(StudentHome(source: _Source(const []), account: _acct)));
     await t.pump();
     await t.pump();
-    expect(find.textContaining('لا توجد مقاييس منشورة'), findsOneWidget);
+    expect(find.textContaining('لا توجد مقاييس لتخصصك وسنتك'), findsOneWidget);
   });
 
   testWidgets('teacher approves, rejects; unknown registration cannot be approved', (t) async {

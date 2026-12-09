@@ -248,66 +248,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(title: const Text('الإعدادات')),
       body: ListView(padding: const EdgeInsets.all(14), children: [
         Panel(
-          title: 'بوابة الطالب',
+          title: 'نشر المقياس',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('يدخل الطالب برمز المقياس ورقم تسجيله فيرى حضوره ونقاطه فقط.',
+            Text('حين تكتمل الشروط يظهر المقياس في تطبيق الطلبة من نفس التخصص والسنة، ويطلبون الانضمام إليه بأنفسهم، ثم تقبل طلباتهم من «طلبات الطلبة».',
                 style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 10),
-            Row(children: [
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: AppColors.bg,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Text(code.isEmpty ? 'لم يُنشأ رمز بعد' : code,
-                      style: numStyle(size: 18, weight: FontWeight.w700)),
-                ),
-              ),
-              if (code.isNotEmpty)
-                IconButton(
-                  tooltip: 'نسخ',
-                  icon: const Icon(Icons.copy),
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: code));
-                    if (context.mounted) toast(context, 'تم نسخ الرمز');
-                  },
-                ),
-            ]),
             _PublishChecklist(app: app),
             const SizedBox(height: 10),
             FilledButton(
               onPressed: busy
                   ? null
                   : () async {
-                      if (code.isNotEmpty &&
-                          !await confirmDialog(context, 'رمز جديد يلغي الرمز الحالي ويحذف سجلات الطلبة المنشورة به. متابعة؟',
-                              ok: 'رمز جديد', danger: true)) {
-                        return;
-                      }
-                      await _run('تم إنشاء الرمز. اضغط «تحديث بوابة الطلبة» لنشر النتائج.',
-                          () async {
-                        await app.store.regeneratePortalCode(app.snap);
+                      var n = 0;
+                      await _run('تم نشر المقياس', () async {
+                        n = await app.store.syncPortal(app.snap);
                       });
+                      if (mounted && n > 0) toast(this.context, 'تم نشر $n طالب');
                     },
-              child: Text(code.isEmpty ? 'إنشاء رمز البوابة' : 'رمز جديد'),
+              child: const Text('نشر / تحديث المقياس'),
             ),
             const SizedBox(height: 8),
-            OutlinedButton(
-                onPressed: (busy || code.isEmpty)
-                    ? null
-                    : () async {
-                    var n = 0;
-                    await _run('تم تحديث البوابة', () async {
-                      n = await app.store.syncPortal(app.snap);
-                    });
-                    if (mounted && n > 0) toast(this.context, 'تم نشر $n طالب');
-                  },
-                child: const Text('تحديث بوابة الطلبة'),
-              ),
-              const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: busy
                     ? null
@@ -389,13 +349,10 @@ class _PublishChecklist extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = app.course;
-    final groups = app.snap.students.where((s) => s.group.trim().isNotEmpty).length;
     final items = <(String, bool)>[
       ('اسم المقياس (القائمة > التعريف بالمقياس)', c.name.isNotEmpty && c.name != 'اسم المقياس'),
       ('التخصص (التعريف بالمقياس)', c.specialty.isNotEmpty),
       ('المستوى / السنة (التعريف بالمقياس)', c.level.isNotEmpty),
-      ('طلبة لهم فوج (القائمة > الطلبة)', groups > 0),
-      ('رمز البوابة (الزر أدناه)', c.portalCode.isNotEmpty),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('شروط ظهور المقياس للطلبة:', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -409,6 +366,9 @@ class _PublishChecklist extends StatelessWidget {
             Expanded(child: Text(i.$1)),
           ]),
         ),
+      const SizedBox(height: 6),
+      const Text('لا رمز ولا تسجيل مسبق: الطالب من نفس التخصص والسنة يرى المقياس ويطلب الانضمام، وأنت تقبل.',
+          style: TextStyle(fontSize: 12.5)),
     ]);
   }
 }

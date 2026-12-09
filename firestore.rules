@@ -266,7 +266,9 @@ service cloud.firestore {
     }
 
     match /catalog/{tid} {
-      allow read: if true;
+      // The list of published modules is for signed-in students, so a stranger
+      // without an account cannot browse the platform's modules.
+      allow read: if request.auth != null;
       allow create: if okCatalog()
         && (!exists(PLAT()) || platformOk())
         && (isOwner(tid)
