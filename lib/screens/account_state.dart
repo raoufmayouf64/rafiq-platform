@@ -74,3 +74,36 @@ class SuspendedScreen extends StatelessWidget {
         ),
       );
 }
+
+/// Shown in the main app when the signed-in account is the platform manager:
+/// the admin area lives in the separate manager app, not here.
+class ManagerAccountNotice extends StatelessWidget {
+  final AuthService service;
+  const ManagerAccountNotice({super.key, required this.service});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: AppColors.surface,
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  const Icon(Icons.admin_panel_settings_outlined, size: 56, color: Brand.teal),
+                  const SizedBox(height: 14),
+                  const Text('هذا حساب مدير المنصة',
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  Text('لوحة الإدارة في تطبيق «الرفيق - المدير» المستقل. افتحه لتوافق على الأساتذة وتدير المنصة.',
+                      textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, height: 1.7)),
+                  const SizedBox(height: 20),
+                  TextButton(onPressed: service.signOut, child: const Text('تسجيل الخروج')),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+}

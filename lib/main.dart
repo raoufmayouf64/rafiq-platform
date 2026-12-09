@@ -130,7 +130,7 @@ class _AuthGateState extends State<AuthGate> {
             }
             if (a.isAdmin) {
               // The admin area lives in the manager app, not here.
-              return _notice('هذا حساب مدير المنصة. لوحة الإدارة في تطبيق «الرفيق - المدير» المستقل.');
+              return ManagerAccountNotice(service: service);
             }
             if (a.isTeacher && !a.approved) {
               return PendingApprovalScreen(service: service, account: a);

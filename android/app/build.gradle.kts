@@ -36,12 +36,10 @@ android {
         create("user") {
             dimension = "app"
             applicationId = "com.rafiq.platform"
-            resValue("string", "app_name", "الرفيق")
         }
         create("admin") {
             dimension = "app"
             applicationId = "dz.rafiq.admin"
-            resValue("string", "app_name", "الرفيق - المدير")
         }
     }
 
