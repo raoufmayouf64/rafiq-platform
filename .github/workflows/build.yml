@@ -29,10 +29,16 @@ jobs:
           channel: stable
           cache: true
       - run: flutter --version
+      - name: Decode release keystore
+        run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/rafiq-release.jks
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build apk --release --flavor ${{ matrix.flavor }} -t ${{ matrix.target }}
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - run: |
           cp build/app/outputs/flutter-apk/app-${{ matrix.flavor }}-release.apk ${{ matrix.apk }}
           md5sum ${{ matrix.apk }} | tee ${{ matrix.apk }}.md5

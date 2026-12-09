@@ -44,6 +44,18 @@ android {
     }
 
     signingConfigs {
+        // Release signing: one fixed keystore so every release installs over the
+        // previous one. CI decodes it from secrets into android/app/rafiq-release.jks
+        // and passes the passwords through the environment.
+        create("release") {
+            val ks = file("rafiq-release.jks")
+            if (ks.exists()) {
+                storeFile = ks
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "rafiq"
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
         getByName("debug") {
             storeFile = file("debug.keystore")
             storePassword = "android"
@@ -54,9 +66,11 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (file("rafiq-release.jks").exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
