@@ -270,11 +270,9 @@ service cloud.firestore {
       // without an account cannot browse the platform's modules.
       allow read: if request.auth != null;
       allow create: if okCatalog()
-        && (!exists(PLAT()) || platformOk())
         && (isOwner(tid)
           || (isOwner(request.resource.data.get('ownerUid', '-')) && request.resource.data.code == tid));
       allow update: if okCatalog()
-        && (!exists(PLAT()) || platformOk())
         && (isOwner(tid)
           || (isOwner(resource.data.get('ownerUid', '-'))
             && request.resource.data.ownerUid == resource.data.ownerUid
@@ -477,9 +475,49 @@ service cloud.firestore {
         }
       }
 
+      // Membership of a module's shared space. The teacher writes it, or the
+      // student writes his own row from a claim he already holds, so the
+      // shared thread opens to exactly the people of that module.
+      match /members/{uid} {
+        allow get: if request.auth != null && (request.auth.uid == uid || portalOwner());
+        allow list: if portalOwner();
+        allow create, update: if request.auth != null
+          && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'reg', 'name'])
+          && request.resource.data.uid == uid
+          && short(request.resource.data.get('name', ''), 120)
+          && request.resource.data.reg is string
+          && (portalOwner() || claimedBy(request.resource.data.reg));
+        allow delete: if portalOwner();
+      }
+
+      // The module's shared space: one thread for the teacher and every
+      // student of the module. Messages cannot be edited or removed.
+      function memberOf() {
+        return exists(/databases/$(database)/documents/portals/$(code)/members/$(request.auth.uid));
+      }
+
+      match /discussion/{msg} {
+        allow get, list: if request.auth != null && (portalOwner() || memberOf());
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['from', 'uid', 'name', 'text', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && short(request.resource.data.get('name', ''), 120)
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.at is int
+          && ((request.resource.data.from == 't' && portalOwner())
+            || (request.resource.data.from == 's'
+              && request.auth.token.email_verified == true
+              && acct(request.auth.uid).role == 'student'
+              && live(request.auth.uid)
+              && memberOf()));
+        allow update, delete: if false;
+      }
+
       // Attendance by code. While a session is open the teacher keeps the
-      // current one-time code in live/current; nobody else can read it. A
-      // student's check-in is accepted only with that code (or the one just
+      // current one-time code in live/current; nobody else can read it. A      // student's check-in is accepted only with that code (or the one just
       // before it) and only for the session being shown.
       match /live/{doc} {
         allow read, write: if portalOwner();

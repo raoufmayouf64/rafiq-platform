@@ -8,7 +8,7 @@ import 'dashboard.dart';
 import 'notice_banner.dart';
 import 'grades.dart';
 import 'modules.dart';
-import 'chat_screens.dart';
+import 'discussion_screens.dart';
 import 'more.dart';
 import 'requests.dart';
 import 'research_mgmt.dart';
@@ -168,10 +168,11 @@ class TeacherDrawer extends StatelessWidget {
           ),
           ListTile(
             leading: Icon(Icons.forum_outlined, color: AppColors.primary),
-            title: const Text('رسائل الطلبة'),
+            title: const Text('فضاء النقاش'),
+            subtitle: const Text('نقاش مشترك مع طلبة كل مقياس', style: TextStyle(fontSize: 11.5)),
             onTap: () {
               Navigator.pop(context);
-              pushApp(context, const TeacherInbox());
+              pushApp(context, const SpaceModulesScreen());
             },
           ),
           ListTile(

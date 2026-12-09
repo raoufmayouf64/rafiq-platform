@@ -467,7 +467,7 @@ test('admin: reads the teacher data the reports need, but never writes it', asyn
   await assertFails(getDoc(doc(T('t2'), 'users/t1/grades/s1')));
 });
 
-test('platform lists: the admin writes them, teachers publish inside them', async () => {
+test('platform lists: the admin writes them, a teacher still publishes his own entry', async () => {
   await assertFails(setDoc(doc(T('t1'), 'platform/catalog'), { specialtiesNorm: ['x'] }));
   await assertSucceeds(getDoc(doc(S('stu1'), 'platform/catalog')));      // missing doc reads as empty
   await assertSucceeds(setDoc(doc(A('adm1'), 'platform/catalog'), {
@@ -477,10 +477,13 @@ test('platform lists: the admin writes them, teachers publish inside them', asyn
   }));
   const entry = (code, over = {}) => ({ module: 'M', specialty: 'S', year: 'Y', groups: ['g1'], code, ownerUid: 't1', ...over });
   await assertSucceeds(setDoc(doc(T('t1'), 'catalog/codeP1'), entry('codeP1')));
-  await assertFails(setDoc(doc(T('t1'), 'catalog/codeP2'), entry('codeP2', { specialty: 'Z' })));
-  await assertFails(setDoc(doc(T('t1'), 'catalog/codeP3'), entry('codeP3', { year: 'Z' })));
-  await assertFails(setDoc(doc(T('t1'), 'catalog/codeP4'), entry('codeP4', { groups: ['g1', 'g7'] })));
-  await assertFails(setDoc(doc(T('t1'), 'catalog/codeP4b'), entry('codeP4b', { groups: ['g 1'] })));  // groups match the list as written
+  // The lists guide the admin and the students, they no longer refuse a teacher's own publish:
+  // a free-typed specialty, year or roster group must not lock him out of his own module.
+  await assertSucceeds(setDoc(doc(T('t1'), 'catalog/codeP2'), entry('codeP2', { specialty: 'Z' })));
+  await assertSucceeds(setDoc(doc(T('t1'), 'catalog/codeP3'), entry('codeP3', { year: 'Z' })));
+  await assertSucceeds(setDoc(doc(T('t1'), 'catalog/codeP4'), entry('codeP4', { groups: ['g1', 'g7'] })));
+  await assertSucceeds(setDoc(doc(T('t1'), 'catalog/codeP4b'), entry('codeP4b', { groups: ['g 1'] })));
+  await assertFails(setDoc(doc(T('t2'), 'catalog/codeP2'), entry('codeP2')));  // still only the owner
   await assertSucceeds(setDoc(doc(T('t1'), 'catalog/codeP5'), entry('codeP5', { specialty: 's' })));  // case is normalised
   await env.withSecurityRulesDisabled(async (c) => { await deleteDoc(doc(c.firestore(), 'platform/catalog')); });
   await assertSucceeds(setDoc(doc(T('t1'), 'catalog/codeP6'), entry('codeP6', { specialty: 'Z' })));  // no lists, no restriction yet
@@ -558,4 +561,28 @@ test('notices: an audience the admin picks, still readable by everyone', async (
   await assertSucceeds(setDoc(doc(A('adm1'), 'notices/nA'), { title: 'للمدرسين', text: 'x', audience: 'teachers', by: 'adm1', at: serverTimestamp() }));
   await assertFails(setDoc(doc(A('adm1'), 'notices/nB'), { title: 'x', text: 'y', audience: 'aliens', by: 'adm1', at: serverTimestamp() }));
   await assertSucceeds(setDoc(doc(A('adm1'), 'notices/nC'), { title: 'x', text: 'y', audience: 'students', specialty: 'S', by: 'adm1', at: serverTimestamp() }));
+});
+
+test('shared space: one thread per module, the teacher and that module students only', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' });
+  });
+  // a student registers himself in the space from the claim he already holds
+  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/members/stu1'), { uid: 'stu1', reg: 'r1', name: 'خولة' }));
+  // nobody registers another student, and a claim he does not hold gets nowhere
+  await assertFails(setDoc(doc(S('stu2'), 'portals/code1/members/stu2'), { uid: 'stu2', reg: 'r1', name: 'b' }));
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/members/stu3'), { uid: 'stu3', reg: 'r1', name: 'c' }));
+  // the teacher writes in his module's space and reads it back
+  await assertSucceeds(setDoc(doc(T('t1'), 'portals/code1/discussion/m1'), { from: 't', uid: 't1', name: 'الأستاذ', text: 'مرحبا', at: 1 }));
+  await assertSucceeds(getDocs(collection(T('t1'), 'portals/code1/discussion')));
+  // the module's student reads the same thread and answers in it
+  await assertSucceeds(getDocs(collection(S('stu1'), 'portals/code1/discussion')));
+  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/discussion/m2'), { from: 's', uid: 'stu1', name: 'خولة', text: 'سؤال', at: 2 }));
+  // a student who is not attached to this module gets nothing, and another teacher neither
+  await assertFails(getDocs(collection(S('stu2'), 'portals/code1/discussion')));
+  await assertFails(setDoc(doc(S('stu2'), 'portals/code1/discussion/m3'), { from: 's', uid: 'stu2', name: 'b', text: 'x', at: 3 }));
+  await assertFails(getDocs(collection(T('t2'), 'portals/code1/discussion')));
+  // a message is written once and never edited or removed
+  await assertFails(updateDoc(doc(T('t1'), 'portals/code1/discussion/m1'), { text: 'x' }));
+  await assertFails(deleteDoc(doc(T('t1'), 'portals/code1/discussion/m1')));
 });

@@ -14,6 +14,7 @@ import '../pdf_service.dart';
 import '../theme.dart';
 import 'notice_banner.dart';
 import 'chat_screens.dart';
+import 'discussion_screens.dart';
 import 'more.dart' show StudentSettingsScreen;
 import 'qr_screens.dart';
 import '../widgets.dart';
@@ -458,6 +459,23 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                 await Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => ChatScreen(code: widget.code!, reg: widget.regNo!.trim(), title: 'الأستاذ', studentName: first, asTeacher: false)));
                 _loadChat();
+              },
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const ValueKey('open-space'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+              icon: const Icon(Icons.forum_outlined),
+              label: const Text('فضاء النقاش', style: TextStyle(fontWeight: FontWeight.w700)),
+              onPressed: () {
+                final first = '${r['firstName'] ?? ''}'.trim();
+                Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => SpaceScreen(
+                        code: widget.code!,
+                        title: d.course.isEmpty ? 'فضاء النقاش' : d.course,
+                        asTeacher: false,
+                        reg: widget.regNo!.trim(),
+                        studentName: first)));
               },
             ),
             if (chatLast.isNotEmpty)
