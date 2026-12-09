@@ -243,6 +243,47 @@ class _ModulesScreenState extends State<ModulesScreen> {
     );
   }
 
+  /// Deletes a module. A module that still has students is refused with a
+  /// plain message: his attendance, grades and research live under it.
+  Future<void> _delete(BuildContext context, AppState app, ModuleInfo m) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (m.students > 0) {
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('لا يمكن حذف المقياس'),
+          content: Text('المقياس «${m.title}» فيه ${m.students} طالب. انقل الطلبة إلى مقياس آخر أو امسحهم من القائمة أولاً، ثم أعد المحاولة.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(c).pop(), child: const Text('حسناً')),
+          ],
+        ),
+      );
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('حذف المقياس'),
+        content: Text('سيُحذف المقياس «${m.title}» مع سجلّه في الكتالوج وبوابته وما نُشر تحتها. لا يمكن التراجع.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () => Navigator.of(c).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.bad),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await app.deleteModule(m.id);
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('تعذّر حذف المقياس. تحقق من الاتصال وحاول مرة أخرى.')));
+    }
+    if (mounted) _reload();
+  }
+
   Widget _card(BuildContext context, AppState app, ModuleInfo m) {
     final cur = m.id == app.activeModule;
     return Container(
@@ -252,6 +293,13 @@ class _ModulesScreenState extends State<ModulesScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(m.title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800))),
+          IconButton(
+            tooltip: 'حذف المقياس',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.delete_outline, size: 20),
+            color: AppColors.muted,
+            onPressed: () => _delete(context, app, m),
+          ),
           if (cur)
             Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

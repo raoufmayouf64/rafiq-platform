@@ -125,6 +125,11 @@ abstract class DataStore {
 
   /// Creates a module and makes it the current one. Returns its id.
   Future<String> addModule({required String name, required String specialty, required String level});
+
+  /// Deletes a module: its course document, its catalog entry and its portal
+  /// with everything published under it. Refused when the module still has
+  /// students, because their records live under it.
+  Future<void> deleteModule(String id);
 }
 
 /// In-memory store used by tests and screenshot renders.
@@ -165,6 +170,19 @@ class MemoryStore implements DataStore {
   }
 
   @override
+  @override
+  Future<void> deleteModule(String id) async {
+    if (_mods.length <= 1) {
+      _mods['main'] = const Snapshot();
+      _active = 'main';
+      _c.add(_s);
+      return;
+    }
+    _mods.remove(id);
+    if (_active == id) _active = _mods.keys.first;
+    _c.add(_s);
+  }
+
   Future<String> addModule({required String name, required String specialty, required String level}) async {
     final id = 'mod${_mods.length}';
     _mods[id] = Snapshot(course: Course(name: name, specialty: specialty, level: level));
@@ -438,6 +456,38 @@ class FirestoreStore implements DataStore {
     await _saveRegistry();
     _switches.add(null);
     return id;
+  }
+
+  @override
+  Future<void> deleteModule(String id) async {
+    await _ensureLoaded();
+    // A module that still has students is never deleted: their attendance,
+    // grades and research live under it. The screen says so before calling.
+    for (final d in (await _col('students').get()).docs) {
+      if ((d.data()['mid'] ?? 'main').toString() == id) throw StateError('has-students');
+    }
+    final snap = await _courseDocOf(id).get();
+    final code = ((snap.data()?['portalCode']) ?? '').toString();
+    if (code.isNotEmpty) {
+      try {
+        await db.collection('catalog').doc(code).delete();
+      } catch (_) {}
+      try {
+        final p = _portal(code);
+        for (final sub in ['records', 'claims', 'requests']) {
+          for (final d in (await p.collection(sub).get()).docs) {
+            await d.reference.delete();
+          }
+        }
+        await p.delete();
+      } catch (_) {}
+    }
+    await _courseDocOf(id).delete();
+    _ids = [..._ids]..remove(id);
+    if (_ids.isEmpty) _ids = ['main'];
+    if (_active == id) _active = _ids.first;
+    await _saveRegistry();
+    _switches.add(null);
   }
 
   @override

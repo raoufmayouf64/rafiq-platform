@@ -74,6 +74,23 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Deletes a module. The store refuses when it still has students.
+  Future<void> deleteModule(String id) async {
+    loading = true;
+    submissions = {};
+    notifyListeners();
+    try {
+      await store.deleteModule(id);
+    } catch (e) {
+      loading = false;
+      error = e.toString();
+      notifyListeners();
+      rethrow;
+    }
+    loading = false;
+    notifyListeners();
+  }
+
   Future<void> addModule({required String name, required String specialty, required String level}) async {
     loading = true;
     submissions = {};
