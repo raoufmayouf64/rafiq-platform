@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'attendance.dart';
 import 'dashboard.dart';
+import 'notice_banner.dart';
 import 'grades.dart';
 import 'modules.dart';
 import 'chat_screens.dart';
@@ -40,7 +41,9 @@ class _TeacherShellState extends State<TeacherShell> {
       Scaffold(
         appBar: AppBar(title: const Text('لوحة القيادة')),
         drawer: _drawer(0),
-        body: const DashboardScreen(),
+        body: const Column(
+          children: [NoticeBanner(), Expanded(child: DashboardScreen())],
+        ),
       ),
       StudentsScreen(drawer: _drawer(1)),
       AttendanceScreen(drawer: _drawer(2)),

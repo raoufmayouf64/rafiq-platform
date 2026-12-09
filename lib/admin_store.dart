@@ -22,6 +22,19 @@ class AccountRow {
   bool get isTeacher => role == 'teacher';
 }
 
+/// The numbers on the admin home.
+class AdminStats {
+  final int teachers, students, modules, pending;
+  const AdminStats({this.teachers = 0, this.students = 0, this.modules = 0, this.pending = 0});
+}
+
+/// One published module, as the admin's catalog screen counts them.
+class ModuleRow {
+  final String module, specialty, year, ownerUid;
+  final List<String> groups;
+  const ModuleRow({required this.module, this.specialty = '', this.year = '', this.ownerUid = '', this.groups = const []});
+}
+
 /// The platform lists the admin controls. Teachers publish against them.
 class PlatformCatalog {
   final List<String> specialties, years, groups;
@@ -31,9 +44,9 @@ class PlatformCatalog {
 
 /// A platform-wide notice shown as a banner on the home screens.
 class Notice {
-  final String id, text, by;
+  final String id, title, text, by;
   final DateTime? at;
-  const Notice({required this.id, required this.text, this.by = '', this.at});
+  const Notice({required this.id, required this.text, this.title = '', this.by = '', this.at});
 }
 
 /// Admin side of the platform: teacher approvals, account state, the platform
@@ -46,6 +59,12 @@ abstract class AdminStore {
 
   /// Every account, teachers first.
   Future<List<AccountRow>> accounts();
+
+  /// The counts the admin home shows.
+  Future<AdminStats> stats();
+
+  /// Every published module, for the catalog screen's counts.
+  Future<List<ModuleRow>> modules();
 
   Future<void> approveTeacher(String uid);
 
@@ -63,7 +82,12 @@ abstract class AdminStore {
 
   Future<void> sendNotice(String text);
 
+  /// A notice with a headline, the way the admin screens write it.
+  Future<void> sendTitledNotice(String title, String text);
+
   Future<List<Notice>> notices();
+
+  Future<void> deleteNotice(String id);
 }
 
 class FirestoreAdminStore implements AdminStore {
@@ -90,6 +114,33 @@ class FirestoreAdminStore implements AdminStore {
       return t != 0 ? t : a.name.compareTo(b.name);
     });
     return rows;
+  }
+
+  @override
+  Future<AdminStats> stats() async {
+    final rows = await accounts();
+    final mods = await modules();
+    return AdminStats(
+      teachers: rows.where((r) => r.isTeacher || r.role == 'admin').length,
+      students: rows.where((r) => r.role == 'student').length,
+      modules: mods.length,
+      pending: rows.where((r) => r.isTeacher && !r.approved && !r.suspended).length,
+    );
+  }
+
+  @override
+  Future<List<ModuleRow>> modules() async {
+    final q = await db.collection('catalog').limit(300).get();
+    return [
+      for (final d in q.docs)
+        ModuleRow(
+          module: (d.data()['module'] ?? '').toString(),
+          specialty: (d.data()['specialty'] ?? '').toString(),
+          year: (d.data()['year'] ?? '').toString(),
+          ownerUid: (d.data()['ownerUid'] ?? '').toString(),
+          groups: [for (final g in (d.data()['groups'] as List? ?? const [])) g.toString()],
+        )
+    ];
   }
 
   @override
@@ -160,10 +211,22 @@ class FirestoreAdminStore implements AdminStore {
 
   @override
   Future<void> sendNotice(String text) => db.collection('notices').add({
+        'title': '',
         'text': text,
         'by': uid,
         'at': FieldValue.serverTimestamp(),
       });
+
+  @override
+  Future<void> sendTitledNotice(String title, String text) => db.collection('notices').add({
+        'title': title,
+        'text': text,
+        'by': uid,
+        'at': FieldValue.serverTimestamp(),
+      });
+
+  @override
+  Future<void> deleteNotice(String id) => db.collection('notices').doc(id).delete();
 
   @override
   Future<List<Notice>> notices() async {
@@ -172,6 +235,7 @@ class FirestoreAdminStore implements AdminStore {
       for (final d in q.docs)
         Notice(
           id: d.id,
+          title: (d.data()['title'] ?? '').toString(),
           text: (d.data()['text'] ?? '').toString(),
           by: (d.data()['by'] ?? '').toString(),
           at: (d.data()['at'] as Timestamp?)?.toDate(),
@@ -188,10 +252,22 @@ class MemoryAdminStore implements AdminStore {
 
   final List<AccountRow> rows = [];
   final List<Notice> sent = [];
+  final List<ModuleRow> published = [];
   PlatformCatalog catalog = const PlatformCatalog();
 
   @override
   Future<List<AccountRow>> accounts() async => List.of(rows);
+
+  @override
+  Future<AdminStats> stats() async => AdminStats(
+        teachers: rows.where((r) => r.isTeacher || r.role == 'admin').length,
+        students: rows.where((r) => r.role == 'student').length,
+        modules: published.length,
+        pending: rows.where((r) => r.isTeacher && !r.approved && !r.suspended).length,
+      );
+
+  @override
+  Future<List<ModuleRow>> modules() async => List.of(published);
 
   @override
   Future<List<TeacherRequest>> pendingTeachers() async => [
@@ -227,7 +303,14 @@ class MemoryAdminStore implements AdminStore {
   Future<void> saveCatalog(PlatformCatalog c) async => catalog = c;
 
   @override
-  Future<void> sendNotice(String text) async => sent.add(Notice(id: 'n${sent.length}', text: text, by: uid, at: DateTime.now()));
+  Future<void> sendNotice(String text) => sendTitledNotice('', text);
+
+  @override
+  Future<void> sendTitledNotice(String title, String text) async =>
+      sent.add(Notice(id: 'n${sent.length}', title: title, text: text, by: uid, at: DateTime.now()));
+
+  @override
+  Future<void> deleteNotice(String id) async => sent.removeWhere((n) => n.id == id);
 
   @override
   Future<List<Notice>> notices() async => List.of(sent.reversed);
@@ -245,6 +328,7 @@ Future<Notice?> latestNotice({FirebaseFirestore? db}) async {
   final d = q.docs.first;
   return Notice(
     id: d.id,
+    title: (d.data()['title'] ?? '').toString(),
     text: (d.data()['text'] ?? '').toString(),
     by: (d.data()['by'] ?? '').toString(),
     at: (d.data()['at'] as Timestamp?)?.toDate(),

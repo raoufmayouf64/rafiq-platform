@@ -12,6 +12,7 @@ import '../chat.dart';
 import '../models.dart';
 import '../pdf_service.dart';
 import '../theme.dart';
+import 'notice_banner.dart';
 import 'chat_screens.dart';
 import 'more.dart' show StudentSettingsScreen;
 import 'qr_screens.dart';
@@ -590,6 +591,7 @@ class _StudentHomeState extends State<StudentHome> {
           final done = snap.connectionState == ConnectionState.done;
           return ListView(padding: EdgeInsets.zero, children: [
             _header(a),
+            const NoticeBanner(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 22, 16, 24),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

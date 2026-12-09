@@ -3,10 +3,12 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'admin_store.dart';
 import 'app_state.dart';
 import 'auth_service.dart';
 import 'firebase_options.dart';
 import 'screens/login.dart';
+import 'screens/admin.dart';
 import 'screens/verify_card.dart';
 import 'screens/onboarding.dart';
 import 'screens/portal.dart';
@@ -123,6 +125,15 @@ class _AuthGateState extends State<AuthGate> {
             if (a == null) return _waiting();
             if (!user.emailVerified) {
               return VerifyEmailScreen(service: service, email: user.email ?? '');
+            }
+            if (a.suspended) {
+              return SuspendedScreen(service: service, account: a);
+            }
+            if (a.isAdmin) {
+              return AdminShell(store: FirestoreAdminStore(user.uid), service: service, account: a);
+            }
+            if (a.isTeacher && !a.approved) {
+              return PendingApprovalScreen(service: service, account: a);
             }
             if (a.isStudent && !a.verified) {
               return VerifyCardScreen(service: service, uid: user.uid, account: a);

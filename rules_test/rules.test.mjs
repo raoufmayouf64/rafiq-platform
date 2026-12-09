@@ -436,7 +436,8 @@ test('admin: promotes an approved teacher only, never himself', async () => {
 });
 
 test('notices: the admin writes, everyone reads, nobody else writes', async () => {
-  await assertSucceeds(setDoc(doc(A('adm1'), 'notices/n1'), { text: 'عطلة يوم الخميس', by: 'adm1', at: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(A('adm1'), 'notices/n1'), { title: 'صيانة', text: 'عطلة يوم الخميس', by: 'adm1', at: serverTimestamp() }));
+  await assertFails(setDoc(doc(A('adm1'), 'notices/n1b'), { title: 'x'.repeat(81), text: 'y', by: 'adm1', at: serverTimestamp() }));
   await assertFails(setDoc(doc(T('t1'), 'notices/n2'), { text: 'x', by: 't1', at: serverTimestamp() }));
   await assertFails(setDoc(doc(S('stu1'), 'notices/n3'), { text: 'x', by: 'stu1', at: serverTimestamp() }));
   await assertFails(setDoc(doc(A('adm1'), 'notices/n4'), { text: '', by: 'adm1', at: serverTimestamp() }));
