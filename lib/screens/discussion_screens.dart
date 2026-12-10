@@ -29,7 +29,22 @@ class SpaceScreen extends StatefulWidget {
   /// The student's registration number. Empty on the teacher's side.
   final String reg;
   final String studentName;
-  const SpaceScreen({super.key, required this.code, required this.title, required this.asTeacher, this.reg = '', this.studentName = ''});
+
+  /// The thread's backend and the reader's identity. Both are left null in the
+  /// app, where the screen uses the live discussion and the signed-in account;
+  /// they exist so the screen can be rendered or tested without a login.
+  final DiscussionSource? source;
+  final String? uid;
+  const SpaceScreen({
+    super.key,
+    required this.code,
+    required this.title,
+    required this.asTeacher,
+    this.reg = '',
+    this.studentName = '',
+    this.source,
+    this.uid,
+  });
 
   @override
   State<SpaceScreen> createState() => _SpaceScreenState();
@@ -41,7 +56,8 @@ class _SpaceScreenState extends State<SpaceScreen> {
   bool sending = false;
   String? joinError;
 
-  String get _uid => FirebaseAuth.instance.currentUser?.uid ?? '';
+  DiscussionSource get _source => widget.source ?? discussionSource;
+  String get _uid => widget.uid ?? FirebaseAuth.instance.currentUser?.uid ?? '';
   String get _myName => widget.asTeacher
       ? 'الأستاذ'
       : (widget.studentName.trim().isEmpty ? 'طالب' : widget.studentName.trim());
@@ -53,7 +69,7 @@ class _SpaceScreenState extends State<SpaceScreen> {
       // Register this student in the module's space so the thread is open to
       // exactly the people of this module. Best effort: a failure here shows
       // as an empty thread, never as a broken screen.
-      discussionSource
+      _source
           .join(widget.code, uid: _uid, reg: widget.reg, name: _myName)
           .catchError((Object _) {});
     }
@@ -71,7 +87,7 @@ class _SpaceScreenState extends State<SpaceScreen> {
     if (t.isEmpty || sending) return;
     setState(() => sending = true);
     try {
-      await discussionSource
+      await _source
           .send(widget.code, t, asTeacher: widget.asTeacher, uid: _uid, name: _myName)
           .timeout(const Duration(seconds: 20));
       input.clear();
@@ -100,7 +116,7 @@ class _SpaceScreenState extends State<SpaceScreen> {
         ],
       ),
       body: StreamBuilder<List<DiscussionMsg>>(
-        stream: discussionSource.watch(widget.code),
+        stream: _source.watch(widget.code),
         builder: (c, snap) {
           if (snap.hasError) {
             return const EmptyState(icon: Icons.cloud_off_outlined, text: 'تعذر تحميل النقاش. تأكد من الإنترنت.');
