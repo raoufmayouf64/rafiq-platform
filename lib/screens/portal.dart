@@ -374,7 +374,14 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         if (error != null)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Text(error!, style: TextStyle(color: AppColors.bad)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(error!, style: TextStyle(color: AppColors.bad)),
+              const SizedBox(height: 6),
+              OutlinedButton(
+                onPressed: loading ? null : _go,
+                child: const Text('عاود المحاولة'),
+              ),
+            ]),
           ),
         const SizedBox(height: 16),
         FilledButton(onPressed: loading ? null : _go, child: Text(loading ? '...' : 'عرض نتائجي')),
@@ -427,7 +434,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       Row(children: [
         Expanded(child: Kpi(label: 'نسبة حضورك', value: rate == null ? '—' : '${(rate * 100).round()}%', icon: Icons.fact_check_outlined)),
         const SizedBox(width: 10),
-        Expanded(child: Kpi(label: 'معدلك', value: Calc.fmt(avg), icon: Icons.grade_outlined)),
+        Expanded(child: Kpi(label: 'المعدل /20', value: Calc.fmt(avg), icon: Icons.grade_outlined)),
       ]),
       const SizedBox(height: 8),
       if (r['researchInfo'] != null)
@@ -685,7 +692,8 @@ class _StudentHomeState extends State<StudentHome> {
                 if (!done)
                   const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
                 else if (snap.hasError)
-                  _empty(Icons.wifi_off_rounded, 'تعذر تحميل المقاييس. تحقق من الاتصال ثم اضغط تحديث.')
+                  _empty(Icons.wifi_off_rounded, 'تعذر تحميل المقاييس. تحقق من الاتصال بالإنترنت.',
+                      action: 'عاود المحاولة', onAction: _reload)
                 else if (snap.data!.isEmpty)
                   _empty(Icons.menu_book_outlined, 'لا توجد مقاييس لتخصصك وسنتك بعد. حين ينشر أستاذك مقياسه سيظهر هنا، وتضغط «طلب الانضمام».')
                 else ...[
@@ -829,7 +837,7 @@ class _StudentHomeState extends State<StudentHome> {
     );
   }
 
-  Widget _empty(IconData icon, String text) => Container(
+  Widget _empty(IconData icon, String text, {String? action, VoidCallback? onAction}) => Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
         decoration: softCard(radius: 18),
@@ -837,6 +845,10 @@ class _StudentHomeState extends State<StudentHome> {
           Icon(icon, size: 40, color: AppColors.muted),
           const SizedBox(height: 10),
           Text(text, textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
+          if (action != null) ...[
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onAction, child: Text(action)),
+          ],
         ]),
       );
 

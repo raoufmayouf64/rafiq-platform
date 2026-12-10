@@ -55,6 +55,8 @@ class _SpaceScreenState extends State<SpaceScreen> {
   final scroll = ScrollController();
   bool sending = false;
   String? joinError;
+  /// Bumped by «عاود المحاولة» so the thread is subscribed again.
+  int attempt = 0;
 
   DiscussionSource get _source => widget.source ?? discussionSource;
   String get _uid => widget.uid ?? FirebaseAuth.instance.currentUser?.uid ?? '';
@@ -116,10 +118,16 @@ class _SpaceScreenState extends State<SpaceScreen> {
         ],
       ),
       body: StreamBuilder<List<DiscussionMsg>>(
+        key: ValueKey('space-stream-$attempt'),
         stream: _source.watch(widget.code),
         builder: (c, snap) {
           if (snap.hasError) {
-            return const EmptyState(icon: Icons.cloud_off_outlined, text: 'تعذر تحميل النقاش. تأكد من الإنترنت.');
+            return EmptyState(
+              icon: Icons.cloud_off_outlined,
+              text: 'تعذر تحميل النقاش. تحقق من الاتصال بالإنترنت.',
+              action: 'عاود المحاولة',
+              onAction: () => setState(() => attempt++),
+            );
           }
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final msgs = snap.data!;
