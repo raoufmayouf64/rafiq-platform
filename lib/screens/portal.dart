@@ -113,9 +113,7 @@ class FirestorePortalSource extends PortalSource {
   bool _fits(CatalogEntry e, Account a) {
     final sp = Student.matchKey(a.specialty);
     if (sp.isEmpty || Student.matchKey(e.specialty) != sp) return false;
-    final mine = Student.yearKey(a.year);
-    final theirs = Student.yearKey(e.year);
-    return mine.isEmpty || theirs.isEmpty || mine == theirs;
+    return Student.yearFits(a.year, e.year);
   }
 
   /// Where the student stands on this module: no request, one waiting for the
@@ -618,9 +616,7 @@ class _StudentHomeState extends State<StudentHome> {
 
   /// Same year, when both sides have one.
   bool _yearFits(CatalogEntry e) {
-    final mine = Student.yearKey(widget.account.year);
-    final theirs = Student.yearKey(e.year);
-    return mine.isEmpty || theirs.isEmpty || mine == theirs;
+    return Student.yearFits(widget.account.year, e.year);
   }
 
   Future<void> _request(ModuleCard c) async {

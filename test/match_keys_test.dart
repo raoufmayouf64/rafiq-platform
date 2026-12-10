@@ -16,6 +16,14 @@ void main() {
     expect(Student.yearKey('اولى'), isNot(Student.yearKey('ليسانس 2')));
   });
 
+  test('a master year is not a licence year with the same number', () {
+    expect(Student.yearFits('اولى', 'ليسانس 1'), isTrue);
+    expect(Student.yearFits('السنة الأولى', 'ليسانس 1'), isTrue);
+    expect(Student.yearFits('ماستر 1', 'ليسانس 1'), isFalse);
+    expect(Student.yearFits('ليسانس 2', 'ليسانس 1'), isFalse);
+    expect(Student.yearFits('', 'ليسانس 1'), isTrue);
+  });
+
   test('the published module reaches the student who typed it differently', () {
     const e = CatalogEntry(
       id: 'c',
@@ -28,5 +36,6 @@ void main() {
     expect(e.matches(specialty: 'علوم انسانية', year: 'اولى', group: '1'), isTrue);
     expect(e.matches(specialty: 'علوم سياسية', year: 'اولى', group: '1'), isFalse);
     expect(e.matches(specialty: 'علوم انسانية', year: 'ليسانس 2', group: '1'), isFalse);
+    expect(e.matches(specialty: 'علوم انسانية', year: 'ماستر 1', group: '1'), isFalse);
   });
 }

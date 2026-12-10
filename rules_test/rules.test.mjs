@@ -604,3 +604,14 @@ test('matching: the same specialty typed two ways still finds the module', async
   await assertFails(setDoc(doc(S('stu21'), 'portals/code20/requests/stu21'), { uid: 'stu21', bac: 'r21', name: 'a b', group: '1', first: 'a', last: 'b', specialty: 'علوم سياسية', year: 'اولى' }));
   await assertFails(setDoc(doc(S('stu22'), 'portals/code20/requests/stu22'), { uid: 'stu22', bac: 'r22', name: 'a b', group: '1', first: 'a', last: 'b', specialty: 'علوم انسانية', year: 'ليسانس 2' }));
 });
+
+test('matching: a master year is not a licence year with the same number', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, 'accounts/stu30'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r30', tid: 't1', gk: '1', module: 'M', specialty: 'علوم انسانية', year: 'ماستر 1', group: '1' });
+    await setDoc(doc(d, 'catalog/code30'), { module: 'مدخل الى علم المكتبات', specialty: 'جذع مشترك علوم إنسانية', year: 'ليسانس 1', groups: ['1'], code: 'code30', ownerUid: 't1' });
+    await setDoc(doc(d, 'portals/code30'), { ownerUid: 't1', courseName: 'c30' });
+    await setDoc(doc(d, 'portals/code30/records/r30'), { firstName: 'a', gk: '1' });
+  });
+  await assertFails(setDoc(doc(S('stu30'), 'portals/code30/requests/stu30'), { uid: 'stu30', bac: 'r30', name: 'a b', group: '1', first: 'a', last: 'b', specialty: 'علوم انسانية', year: 'ماستر 1' }));
+});

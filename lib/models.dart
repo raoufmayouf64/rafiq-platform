@@ -99,6 +99,28 @@ class Student {
     return s;
   }
 
+  /// The degree a year names, when it names one.
+  static String yearDegree(String v) {
+    final s = matchKey(v);
+    if (s.contains('ماستر') || s.contains('ماجستير') || s.contains('master')) return 'M';
+    if (s.contains('دكتور')) return 'D';
+    if (s.contains('ليسانس') || s.contains('بكالوريوس') || s.contains('licence')) return 'L';
+    return '';
+  }
+
+  /// Two years fit when their numbers agree and, where both name a degree, the
+  /// degrees agree too. A year that names no degree («اولى») fits either, and an
+  /// empty year restricts nothing.
+  static bool yearFits(String a, String b) {
+    final na = yearKey(a);
+    final nb = yearKey(b);
+    if (na.isEmpty || nb.isEmpty) return true;
+    if (na != nb) return false;
+    final da = yearDegree(a);
+    final db = yearDegree(b);
+    return da.isEmpty || db.isEmpty || da == db;
+  }
+
   /// Group key: "فوج 1", "groupe 1" and "1" all match.
   static String groupKey(String v) =>
       normKey(v).replaceFirst(RegExp(r'^(فوج|groupe|group|g)'), '');
@@ -529,7 +551,7 @@ class CatalogEntry {
   /// A student sees this module's card when specialty, year and group match.
   bool matches({required String specialty, required String year, required String group}) =>
       Student.matchKey(this.specialty) == Student.matchKey(specialty) &&
-      Student.yearKey(this.year) == Student.yearKey(year) &&
+      Student.yearFits(this.year, year) &&
       groups.contains(group);
 }
 

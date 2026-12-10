@@ -62,14 +62,11 @@ service cloud.firestore {
         .replace('شعبه', '')
         .replace('تخصص', '');
     }
-    // A year by its number, so "ليسانس 1", "اولى" and "السنة الاولى" are all "1".
-    // Mirrors Student.yearKey in the app.
-    function yearKey(v) {
-      let s = key(v)
-        .replace('٠', '0').replace('١', '1').replace('٢', '2').replace('٣', '3').replace('٤', '4')
-        .replace('٥', '5').replace('٦', '6').replace('٧', '7').replace('٨', '8').replace('٩', '9');
-      let digits = s.replace('[^0-9]', '');
-      return digits.size() > 0 ? digits
+    // A year, from a key() value, by its number: "ليسانس 1", "اولى" and
+    // "السنة الاولى" are all "1".
+    function yearNum(s) {
+      let d = s.replace('[^0-9]', '');
+      return d.size() > 0 ? d
         : s.matches('.*اول.*') ? '1'
         : s.matches('.*ثان.*') ? '2'
         : s.matches('.*ثالث.*') ? '3'
@@ -77,6 +74,25 @@ service cloud.firestore {
         : s.matches('.*خامس.*') ? '5'
         : s.matches('.*سادس.*') ? '6'
         : s;
+    }
+    // The degree a year names, from a key() value: a master year is not a
+    // licence year that happens to carry the same number.
+    function yearDeg(s) {
+      return s.matches('.*(ماستر|ماجستير|master).*') ? 'M'
+        : s.matches('.*(دكتور).*') ? 'D'
+        : s.matches('.*(ليسانس|بكالوريوس|licence).*') ? 'L'
+        : '';
+    }
+    // Two years fit when their numbers agree and, where both name a degree, the
+    // degrees agree too. A year that names no degree («اولى») fits either.
+    // Both arguments are already key() values, so key() runs once per side.
+    function yearFits(a, b) {
+      let na = yearNum(a);
+      let nb = yearNum(b);
+      let da = yearDeg(a);
+      let db = yearDeg(b);
+      return (na.size() == 0 || nb.size() == 0 || na == nb)
+        && (da.size() == 0 || db.size() == 0 || da == db);
     }
 
     // Latest published build, for the in-app update check. Read-only for
@@ -385,14 +401,14 @@ service cloud.firestore {
         let byOwner = /databases/$(database)/documents/catalog/$(owner);
         let cat = (exists(byCode) && get(byCode).data.get('ownerUid', '') == owner) ? get(byCode).data : get(byOwner).data;
         let mine = key(acct(uid).get('specialty', ''));
-        let myYear = yearKey(acct(uid).get('year', ''));
+        let myYear = key(acct(uid).get('year', ''));
         return cat.code == code
           && mine.size() > 0
           && key(cat.get('specialty', '')) == mine
           // The year too, so an account from another year cannot ask to join.
           // A student who left the year empty is not blocked; the teacher still
           // decides every request.
-          && (myYear.size() == 0 || yearKey(cat.get('year', '')) == myYear);
+          && (myYear.size() == 0 || yearFits(myYear, key(cat.get('year', ''))));
       }
 
       match /requests/{uid} {
