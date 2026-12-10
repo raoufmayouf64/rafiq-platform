@@ -178,7 +178,10 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
                   style: TextStyle(color: AppColors.muted, fontSize: 13)),
               const SizedBox(height: 10),
               Flexible(
-                child: ListView(shrinkWrap: true, children: [
+                // A plain Column inside the scroll view, so every topic field
+                // exists in the tree while the sheet is open.
+                child: SingleChildScrollView(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Container(
                     padding: const EdgeInsets.all(12),
                     margin: const EdgeInsets.only(bottom: 12),
@@ -271,6 +274,7 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
                     label: const Text('أضف موضوعاً'),
                   ),
                 ]),
+                ),
               ),
               const SizedBox(height: 10),
               Row(mainAxisAlignment: MainAxisAlignment.end, children: [
