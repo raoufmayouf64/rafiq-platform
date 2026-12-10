@@ -123,30 +123,96 @@ class Calc {
   /// already started or graded are kept; every other student gets one
   /// individual research, titles handed out in turn within each فوج (sorted
   /// by registration number) so groups get the same even spread.
+  /// The module's students by their own group, each list in registration
+  /// order, which is the order topics are handed out in.
+  static Map<String, List<Student>> groupsOf(Snapshot s) {
+    final out = <String, List<Student>>{};
+    for (final st in s.students) {
+      if (st.group.trim().isEmpty) continue;
+      out.putIfAbsent(st.group.trim(), () => []).add(st);
+    }
+    for (final g in out.keys) {
+      out[g]!.sort((a, b) => a.regNo.compareTo(b.regNo));
+    }
+    return out;
+  }
+
+  /// One group's teams: the students in registration order, three at a time. A
+  /// last team of two stays a team of two; a single student left over joins the
+  /// team before him rather than working alone.
+  static List<List<Student>> teamsOf(List<Student> group) {
+    final sorted = [...group]..sort((a, b) => a.regNo.compareTo(b.regNo));
+    final out = <List<Student>>[];
+    for (var i = 0; i < sorted.length; i += 3) {
+      final end = i + 3 > sorted.length ? sorted.length : i + 3;
+      out.add(sorted.sublist(i, end));
+    }
+    if (out.length > 1 && out.last.length == 1) {
+      out[out.length - 2].add(out.removeLast().first);
+    }
+    return out;
+  }
+
+  /// The topic a team takes: the list in order over the group's teams, and back
+  /// to the first topic when the teams outnumber the topics.
+  static int teamTopicIndex(int teamIndex, int topicCount) =>
+      topicCount <= 0 ? 0 : teamIndex % topicCount;
+
+  /// How many teams of the group end up on the same topic.
+  static int teamsOnTopic(List<List<Student>> teams, int topicCount, int topicIndex) {
+    if (topicCount <= 0) return 0;
+    var n = 0;
+    for (var i = 0; i < teams.length; i++) {
+      if (teamTopicIndex(i, topicCount) == topicIndex) n++;
+    }
+    return n;
+  }
+
+  /// The topic one student's team carries, the team itself, and how many teams
+  /// of his group share that topic.
+  static ({Topic topic, int sharedTeams, List<Student> team})? topicOfStudent(Snapshot s, String studentId) {
+    final topics = s.course.topics;
+    if (topics.isEmpty) return null;
+    for (final entry in groupsOf(s).entries) {
+      final teams = teamsOf(entry.value);
+      for (var ti = 0; ti < teams.length; ti++) {
+        if (!teams[ti].any((st) => st.id == studentId)) continue;
+        final i = teamTopicIndex(ti, topics.length);
+        return (
+          topic: topics[i],
+          sharedTeams: teamsOnTopic(teams, topics.length, i),
+          team: teams[ti],
+        );
+      }
+    }
+    return null;
+  }
+
   static List<Research> distributeResearches(Snapshot s, {int Function()? seed}) {
-    final titles = s.course.researchTitles;
-    if (titles.isEmpty) return s.course.researches;
+    final topics = s.course.topics.isNotEmpty
+        ? s.course.topics
+        : [for (final t in s.course.researchTitles) Topic(title: t)];
+    if (topics.isEmpty) return s.course.researches;
     final kept = [
       for (final r in s.course.researches)
         if (r.status != ResStatus.notStarted || r.mark != null) r
     ];
     final taken = {for (final r in kept) ...r.studentIds};
-    final groups = <String, List<Student>>{};
-    for (final st in s.students) {
-      groups.putIfAbsent(st.group.trim(), () => []).add(st);
-    }
+    final groups = groupsOf(s);
     final keys = groups.keys.toList()..sort();
     final out = [...kept];
     var n = 0;
     for (final g in keys) {
-      final list = groups[g]!..sort((a, b) => a.regNo.compareTo(b.regNo));
-      for (var i = 0; i < list.length; i++) {
-        if (taken.contains(list[i].id)) continue;
+      final teams = teamsOf(groups[g]!);
+      for (var ti0 = 0; ti0 < teams.length; ti0++) {
+        final members = [for (final st in teams[ti0]) if (!taken.contains(st.id)) st];
+        if (members.isEmpty) continue;
+        final ti = teamTopicIndex(ti0, topics.length);
         out.add(Research(
           id: 'a${DateTime.now().microsecondsSinceEpoch}_${n++}',
-          title: titles[i % titles.length],
+          title: topics[ti].title,
           group: g,
-          studentIds: [list[i].id],
+          studentIds: [for (final st in members) st.id],
         ));
       }
     }

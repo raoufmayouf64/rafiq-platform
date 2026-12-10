@@ -95,7 +95,10 @@ test('accounts: student profile no longer needs a module or teacher', async () =
 });
 
 test('request: only a verified student whose specialty, year and group match the catalog', async () => {
-  await assertFails(setDoc(doc(Su('stu1'), 'portals/code1/requests/stu1'), REQ('stu1', 'r1')));          // unverified
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'accounts/stu10'), { role: 'student', first: 'a', last: 'b', bac: 'r1', gk: '1', specialty: 'S', year: 'Y', group: '1' });
+  });
+  await assertFails(setDoc(doc(S('stu10'), 'portals/code1/requests/stu10'), REQ('stu10', 'r1')));       // not attested
   await assertFails(setDoc(doc(S('stu7'), 'portals/code1/requests/stu7'), REQ('stu7', 'r7')));          // other specialty
   // his group is not published, but the group is checked when the claim binds
   // him to a record of the teacher's list, not at request time
@@ -210,13 +213,16 @@ test('submissions: only the approved student writes own, only owner lists', asyn
     const d = c.firestore();
     await setDoc(doc(d, 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' });
     await setDoc(doc(d, 'portals/code1/claims/r2'), { uid: 'stu3', name: 'a' });
+    await setDoc(doc(d, 'accounts/nv6'), { role: 'student', first: 'a', last: 'b', bac: 'r6', gk: '1', specialty: 'S', year: 'Y', group: '1' });
+    await setDoc(doc(d, 'portals/code1/claims/r6'), { uid: 'nv6', name: 'a' });
   });
   await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/submissions/r1'), SUB()));
   await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/submissions/r1'), SUB({ name: 'new.pdf' }))); // replace
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/submissions/r2'), SUB()));      // not his number
   await assertFails(setDoc(doc(S('stu2'), 'portals/code1/submissions/r1'), SUB()));      // same bac declared, not claimed
   await assertFails(setDoc(doc(S('stu4'), 'portals/code1/submissions/r1'), SUB()));      // no claim
-  await assertFails(setDoc(doc(Su('stu1'), 'portals/code1/submissions/r1'), SUB()));     // unverified mailbox
+  await assertSucceeds(setDoc(doc(Su('stu1'), 'portals/code1/submissions/r1'), SUB({ name: 'c.pdf' }))); // the mailbox no longer decides
+  await assertFails(setDoc(doc(Su('nv6'), 'portals/code1/submissions/r6'), SUB()));    // not attested yet
   await assertFails(setDoc(doc(S('stu1'), 'portals/code2/submissions/r1'), SUB()));      // other module
   await assertFails(setDoc(doc(T('t1'), 'portals/code1/submissions/r1'), SUB()));        // teacher cannot forge
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/submissions/r1'), SUB({ x: 1 })));
@@ -241,6 +247,7 @@ test('messages and QR check-in', async () => {
     const d = c.firestore();
     await setDoc(doc(d, 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' });
     await setDoc(doc(d, 'portals/code1/live/current'), { sid: 'ses1', token: 'tok2', prev: 'tok1', at: 1 });
+    await setDoc(doc(d, 'portals/code1/claims/r6'), { uid: 'nv6', name: 'a' });
   });
   const msg = { from: 's', text: 'سؤال', at: 1 };
   const th = { name: 'a', lastText: 'سؤال', lastAt: 1, lastFrom: 's' };
@@ -252,7 +259,8 @@ test('messages and QR check-in', async () => {
   // not someone else's thread, not as teacher, not unverified, not too long, not extra fields
   await assertFails(setDoc(doc(S('stu3'), 'portals/code1/threads/r1/msgs/m2'), msg));
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/threads/r1/msgs/m3'), { ...msg, from: 't' }));
-  await assertFails(setDoc(doc(Su('stu1'), 'portals/code1/threads/r1/msgs/m4'), msg));
+  await assertSucceeds(setDoc(doc(Su('stu1'), 'portals/code1/threads/r1/msgs/m4'), msg));  // the mailbox no longer decides
+  await assertFails(setDoc(doc(Su('nv6'), 'portals/code1/threads/r6/msgs/m4'), msg));  // not attested yet
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/threads/r1/msgs/m5'), { ...msg, text: 'x'.repeat(1001) }));
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/threads/r1/msgs/m6'), { ...msg, extra: 1 }));
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/threads/r1'), { ...th, lastFrom: 't' }));
@@ -278,7 +286,7 @@ test('messages and QR check-in', async () => {
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/checkins/ses1_r1'), ci('old')));                // wrong code
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/checkins/ses2_r1'), ci('tok2', 'ses2')));       // other session
   await assertFails(setDoc(doc(S('stu3'), 'portals/code1/checkins/ses1_r1'), { ...ci('tok2'), uid: 'stu3' })); // not his number
-  await assertFails(setDoc(doc(Su('stu1'), 'portals/code1/checkins/ses1_r1'), ci('tok2')));              // unverified
+  await assertFails(setDoc(doc(Su('nv6'), 'portals/code1/checkins/ses1_r6'), { ...ci('tok2'), reg: 'r6', uid: 'nv6' })); // not attested yet
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/checkins/ses1_zz'), ci('tok2')));               // id mismatch
   await assertSucceeds(getDocs(collection(T('t1'), 'portals/code1/checkins')));
   await assertFails(getDocs(collection(S('stu1'), 'portals/code1/checkins')));
@@ -359,7 +367,7 @@ test('accounts: only the platform opens a student account, only with a pending c
   await assertSucceeds(getDoc(doc(S('nv2'), 'verifications/nv2')));
 });
 
-test('an unverified student cannot ask to join a module', async () => {
+test('a student the admin has not attested cannot ask to join a module', async () => {
   await env.withSecurityRulesDisabled(async (c) => {
     await setDoc(doc(c.firestore(), 'accounts/nv4'), { role: 'student', first: 'a', last: 'b', bac: 'r1', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
   });
@@ -614,4 +622,20 @@ test('matching: a master year is not a licence year with the same number', async
     await setDoc(doc(d, 'portals/code30/records/r30'), { firstName: 'a', gk: '1' });
   });
   await assertFails(setDoc(doc(S('stu30'), 'portals/code30/requests/stu30'), { uid: 'stu30', bac: 'r30', name: 'a b', group: '1', first: 'a', last: 'b', specialty: 'علوم انسانية', year: 'ماستر 1' }));
+});
+
+test('student: no email link; the card is the proof and the admin opens the account', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'accounts/nv5'), { role: 'student', first: 'a', last: 'b', bac: 'r1', gk: '1', specialty: 'S', year: 'Y', group: '1' });
+  });
+  const u = Su('nv5');                                                  // mailbox never confirmed
+  await assertSucceeds(setDoc(doc(u, 'verifications/nv5'), CARD()));     // the photo is the proof
+  await assertFails(setDoc(doc(u, 'portals/code1/requests/nv5'), REQ('nv5', 'r1')));   // nothing open yet
+  await assertFails(getDoc(doc(u, 'portals/code1/records/r1')));
+  const d = A('adm1');
+  const b = writeBatch(d);
+  b.update(doc(d, 'verifications/nv5'), { status: 'verified', reason: '', reviewedBy: 'adm1', reviewedAt: serverTimestamp(), img: '' });
+  b.update(doc(d, 'accounts/nv5'), { verified: true, verifiedBy: 'adm1', verifiedAt: serverTimestamp() });
+  await assertSucceeds(b.commit());
+  await assertSucceeds(setDoc(doc(u, 'portals/code1/requests/nv5'), REQ('nv5', 'r1')));
 });

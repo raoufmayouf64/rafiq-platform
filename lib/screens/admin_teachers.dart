@@ -21,6 +21,7 @@ class _AdminTeachersState extends State<AdminTeachers> {
   final _search = TextEditingController();
   List<AccountRow> accounts = const [];
   List<ModuleRow> modules = const [];
+  Map<String, int> studentsOf = const {};
   int tab = 0;
   bool busy = false;
 
@@ -35,10 +36,15 @@ class _AdminTeachersState extends State<AdminTeachers> {
     try {
       final a = await widget.store.accounts();
       final m = await widget.store.modules();
+      Map<String, int> s = const {};
+      try {
+        s = await widget.store.studentsPerTeacher();
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         accounts = a;
         modules = m;
+        studentsOf = s;
       });
     } catch (_) {
       if (mounted) toast(context, 'تعذر تحميل الحسابات.');
@@ -132,6 +138,7 @@ class _AdminTeachersState extends State<AdminTeachers> {
                             child: _AccountCard(
                               row: r,
                               modules: _modulesOf(r.uid),
+                                students: studentsOf[r.uid] ?? 0,
                               busy: busy,
                               onApprove: () => _act(() async {
                                 await widget.store.approveTeacher(r.uid);
@@ -160,6 +167,7 @@ class _AdminTeachersState extends State<AdminTeachers> {
                                 widget.store,
                                 r,
                                 modules: _modulesOf(r.uid),
+                                students: studentsOf[r.uid] ?? 0,
                                 owned: _ownedBy(r.uid),
                                 service: widget.service,
                                 onChanged: _load,
@@ -179,12 +187,13 @@ class _AdminTeachersState extends State<AdminTeachers> {
 
 class _AccountCard extends StatelessWidget {
   final AccountRow row;
-  final int modules;
+  final int modules, students;
   final bool busy;
   final VoidCallback onApprove, onReject, onSuspend, onRestore, onProfile;
   const _AccountCard({
     required this.row,
     required this.modules,
+    this.students = 0,
     required this.busy,
     required this.onApprove,
     required this.onReject,
@@ -198,7 +207,7 @@ class _AccountCard extends StatelessWidget {
     final pending = row.isTeacher && !row.approved && !row.suspended;
     final sub = row.email.isNotEmpty
         ? row.email
-        : (row.isTeacher ? '$modules مقاييس' : 'حساب طالب');
+        : (row.isTeacher ? '$modules مقاييس · $students طالب' : 'حساب طالب');
     return AdminCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -216,7 +225,8 @@ class _AccountCard extends StatelessWidget {
               if (row.email.isNotEmpty && row.isTeacher)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
-                  child: Text('$modules مقاييس', style: const TextStyle(fontSize: 12, color: AdminColors.muted)),
+                  child: Text('$modules مقاييس · $students طالب',
+                      style: const TextStyle(fontSize: 12, color: AdminColors.muted)),
                 ),
             ]),
           ),
@@ -262,6 +272,7 @@ Future<void> showAccountSheet(
   AdminStore store,
   AccountRow row, {
   int modules = 0,
+  int students = 0,
   List<ModuleRow> owned = const [],
   AuthService? service,
   VoidCallback? onChanged,
@@ -293,6 +304,7 @@ Future<void> showAccountSheet(
           if (row.isTeacher) _kv('الموافقة', row.approved ? 'مقبول' : 'بانتظار الموافقة'),
           _kv('الحالة', row.suspended ? 'موقوف' : 'نشط'),
           if (row.isTeacher) _kv('المقاييس المنشورة', '$modules'),
+          if (row.isTeacher) _kv('الطلبة', '$students'),
           if (row.isTeacher && owned.isNotEmpty) ...[
             const SizedBox(height: 4),
             const Text('مقاييسه:', style: TextStyle(fontSize: 12.5, color: AdminColors.muted)),

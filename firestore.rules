@@ -31,6 +31,15 @@ service cloud.firestore {
         && acct(uid).get('approved', true) == true
         && live(uid);
     }
+    // A student the platform has attested. This is the gate that replaces the
+    // email link for students: nothing opens before the admin approves his
+    // card, and everything opens the moment he does.
+    function studentIn() {
+      return request.auth != null
+        && acct(request.auth.uid).get('role', '') == 'student'
+        && acct(request.auth.uid).get('verified', false) == true
+        && live(request.auth.uid);
+    }
     function okGrade(v, max) {
       return v == null || ((v is int || v is float) && v >= 0 && v <= max);
     }
@@ -229,7 +238,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // A student's card photo, sent for a teacher's review. The student writes
+    // A student's card photo, sent for the administration's review. The student writes
     // it only while it is new or was rejected; the reviewer decides. The photo
     // is a compressed JPEG in base64, kept well under the 1 MB document limit.
     match /verifications/{uid} {
@@ -250,7 +259,6 @@ service cloud.firestore {
       function own() {
         return request.auth != null
           && request.auth.uid == uid
-          && request.auth.token.email_verified == true
           && acct(uid).role == 'student'
           && acct(uid).get('verified', false) != true
           && live(uid);
@@ -416,7 +424,7 @@ service cloud.firestore {
         allow list: if portalOwner() || isAdmin();
         allow create: if request.auth != null
           && request.auth.uid == uid
-          && request.auth.token.email_verified == true
+          && studentIn()
           && request.resource.data.keys().hasOnly(['uid', 'bac', 'name', 'group', 'first', 'last', 'specialty', 'year'])
           && request.resource.data.uid == uid
           && short(request.resource.data.get('name', ''), 120)
@@ -467,7 +475,7 @@ service cloud.firestore {
         allow get: if request.auth != null && (portalOwner() || claimedBy(reg));
         allow list: if portalOwner();
         allow create, update: if request.auth != null
-          && request.auth.token.email_verified == true
+          && studentIn()
           && acct(request.auth.uid).role == 'student'
           && live(request.auth.uid)
           && acct(request.auth.uid).bac == reg
@@ -494,7 +502,7 @@ service cloud.firestore {
           && short(request.resource.data.get('lastText', ''), 120)
           && request.resource.data.lastAt is int
           && ((portalOwner() && request.resource.data.lastFrom == 't')
-            || (request.auth.token.email_verified == true
+            || (studentIn()
               && acct(request.auth.uid).role == 'student'
               && live(request.auth.uid)
               && acct(request.auth.uid).bac == reg
@@ -511,7 +519,7 @@ service cloud.firestore {
             && request.resource.data.text.size() <= 1000
             && request.resource.data.at is int
             && ((portalOwner() && request.resource.data.from == 't')
-              || (request.auth.token.email_verified == true
+              || (studentIn()
                 && acct(request.auth.uid).role == 'student'
                 && live(request.auth.uid)
                 && acct(request.auth.uid).bac == reg
@@ -556,7 +564,7 @@ service cloud.firestore {
           && request.resource.data.at is int
           && ((request.resource.data.from == 't' && portalOwner())
             || (request.resource.data.from == 's'
-              && request.auth.token.email_verified == true
+              && studentIn()
               && acct(request.auth.uid).role == 'student'
               && live(request.auth.uid)
               && memberOf()));
@@ -574,7 +582,7 @@ service cloud.firestore {
         allow get: if request.auth != null && (portalOwner() || resource.data.uid == request.auth.uid || isAdmin());
         allow list: if portalOwner() || isAdmin();
         allow create: if request.auth != null
-          && request.auth.token.email_verified == true
+          && studentIn()
           && request.resource.data.keys().hasOnly(['sid', 'reg', 'uid', 'token', 'at'])
           && request.resource.data.uid == request.auth.uid
           && acct(request.auth.uid).role == 'student'

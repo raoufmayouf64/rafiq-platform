@@ -360,6 +360,28 @@ class Submission {
       );
 }
 
+/// One research topic the teacher writes for a module: a title and an
+/// optional short line the student reads under it.
+class Topic {
+  final String title;
+  final String desc;
+  const Topic({required this.title, this.desc = ''});
+  Map<String, dynamic> toMap() => {'t': title, 'd': desc};
+  static Topic fromMap(Object? m) {
+    final map = (m is Map) ? m : const {};
+    return Topic(title: (map['t'] ?? '').toString(), desc: (map['d'] ?? '').toString());
+  }
+}
+
+/// Reads a module's topic list, falling back to the old flat title list.
+List<Topic> topicsFrom(Map<String, dynamic> m) {
+  final raw = [for (final e in ((m['topics'] as List?) ?? const [])) Topic.fromMap(e)]
+      .where((t) => t.title.trim().isNotEmpty)
+      .toList();
+  if (raw.isNotEmpty) return raw;
+  return [for (final t in ((m['researchTitles'] as List?) ?? const [])) Topic(title: t.toString())];
+}
+
 class Course {
   final String name;
   final String level;
@@ -374,6 +396,7 @@ class Course {
   final List<Announcement> announcements;
   final List<Research> researches;
   final List<String> researchTitles;
+  final List<Topic> topics;
   final String portalCode;
   final List<RubricItem> rubric;
   final String profName;
@@ -394,6 +417,7 @@ class Course {
     this.announcements = const [],
     this.researches = const [],
     this.researchTitles = const [],
+    this.topics = const [],
     this.portalCode = '',
     this.rubric = kDefaultRubric,
     this.profName = '',
@@ -415,6 +439,7 @@ class Course {
     List<Announcement>? announcements,
     List<Research>? researches,
     List<String>? researchTitles,
+    List<Topic>? topics,
     String? portalCode,
     List<RubricItem>? rubric,
     String? profName,
@@ -435,6 +460,7 @@ class Course {
         announcements: announcements ?? this.announcements,
         researches: researches ?? this.researches,
         researchTitles: researchTitles ?? this.researchTitles,
+        topics: topics ?? this.topics,
         portalCode: portalCode ?? this.portalCode,
         rubric: rubric ?? this.rubric,
         profName: profName ?? this.profName,
@@ -460,6 +486,7 @@ class Course {
         'announcements': announcements.map((a) => a.toMap()).toList(),
         'researches': researches.map((r) => r.toMap()).toList(),
         'researchTitles': researchTitles,
+        'topics': topics.map((t) => t.toMap()).toList(),
         'portalCode': portalCode,
       };
 
@@ -482,6 +509,7 @@ class Course {
         researches: ((m['researches'] as List?) ?? const [])
             .map((e) => Research.fromMap(Map<String, dynamic>.from(e as Map)))
             .toList(),
+        topics: topicsFrom(m),
         researchTitles: ((m['researchTitles'] as List?) ?? const [])
             .map((e) => e.toString())
             .toList(),

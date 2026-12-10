@@ -23,8 +23,8 @@ Future<Uint8List?> _devicePicker(bool camera) async {
 }
 
 /// Students only: the account opens after this step, so it sits between the
-/// email confirmation and the student's home. The card is read by the teacher
-/// inside the app; nothing is sent to a third party.
+/// sign-up and the student's home. The card is read by the administration
+/// inside the manager app; nothing is sent to a third party.
 class VerifyCardScreen extends StatefulWidget {
   final AuthService service;
   final String uid;
@@ -138,7 +138,7 @@ class _VerifyCardScreenState extends State<VerifyCardScreen> {
   Widget _verified() => _shell([
         const Icon(Icons.verified_user_outlined, size: 56, color: Brand.teal),
         const SizedBox(height: 14),
-        const Text('تم التحقق من هويتك', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        const Text('تم توثيق حسابك', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         _note('جارٍ فتح حسابك...'),
       ]);
@@ -146,14 +146,14 @@ class _VerifyCardScreenState extends State<VerifyCardScreen> {
   Widget _pending() => _shell([
         const Icon(Icons.hourglass_top_outlined, size: 56, color: Brand.teal),
         const SizedBox(height: 14),
-        const Text('طلبك قيد المراجعة', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        const Text('حسابك بانتظار التوثيق', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
-        _note('وصلت صورة بطاقتك إلى الأستاذ. تُفتح لك النتائج بعد قبولها.'),
+        _note('وصلت صورة بطاقتك إلى إدارة المنصة. لا تُفتح لك المقاييس ولا النتائج ولا فضاء النقاش قبل أن توثّقك الإدارة.'),
         Text('الاسم: ${widget.account.first} ${widget.account.last}',
             textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
         Text('التخصص: ${widget.account.specialty}', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 14),
-        Text('الصورة تُعرض للأستاذ فقط، ولا تُرسل إلى أي طرف آخر.',
+        Text('الصورة تُعرض لإدارة المنصة فقط، ولا تُرسل إلى أي طرف آخر.',
             textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 12.5, height: 1.5)),
         const SizedBox(height: 10),
         TextButton(onPressed: widget.service.signOut, child: const Text('تسجيل الخروج')),
@@ -164,10 +164,10 @@ class _VerifyCardScreenState extends State<VerifyCardScreen> {
     return _shell([
       const Icon(Icons.badge_outlined, size: 56, color: Brand.teal),
       const SizedBox(height: 14),
-      const Text('تحقق من هويتك', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+      const Text('إثبات الهوية', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
       Text(
-        'صوّر بطاقة الطالب الخاصة بك. يراها الأستاذ ويقبلها، ثم تُفتح لك نتائجك.',
+        'صوّر بطاقة الطالب الخاصة بك الآن. تراجعها إدارة المنصة وتوثّق حسابك، ثم تُفتح لك المقاييس والنتائج وفضاء النقاش.',
         textAlign: TextAlign.center,
         style: TextStyle(color: AppColors.muted, height: 1.5),
       ),
@@ -200,7 +200,7 @@ class _VerifyCardScreenState extends State<VerifyCardScreen> {
         FilledButton.icon(
           onPressed: _busy ? null : _send,
           icon: const Icon(Icons.send_outlined),
-          label: Text(_busy ? '...' : 'إرسال إلى الأستاذ'),
+          label: Text(_busy ? '...' : 'إرسال إلى الإدارة'),
         ),
         const SizedBox(height: 6),
         OutlinedButton(onPressed: _busy ? null : () => _choose(true), child: const Text('تغيير الصورة')),
@@ -219,7 +219,7 @@ class _VerifyCardScreenState extends State<VerifyCardScreen> {
         ),
         const SizedBox(height: 14),
         Text(
-          'الصورة تُعرض للأستاذ فقط، ولا تُرسل إلى أي طرف آخر، وتُحذف بعد المراجعة.',
+          'الصورة تُعرض لإدارة المنصة فقط، ولا تُرسل إلى أي طرف آخر.',
           textAlign: TextAlign.center,
           style: TextStyle(color: AppColors.muted, fontSize: 12.5, height: 1.5),
         ),

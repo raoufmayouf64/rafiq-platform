@@ -135,83 +135,259 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
     return g;
   }
 
-  static const titleSlots = 12;
-
-  Future<void> _titles(AppState app) async {
-    final cs = [
-      for (var i = 0; i < titleSlots; i++)
-        TextEditingController(
-            text: i < app.course.researchTitles.length ? app.course.researchTitles[i] : '')
-    ];
+  /// The module's topic list: a title and an optional line each. Every group
+  /// carries the whole list, one topic per student in registration order, so
+  /// the sheet shows the split per group and per student before anything is
+  /// saved or sent.
+  Future<void> _topics(AppState app) async {
+    final tCtl = [for (final t in app.course.topics) TextEditingController(text: t.title)];
+    final dCtl = [for (final t in app.course.topics) TextEditingController(text: t.desc)];
+    if (tCtl.isEmpty) {
+      tCtl.add(TextEditingController());
+      dCtl.add(TextEditingController());
+    }
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('عناوين البحوث (12 عنوان)',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text('اكتب العناوين مرة واحدة، وتُوزَّع تلقائياً على كل أفواجك.',
-                style: TextStyle(color: AppColors.muted, fontSize: 13)),
-            const SizedBox(height: 10),
-            Flexible(
-              child: ListView(shrinkWrap: true, children: [
-                for (var i = 0; i < titleSlots; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: TextField(
-                      key: ValueKey('title-$i'),
-                      controller: cs[i],
-                      decoration: InputDecoration(
-                        isDense: true,
-                        prefixText: '${i + 1}.  ',
-                        hintText: 'العنوان ${i + 1}',
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
+        final typed = [
+          for (var i = 0; i < tCtl.length; i++)
+            if (tCtl[i].text.trim().isNotEmpty)
+              Topic(title: tCtl[i].text.trim(), desc: dCtl[i].text.trim())
+        ];
+        final groups = Calc.groupsOf(app.snap);
+        final gkeys = groups.keys.toList()..sort();
+
+        /// One line per team: its members, then the topic it takes.
+        String teamLine(List<List<Student>> teams, int i) {
+          final ti = Calc.teamTopicIndex(i, typed.length);
+          final shared = Calc.teamsOnTopic(teams, typed.length, ti);
+          final t = typed[ti].title;
+          return shared > 1 ? '$t · مشترك بين $shared فريق' : t;
+        }
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('مواضيع البحث', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text('اكتب المواضيع مرة واحدة. كل فوج يأخذ القائمة كاملة، ويأخذ كل فريق من ثلاثة موضوعاً واحداً بالترتيب.',
+                  style: TextStyle(color: AppColors.muted, fontSize: 13)),
+              const SizedBox(height: 10),
+              Flexible(
+                child: ListView(shrinkWrap: true, children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(12)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('الأفواج: ${gkeys.length} · المواضيع: ${typed.length}',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 6),
+                      Text(
+                        typed.isEmpty
+                            ? 'أضف موضوعاً واحداً على الأقل ثم وزّعه على الطلبة.'
+                            : 'إن زادت فرق فوج على المواضيع عادت القائمة إلى أول موضوع فيشتغله أكثر من فريق، وإن زادت المواضيع بقيت الزائدة بلا فريق في ذلك الفوج. الفريق ثلاثة، وآخر فريق اثنان، والطالب الزائد وحده ينضم إلى الفريق الذي قبله.',
+                        style: TextStyle(
+                            fontSize: 12, color: typed.isEmpty ? AppColors.bad : AppColors.muted, height: 1.5),
                       ),
-                    ),
+                      if (typed.isNotEmpty && gkeys.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        for (final g in gkeys) ...[
+                          Row(children: [
+                            Text(g, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                            const SizedBox(width: 6),
+                            Text('${groups[g]!.length} طالب · ${Calc.teamsOf(groups[g]!).length} فريق',
+                                style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                          ]),
+                          for (var ti = 0; ti < Calc.teamsOf(groups[g]!).length; ti++)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                SizedBox(
+                                  width: 128,
+                                  child: Text(
+                                      [for (final st in Calc.teamsOf(groups[g]!)[ti]) st.fullName].join('، '),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 11, color: AppColors.muted)),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(teamLine(Calc.teamsOf(groups[g]!), ti),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 11.5)),
+                                ),
+                              ]),
+                            ),
+                          const SizedBox(height: 8),
+                        ],
+                      ],
+                    ]),
                   ),
+                  for (var i = 0; i < tCtl.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(
+                          child: Column(children: [
+                            TextField(
+                              key: ValueKey('topic-$i'),
+                              controller: tCtl[i],
+                              onChanged: (_) => setSheet(() {}),
+                              decoration: InputDecoration(
+                                  isDense: true, prefixText: '${i + 1}.  ', hintText: 'عنوان الموضوع ${i + 1}'),
+                            ),
+                            const SizedBox(height: 6),
+                            TextField(
+                              key: ValueKey('topic-desc-$i'),
+                              controller: dCtl[i],
+                              onChanged: (_) => setSheet(() {}),
+                              decoration: const InputDecoration(isDense: true, hintText: 'وصف قصير (اختياري)'),
+                            ),
+                          ]),
+                        ),
+                        IconButton(
+                          tooltip: 'حذف',
+                          onPressed: () => setSheet(() {
+                            tCtl.removeAt(i);
+                            dCtl.removeAt(i);
+                          }),
+                          icon: Icon(Icons.delete_outline, size: 20, color: AppColors.muted),
+                        ),
+                      ]),
+                    ),
+                  TextButton.icon(
+                    key: const ValueKey('topic-add'),
+                    onPressed: () => setSheet(() {
+                      tCtl.add(TextEditingController());
+                      dCtl.add(TextEditingController());
+                    }),
+                    icon: const Icon(Icons.add),
+                    label: const Text('أضف موضوعاً'),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 10),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+                const SizedBox(width: 8),
+                FilledButton(
+                  key: const ValueKey('topic-save'),
+                  onPressed: typed.isEmpty
+                      ? null
+                      : () async {
+                          final list = typed;
+                          final course = app.course.copyWith(
+                              topics: list, researchTitles: [for (final t in list) t.title]);
+                          Navigator.pop(ctx);
+                          final started = app.course.researches
+                              .any((r) => r.mark != null || r.status != ResStatus.notStarted);
+                          if (started) {
+                            final ok = await confirmDialog(
+                                context,
+                                'سيُعاد توزيع المواضيع على كل الأفواج (${gkeys.length}) بعد الحفظ. '
+                                'العلامات المسجّلة تبقى كما هي، والعناوين تُحدَّث.',
+                                ok: 'أعد التوزيع');
+                            if (!ok || !mounted) return;
+                          }
+                          final snap = Snapshot(
+                            course: course,
+                            students: app.snap.students,
+                            sessions: app.snap.sessions,
+                            attendance: app.snap.attendance,
+                            grades: app.snap.grades,
+                          );
+                          app.store.saveCourse(course.copyWith(researches: Calc.distributeResearches(snap)));
+                          toast(context, 'حُفظت ${list.length} مواضيع ووُزِّعت على ${gkeys.length} فوج');
+                        },
+                  child: const Text('حفظ وتوزيع'),
+                ),
+              ]),
+            ]),
+          ),
+        );
+      }),
+    );
+  }
+
+  /// One line per student under his group: the map the teacher asked for.
+  Widget _mapCard(AppState app) {
+    final topics = app.course.topics;
+    final groups = Calc.groupsOf(app.snap);
+    final gkeys = groups.keys.toList()..sort();
+    String teamLine(List<List<Student>> teams, int i) {
+      final ti = Calc.teamTopicIndex(i, topics.length);
+      final shared = Calc.teamsOnTopic(teams, topics.length, ti);
+      final t = topics[ti].title;
+      return shared > 1 ? '$t · مشترك بين $shared فريق' : t;
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: softCard(radius: 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.map_outlined, size: 18, color: AppColors.primary),
+          const SizedBox(width: 6),
+          const Text('خريطة التوزيع', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          const Spacer(),
+          Text('${topics.length} موضوعاً · ${gkeys.length} فوج',
+              style: TextStyle(color: AppColors.muted, fontSize: 11.5)),
+        ]),
+        const SizedBox(height: 10),
+        for (final g in gkeys) ...[
+          Row(children: [
+            Text(g, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+            const SizedBox(width: 6),
+            Text('${groups[g]!.length} طالب · ${Calc.teamsOf(groups[g]!).length} فريق',
+                style: TextStyle(fontSize: 11, color: AppColors.muted)),
+          ]),
+          for (var ti = 0; ti < Calc.teamsOf(groups[g]!).length; ti++)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(
+                  width: 128,
+                  child: Text([for (final st in Calc.teamsOf(groups[g]!)[ti]) st.fullName].join('، '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: AppColors.muted)),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(teamLine(Calc.teamsOf(groups[g]!), ti),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5)),
+                ),
               ]),
             ),
-            const SizedBox(height: 10),
-            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-              const SizedBox(width: 8),
-              FilledButton(
-                key: const ValueKey('titles-save'),
-                onPressed: () {
-                  final list =
-                      cs.map((c) => c.text.trim()).where((e) => e.isNotEmpty).toList();
-                  app.store.saveCourse(app.course.copyWith(researchTitles: list));
-                  Navigator.pop(ctx);
-                  toast(context, list.length == titleSlots
-                      ? 'تم حفظ العناوين الـ 12'
-                      : 'تم حفظ ${list.length} من $titleSlots عنوان');
-                },
-                child: const Text('حفظ'),
-              ),
-            ]),
-          ]),
-        ),
-      ),
+          const SizedBox(height: 8),
+        ],
+      ]),
     );
   }
 
   Future<void> _distribute(AppState app) async {
-    if (app.course.researchTitles.isEmpty) {
-      toast(context, 'أضف عناوين البحوث أولاً');
-      await _titles(app);
+    final topics = app.course.topics;
+    if (topics.isEmpty) {
+      toast(context, 'أضف مواضيع البحث أولاً');
+      await _topics(app);
       return;
     }
     if (app.students.isEmpty) {
-      toast(context, 'لا يوجد طلبة لتوزيع العناوين عليهم');
+      toast(context, 'لا يوجد طلبة لتوزيع المواضيع عليهم');
       return;
     }
+    final groups = _groups(app);
     final ok = await confirmDialog(
         context,
-        'توزيع ${app.course.researchTitles.length} من 12 عنوان على كل الأفواج تلقائياً؟ '
+        'توزيع ${topics.length} موضوعاً على ${groups.length} فوج؟ '
         'البحوث التي بدأت أو قُيِّمت تبقى كما هي، وغيرها يُعاد توزيعها.',
         ok: 'وزّع');
     if (!ok || !mounted) return;
@@ -384,8 +560,8 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
           ),
           const SizedBox(height: 14),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            _action(const ValueKey('act-titles'), Icons.list_alt_outlined, 'عناوين البحوث',
-                () => _titles(app)),
+            _action(const ValueKey('act-titles'), Icons.list_alt_outlined, 'مواضيع البحث',
+                () => _topics(app)),
             _action(const ValueKey('act-rubric'), Icons.rule_outlined, 'معايير التقييم',
                 () => showRubricEditSheet(context, app)),
             _action(const ValueKey('act-subs'), Icons.picture_as_pdf_outlined, 'تسليمات PDF',
@@ -395,6 +571,10 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
             _action(const ValueKey('act-notify'), Icons.notifications_active_outlined,
                 'إرسال إشعار بالعناوين', () => _notify(app)),
           ]),
+          if (app.course.topics.isNotEmpty && _groups(app).isNotEmpty) ...[
+            const SizedBox(height: 14),
+            _mapCard(app),
+          ],
           if (rs.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 40),

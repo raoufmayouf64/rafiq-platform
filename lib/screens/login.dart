@@ -230,7 +230,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 if (signup && !teacher)
                   Padding(
                     padding: EdgeInsets.only(bottom: 10),
-                    child: Text('سنرسل رابط تأكيد إلى بريدك. رقم التسجيل يربط حسابك بنتائجك في كل مقياس.',
+                    child: Text('بعد إنشاء الحساب نصوّر بطاقة الطالب. رقم التسجيل يربط حسابك بنتائجك، والإدارة توثّق حسابك قبل فتحه.',
                         style: TextStyle(color: AppColors.muted, fontSize: 13)),
                   ),
                 if (error != null)

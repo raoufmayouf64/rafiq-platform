@@ -122,7 +122,9 @@ class _AuthGateState extends State<AuthGate> {
                 break;
             }
             if (a == null) return _waiting();
-            if (!user.emailVerified) {
+            // A student never confirms an email: his card photo and the
+            // admin's attestation are the gate. A teacher still does.
+            if (!user.emailVerified && !a.isStudent) {
               return VerifyEmailScreen(service: service, email: user.email ?? '');
             }
             if (a.suspended) {

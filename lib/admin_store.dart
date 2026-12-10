@@ -96,6 +96,8 @@ class ActivityRow {
         'catalog' => 'تعديل الكتالوج',
         'settings' => 'تغيير الإعدادات',
         'group' => 'تغيير فوج طالب',
+        'module.add' => 'إضافة مقياس',
+        'module.delete' => 'حذف مقياس',
         _ => action.isEmpty ? 'إجراء' : action,
       };
 }
@@ -179,6 +181,9 @@ abstract class AdminStore {
 
   /// Every published module, for the catalog screen's counts.
   Future<List<ModuleRow>> modules();
+
+  /// How many students sit under each teacher, by teacher uid.
+  Future<Map<String, int>> studentsPerTeacher();
 
   Future<void> approveTeacher(String uid);
 
@@ -597,6 +602,25 @@ class FirestoreAdminStore implements AdminStore {
         )
     ];
   }
+  @override
+  Future<Map<String, int>> studentsPerTeacher() async {
+    final out = <String, int>{};
+    final list = [
+      for (final r in await accounts())
+        if (r.isTeacher || r.role == 'admin') r.uid
+    ];
+    await Future.wait([
+      for (final t in list)
+        db
+            .collection('users')
+            .doc(t)
+            .collection('students')
+            .get()
+            .then((q) => out[t] = q.size)
+            .catchError((Object _) => out[t] = 0),
+    ]);
+    return out;
+  }
 }
 
 /// In-memory store for tests and previews.
@@ -623,6 +647,12 @@ class MemoryAdminStore implements AdminStore {
 
   @override
   Future<List<ModuleRow>> modules() async => List.of(published);
+
+  /// Students under each teacher, for tests and previews.
+  final Map<String, int> studentsByTeacher = {};
+
+  @override
+  Future<Map<String, int>> studentsPerTeacher() async => Map.of(studentsByTeacher);
 
   @override
   Future<List<TeacherRequest>> pendingTeachers() async => [

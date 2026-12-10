@@ -20,6 +20,8 @@ class AdminReports extends StatefulWidget {
 }
 
 class _AdminReportsState extends State<AdminReports> {
+  List<AccountRow> people = const [];
+  int pendingCards = 0, pendingJoins = 0;
   List<ModuleReport> rows = const [];
   bool busy = false;
   bool loading = true;
@@ -33,9 +35,20 @@ class _AdminReportsState extends State<AdminReports> {
   Future<void> _load() async {
     try {
       final r = await widget.store.reports();
+      final a = await widget.store.accounts();
+      var cards = 0, joins = 0;
+      try {
+        cards = (await widget.store.pendingCards()).length;
+      } catch (_) {}
+      try {
+        joins = (await widget.store.pendingJoins()).length;
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         rows = r;
+        people = a;
+        pendingCards = cards;
+        pendingJoins = joins;
         loading = false;
       });
     } catch (_) {
@@ -75,6 +88,18 @@ class _AdminReportsState extends State<AdminReports> {
   @override
   Widget build(BuildContext context) {
     final students = rows.fold<int>(0, (a, r) => a + r.students);
+    final teachers = people.where((p) => p.isTeacher || p.role == 'admin').length;
+    final studentsCount = people.where((p) => p.role == 'student').length;
+    final pending = pendingCards + pendingJoins;
+    final bySpecialty = <String, int>{};
+    final byYear = <String, int>{};
+    for (final p in people) {
+      if (p.role != 'student') continue;
+      final sp = p.specialty.trim().isEmpty ? 'غير محدد' : p.specialty.trim();
+      final yr = p.year.trim().isEmpty ? 'غير محدد' : p.year.trim();
+      bySpecialty[sp] = (bySpecialty[sp] ?? 0) + 1;
+      byYear[yr] = (byYear[yr] ?? 0) + 1;
+    }
     return Scaffold(
       backgroundColor: AdminColors.bg,
       body: Stack(children: [
@@ -104,16 +129,31 @@ class _AdminReportsState extends State<AdminReports> {
                     padding: EdgeInsets.symmetric(vertical: 30),
                     child: Center(child: CircularProgressIndicator()),
                   )
-                else if (rows.isEmpty)
-                  const AdminCard(
-                    child: Row(children: [
-                      Icon(Icons.bar_chart_outlined, color: AdminColors.muted, size: 20),
-                      SizedBox(width: 8),
-                      Expanded(child: Text('لا يوجد مقياس منشور بعد.', style: TextStyle(fontSize: 13, color: AdminColors.muted))),
-                    ]),
-                  )
-                else
-                  for (final r in rows)
+                else ...[
+                  Row(children: [
+                    Expanded(child: _Mini(value: '$teachers', label: 'أستاذ')),
+                    Expanded(child: _Mini(value: '$studentsCount', label: 'طالب')),
+                    Expanded(child: _Mini(value: '${rows.length}', label: 'مقياس')),
+                    Expanded(child: _Mini(value: '$pending', label: 'طلب معلّق')),
+                  ]),
+                  const SizedBox(height: 18),
+                  _Breakdown(title: 'الطلبة حسب التخصص', data: bySpecialty, empty: 'لا يوجد طالب مسجل بعد.'),
+                  const SizedBox(height: 12),
+                  _Breakdown(title: 'الطلبة حسب السنة', data: byYear, empty: 'لا يوجد طالب مسجل بعد.'),
+                  const SizedBox(height: 22),
+                  const Text('المقاييس المنشورة',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AdminColors.text)),
+                  const SizedBox(height: 10),
+                  if (rows.isEmpty)
+                    const AdminCard(
+                      child: Row(children: [
+                        Icon(Icons.bar_chart_outlined, color: AdminColors.muted, size: 20),
+                        SizedBox(width: 8),
+                        Expanded(child: Text('لا يوجد مقياس منشور بعد.', style: TextStyle(fontSize: 13, color: AdminColors.muted))),
+                      ]),
+                    )
+                  else
+                    for (final r in rows)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: AdminCard(
@@ -145,6 +185,7 @@ class _AdminReportsState extends State<AdminReports> {
                         ]),
                       ),
                     ),
+                ],
                 const SizedBox(height: 8),
                 AdminPrimaryButton(
                   label: 'تصدير CSV',
@@ -162,6 +203,54 @@ class _AdminReportsState extends State<AdminReports> {
             ),
           ],
         ),
+      ]),
+    );
+  }
+}
+
+/// How many students fall in each specialty or year, as a small bar list.
+class _Breakdown extends StatelessWidget {
+  final String title, empty;
+  final Map<String, int> data;
+  const _Breakdown({required this.title, required this.data, required this.empty});
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = data.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final max = entries.isEmpty ? 1 : entries.first.value;
+    return AdminCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: AdminColors.text)),
+        const SizedBox(height: 10),
+        if (entries.isEmpty)
+          Text(empty, style: const TextStyle(fontSize: 12.5, color: AdminColors.muted))
+        else
+          for (final e in entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(
+                    child: Text(e.key,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12.5, color: AdminColors.text)),
+                  ),
+                  Text('${e.value}',
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AdminColors.text)),
+                ]),
+                const SizedBox(height: 5),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: e.value / max,
+                    minHeight: 6,
+                    backgroundColor: AdminColors.line,
+                    valueColor: const AlwaysStoppedAnimation(AdminColors.primary),
+                  ),
+                ),
+              ]),
+            ),
       ]),
     );
   }

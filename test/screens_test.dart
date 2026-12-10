@@ -640,38 +640,39 @@ void main() {
     expect(book.tables.values.first.rows.length, 5 + 1);
   });
 
-  testWidgets('research titles, auto distribution across groups, notice', (t) async {
+  testWidgets('research topics, one per student inside each group, notice', (t) async {
     final app = (await t.runAsync(seeded))!;
     await pumpResearch(t, app);
-    // Distribute with no titles asks for titles first.
+    // Distribution with no topics asks for the topics first.
     await t.tap(find.byKey(const ValueKey('act-distribute')));
     await t.pumpAndSettle();
-    expect(find.text('عناوين البحوث'), findsWidgets);
-    for (var i = 0; i < 12; i++) {
-      await t.ensureVisible(find.byKey(ValueKey('title-$i')));
-      await t.enterText(find.byKey(ValueKey('title-$i')), 'العنوان ${i + 1}');
-    }
-    await shot(t, '11f_titles_12');
-    await t.tap(find.byKey(const ValueKey('titles-save')));
+    expect(find.text('مواضيع البحث'), findsWidgets);
+    await t.enterText(find.byKey(const ValueKey('topic-0')), 'المنهج التجريبي');
+    await t.enterText(find.byKey(const ValueKey('topic-1')), 'المنهج الوصفي');
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('topic-add')));
+    await t.pump();
+    await t.enterText(find.byKey(const ValueKey('topic-2')), 'دراسة حالة');
+    await t.pump();
+    expect(find.text('الأفواج: 2 · المواضيع: 3'), findsOneWidget);
+    await shot(t, '11f_topics_split');
+    await t.tap(find.byKey(const ValueKey('topic-save')));
     await settle(t);
-    expect(app.course.researchTitles.length, 12);
-    // Distribute.
-    await t.tap(find.byKey(const ValueKey('act-distribute')));
-    await t.pumpAndSettle();
-    await t.tap(find.text('وزّع'));
-    await settle(t);
+    expect(app.course.topics.length, 3);
     final rs = app.course.researches;
     final students = app.snap.students;
-    expect(rs.length, students.length);
-    expect(rs.every((r) => r.studentIds.length == 1), isTrue);
-    // Round robin by registration number within each فوج.
+    expect(rs.length, Calc.teamsOf(students.where((x) => x.group == 'فوج 1').toList()).length +
+        Calc.teamsOf(students.where((x) => x.group == 'فوج 2').toList()).length);
+    expect(rs.every((r) => r.studentIds.length >= 2), isTrue);
+    // One research per team, one topic per team in order, mark lands on all.
+    final want = ['المنهج التجريبي', 'المنهج الوصفي', 'دراسة حالة'];
     for (final g in ['فوج 1', 'فوج 2']) {
-      final list = students.where((x) => x.group == g).toList()
-        ..sort((a, b) => a.regNo.compareTo(b.regNo));
-      for (var i = 0; i < list.length; i++) {
-        final r = rs.firstWhere((x) => x.studentIds.first == list[i].id);
-        expect(r.title, app.course.researchTitles[i % 12], reason: '$g $i');
+      final teams = Calc.teamsOf(students.where((x) => x.group == g).toList());
+      for (var i = 0; i < teams.length; i++) {
+        final r = rs.firstWhere((x) => x.studentIds.first == teams[i].first.id);
+        expect(r.title, want[i % 3], reason: '$g $i');
         expect(r.group, g);
+        expect(r.studentIds.length, teams[i].length, reason: '$g $i');
       }
     }
     // Re-running keeps graded work and does not duplicate.

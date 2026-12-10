@@ -39,7 +39,11 @@ Map<String, dynamic> portalRecord(Snapshot s, Student st) {
 Map<String, dynamic>? _researchInfo(Snapshot s, String studentId) {
   final r = Calc.researchOfStudent(s, studentId);
   if (r == null || !(r.notified || r.mark != null)) return null;
+  final mine = Calc.topicOfStudent(s, studentId);
   return {
+    'topics': [if (mine != null) {'t': mine.topic.title, 'd': mine.topic.desc}],
+    'topicShared': mine?.sharedTeams ?? 0,
+    'teamWith': [for (final st in (mine?.team ?? const <Student>[])) if (st.id != studentId) st.fullName],
     'notified': r.notified,
     'title': r.title,
     'due': r.due,

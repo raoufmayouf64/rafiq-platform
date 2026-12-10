@@ -986,6 +986,13 @@ class StudentResearchCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mark = (info['mark'] as num?)?.toDouble();
+    final topics = [
+      for (final e in ((info['topics'] as List?) ?? const []))
+        if (e is Map && (e['t'] ?? '').toString().trim().isNotEmpty)
+          (title: (e['t'] ?? '').toString(), desc: (e['d'] ?? '').toString())
+    ];
+    final shared = (info['topicShared'] as num?)?.toInt() ?? 0;
+    final multi = shared >= 2;
     final sub = submission;
     final dl = _deadline((info['due'] ?? '').toString(), mark != null);
     final canChange = mark == null && !uploading;
@@ -1003,18 +1010,53 @@ class StudentResearchCard extends StatelessWidget {
               Icon(Icons.notifications_active_outlined, size: 16, color: AppColors.primary),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(mark != null ? 'أدخل لك الأستاذ علامة بحثك' : 'أرسل لك الأستاذ عنوان بحثك',
+                child: Text(mark != null
+                    ? 'أدخل لك الأستاذ علامة بحثك'
+                    : (multi ? 'موضوع فريقك مشترك مع فريق آخر' : 'أرسل لك الأستاذ عنوان بحثك'),
                     style: TextStyle(color: AppColors.primary, fontSize: 12.5, fontWeight: FontWeight.w600)),
               ),
             ]),
           ),
         Row(children: [
-          Expanded(child: Text('${info['title'] ?? ''}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800))),
+          Expanded(
+            child: Text('${info['title'] ?? ''}',
+                style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+          ),
           ?dl,
           if (mark != null)
             Text('${mark == mark.roundToDouble() ? mark.toInt() : mark.toStringAsFixed(2)} من 6',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary)),
         ]),
+        if (multi)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(children: [
+              Icon(Icons.groups_outlined, size: 15, color: AppColors.warn),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('هذا الموضوع يشتغله $shared فرق في فوجك، وعلامة البحث تُحتسب لكل أعضاء الفريق.',
+                    style: TextStyle(fontSize: 11.5, color: AppColors.warn, height: 1.4)),
+              ),
+            ]),
+          ),
+        if (topics.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          for (final t in topics)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.article_outlined, size: 15, color: AppColors.muted),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(t.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.4)),
+                    if (t.desc.isNotEmpty)
+                      Text(t.desc, style: TextStyle(fontSize: 11.5, color: AppColors.muted, height: 1.4)),
+                  ]),
+                ),
+              ]),
+            ),
+        ],
         const SizedBox(height: 12),
         Container(
           height: 112,
