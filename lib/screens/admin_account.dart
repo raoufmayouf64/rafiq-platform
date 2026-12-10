@@ -85,7 +85,7 @@ class _AdminAccountState extends State<AdminAccount> {
     ];
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AdminColors.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (c) => SafeArea(
@@ -94,13 +94,13 @@ class _AdminAccountState extends State<AdminAccount> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('ترقية أستاذ إلى مدير', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
-            const Text(
+             Text(
               'يصبح قادرا على قبول الأساتذة، حجب الحسابات وكتابة الإعلانات. لا رجوع عن هذا من التطبيق.',
               style: TextStyle(fontSize: 12.5, color: AdminColors.muted, height: 1.5),
             ),
             const SizedBox(height: 14),
             if (candidates.isEmpty)
-              const Padding(
+               Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
                 child: Text('لا يوجد أستاذ مقبول يمكن ترقيته.', style: TextStyle(fontSize: 13, color: AdminColors.muted)),
               )
@@ -128,7 +128,7 @@ class _AdminAccountState extends State<AdminAccount> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       textDirection: TextDirection.ltr,
-                                      style: const TextStyle(fontSize: 11.5, color: AdminColors.muted)),
+                                     style:  TextStyle(fontSize: 11.5, color: AdminColors.muted)),
                               ]),
                             ),
                             const SizedBox(width: 8),
@@ -196,10 +196,10 @@ class _AdminAccountState extends State<AdminAccount> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(widget.account.name.isEmpty ? 'مدير' : widget.account.name,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AdminColors.text)),
+                           style:  TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AdminColors.text)),
                         const SizedBox(height: 3),
                         Text(widget.account.role == 'admin' ? 'مدير المنصة' : widget.account.role,
-                            style: const TextStyle(fontSize: 12.5, color: AdminColors.muted)),
+                           style:  TextStyle(fontSize: 12.5, color: AdminColors.muted)),
                       ]),
                     ),
                     AdminChip.active('مدير'),
@@ -236,14 +236,14 @@ class _AdminAccountState extends State<AdminAccount> {
                             child: Text(r.name.isEmpty ? r.uid : r.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AdminColors.text)),
+                               style:  TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AdminColors.text)),
                           ),
                           if (r.uid == widget.store.uid)
                             AdminChip(label: 'أنت', bg: AdminColors.tealBg, fg: AdminColors.primary),
                         ]),
                       ),
                     if (managers.isEmpty)
-                      const Text('لا توجد قائمة مديرين محمّلة.', style: TextStyle(fontSize: 12.5, color: AdminColors.muted)),
+                      Text('لا توجد قائمة مديرين محمّلة.', style: TextStyle(fontSize: 12.5, color: AdminColors.muted)),
                     const SizedBox(height: 6),
                     AdminOutlineButton(label: 'ترقية أستاذ إلى مدير', icon: Icons.person_add_alt, onPressed: _promoteSheet),
                   ]),
@@ -297,7 +297,7 @@ class _PwFieldState extends State<_PwField> {
           child: TextField(
             controller: widget.controller,
             obscureText: hidden,
-            style: const TextStyle(fontSize: 13.5, color: AdminColors.text),
+           style:  TextStyle(fontSize: 13.5, color: AdminColors.text),
             decoration: InputDecoration(
               hintText: widget.hint,
               hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13.5),
@@ -322,8 +322,8 @@ class _PwFieldState extends State<_PwField> {
 Widget _kv(String k, String v) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(children: [
-        Text(k, style: const TextStyle(fontSize: 13, color: AdminColors.muted)),
+       Text(k, style:  TextStyle(fontSize: 13, color: AdminColors.muted)),
         const Spacer(),
-        Text(v, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AdminColors.text)),
+       Text(v, style:  TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AdminColors.text)),
       ]),
     );

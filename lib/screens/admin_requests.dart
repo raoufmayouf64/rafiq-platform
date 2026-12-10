@@ -61,7 +61,7 @@ class _AdminRequestsState extends State<AdminRequests> {
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
-          TextButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: const Text('رفض', style: TextStyle(color: AdminColors.red))),
+         TextButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child:  Text('رفض', style: TextStyle(color: AdminColors.red))),
         ],
       ),
     );

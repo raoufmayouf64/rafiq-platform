@@ -434,7 +434,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       Row(children: [
         Expanded(child: Kpi(label: 'نسبة حضورك', value: rate == null ? '—' : '${(rate * 100).round()}%', icon: Icons.fact_check_outlined)),
         const SizedBox(width: 10),
-        Expanded(child: Kpi(label: 'المعدل /20', value: Calc.fmt(avg), icon: Icons.grade_outlined)),
+        Expanded(child: Kpi(label: 'المعدل من 20', value: Calc.fmt(avg), icon: Icons.grade_outlined)),
       ]),
       const SizedBox(height: 8),
       if (r['researchInfo'] != null)

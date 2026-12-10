@@ -90,7 +90,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           keyboardType: ltr ? TextInputType.emailAddress : TextInputType.text,
           textDirection: ltr ? TextDirection.ltr : null,
           textAlign: ltr ? TextAlign.left : TextAlign.start,
-          style: const TextStyle(fontSize: 14, color: AdminColors.text),
+         style:  TextStyle(fontSize: 14, color: AdminColors.text),
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13.5),
@@ -146,10 +146,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             child: AdminCard(
               padding: const EdgeInsets.all(18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Text('تسجيل الدخول',
+                 Text('تسجيل الدخول',
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AdminColors.text)),
                 const SizedBox(height: 4),
-                const Text('ببريد المدير وكلمة السر',
+                 Text('ببريد المدير وكلمة السر',
                     style: TextStyle(fontSize: 12.5, color: AdminColors.muted)),
                 const SizedBox(height: 16),
                 _field(email, 'البريد الإلكتروني', ltr: true),
@@ -157,12 +157,12 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 if (error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4, bottom: 6),
-                    child: Text(error!, style: const TextStyle(color: AdminColors.red, fontSize: 12.5)),
+                   child: Text(error!, style:  TextStyle(color: AdminColors.red, fontSize: 12.5)),
                   ),
                 if (info != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4, bottom: 6),
-                    child: Text(info!, style: const TextStyle(color: AdminColors.green, fontSize: 12.5)),
+                   child: Text(info!, style:  TextStyle(color: AdminColors.green, fontSize: 12.5)),
                   ),
                 const SizedBox(height: 8),
                 AdminPrimaryButton(label: busy ? '...' : 'دخول', icon: Icons.login, onPressed: busy ? null : _submit),
@@ -176,7 +176,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
             child: Column(children: [
-              const Text('حساب الأستاذ والطالب في تطبيق «الرفيق».',
+               Text('حساب الأستاذ والطالب في تطبيق «الرفيق».',
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: AdminColors.muted)),
               const SizedBox(height: 8),
               Text('الإصدار $kVersionName',

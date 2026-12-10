@@ -123,7 +123,7 @@ class _AdminTeachersState extends State<AdminTeachers> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: shown.isEmpty
-                  ? const AdminCard(
+                  ?  AdminCard(
                       child: Row(children: [
                         Icon(Icons.person_off_outlined, color: AdminColors.muted, size: 20),
                         SizedBox(width: 8),
@@ -216,17 +216,17 @@ class _AccountCard extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(row.name.isEmpty ? row.uid : row.name,
-                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: AdminColors.text)),
+                 style:  TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: AdminColors.text)),
               const SizedBox(height: 3),
               Text(sub,
                   textDirection: row.email.isEmpty ? null : TextDirection.ltr,
                   textAlign: row.email.isEmpty ? TextAlign.start : TextAlign.right,
-                  style: const TextStyle(fontSize: 12.5, color: AdminColors.muted)),
+                 style:  TextStyle(fontSize: 12.5, color: AdminColors.muted)),
               if (row.email.isNotEmpty && row.isTeacher)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
                   child: Text('$modules مقاييس · $students طالب',
-                      style: const TextStyle(fontSize: 12, color: AdminColors.muted)),
+                     style:  TextStyle(fontSize: 12, color: AdminColors.muted)),
                 ),
             ]),
           ),
@@ -279,7 +279,7 @@ Future<void> showAccountSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: Colors.white,
+    backgroundColor: AdminColors.surface,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (c) => SafeArea(
@@ -295,7 +295,7 @@ Future<void> showAccountSheet(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(row.name.isEmpty ? row.uid : row.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                 if (row.email.isNotEmpty)
-                  Text(row.email, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 12.5, color: AdminColors.muted)),
+                 Text(row.email, textDirection: TextDirection.ltr, style:  TextStyle(fontSize: 12.5, color: AdminColors.muted)),
               ]),
             ),
           ]),
@@ -307,26 +307,26 @@ Future<void> showAccountSheet(
           if (row.isTeacher) _kv('الطلبة', '$students'),
           if (row.isTeacher && owned.isNotEmpty) ...[
             const SizedBox(height: 4),
-            const Text('مقاييسه:', style: TextStyle(fontSize: 12.5, color: AdminColors.muted)),
+            Text('مقاييسه:', style: TextStyle(fontSize: 12.5, color: AdminColors.muted)),
             const SizedBox(height: 6),
             for (final m in owned.take(6))
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Row(children: [
-                  const Icon(Icons.menu_book_outlined, size: 14, color: AdminColors.muted),
+                  Icon(Icons.menu_book_outlined, size: 14, color: AdminColors.muted),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       [m.module, m.specialty, m.year].where((e) => e.isNotEmpty).join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12.5, color: AdminColors.text),
+                     style:  TextStyle(fontSize: 12.5, color: AdminColors.text),
                     ),
                   ),
                 ]),
               ),
             if (owned.length > 6)
-              Text('و${owned.length - 6} أخرى', style: const TextStyle(fontSize: 12, color: AdminColors.muted)),
+             Text('و${owned.length - 6} أخرى', style:  TextStyle(fontSize: 12, color: AdminColors.muted)),
           ],
           if (row.isStudent) ...[
             _kv('رقم التسجيل', row.regNo.isEmpty ? '—' : row.regNo),
@@ -406,8 +406,8 @@ Future<void> showAccountSheet(
 Widget _kv(String k, String v) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(children: [
-        Text(k, style: const TextStyle(fontSize: 13, color: AdminColors.muted)),
+       Text(k, style:  TextStyle(fontSize: 13, color: AdminColors.muted)),
         const Spacer(),
-        Text(v, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AdminColors.text)),
+       Text(v, style:  TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AdminColors.text)),
       ]),
     );

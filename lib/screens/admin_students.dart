@@ -102,7 +102,7 @@ class _AdminStudentsState extends State<AdminStudents> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: shown.isEmpty
-                  ? const AdminCard(
+                  ?  AdminCard(
                       child: Row(children: [
                         Icon(Icons.school_outlined, color: AdminColors.muted, size: 20),
                         SizedBox(width: 8),
@@ -155,14 +155,14 @@ class _StudentCard extends StatelessWidget {
               Text(row.name.isEmpty ? row.uid : row.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: AdminColors.text)),
+                 style:  TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: AdminColors.text)),
               if (row.regNo.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
                   child: Text(row.regNo,
                       textDirection: TextDirection.ltr,
                       textAlign: TextAlign.right,
-                      style: const TextStyle(fontSize: 12.5, color: AdminColors.muted)),
+                     style:  TextStyle(fontSize: 12.5, color: AdminColors.muted)),
                 ),
               if (where.isNotEmpty)
                 Padding(
@@ -170,7 +170,7 @@ class _StudentCard extends StatelessWidget {
                   child: Text(where,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: AdminColors.muted)),
+                     style:  TextStyle(fontSize: 12, color: AdminColors.muted)),
                 ),
             ]),
           ),
@@ -205,7 +205,7 @@ Future<void> showStudentSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: Colors.white,
+    backgroundColor: AdminColors.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (c) => SafeArea(
       child: ConstrainedBox(
@@ -220,7 +220,7 @@ Future<void> showStudentSheet(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(row.name.isEmpty ? row.uid : row.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                 if (row.regNo.isNotEmpty)
-                  Text(row.regNo, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 12.5, color: AdminColors.muted)),
+                 Text(row.regNo, textDirection: TextDirection.ltr, style:  TextStyle(fontSize: 12.5, color: AdminColors.muted)),
               ]),
             ),
             row.suspended ? AdminChip.stopped() : AdminChip.active(),
@@ -275,14 +275,14 @@ Future<void> showStudentSheet(
 Widget _kv(String k, String v) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(children: [
-        Text(k, style: const TextStyle(fontSize: 13, color: AdminColors.muted)),
+       Text(k, style:  TextStyle(fontSize: 13, color: AdminColors.muted)),
         const Spacer(),
         Flexible(
           child: Text(v,
               textAlign: TextAlign.left,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AdminColors.text)),
+             style:  TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AdminColors.text)),
         ),
       ]),
     );

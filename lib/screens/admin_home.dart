@@ -129,7 +129,7 @@ class _AdminHomeState extends State<AdminHome> {
                           ),
                         ]),
                       ),
-                      const Icon(Icons.chevron_left, color: AdminColors.muted),
+                      Icon(Icons.chevron_left, color: AdminColors.muted),
                     ]),
                   ),
                 ),
@@ -168,14 +168,14 @@ class _AdminHomeState extends State<AdminHome> {
                     ),
                   ]),
                 ),
-                const SizedBox(height: 22),
+                 SizedBox(height: 22),
                 AdminSection(
                   title: 'بانتظار موافقتك',
                   badge: pending.isEmpty ? null : '${pending.length}',
                 ),
                 if (pending.isEmpty)
                   AdminCard(
-                    child: Row(children: const [
+                    child: Row(children:  [
                       Icon(Icons.check_circle_outline, color: AdminColors.green, size: 20),
                       SizedBox(width: 8),
                       Expanded(child: Text('لا يوجد أستاذ في الانتظار.', style: TextStyle(fontSize: 13, color: AdminColors.muted))),
@@ -195,14 +195,14 @@ class _AdminHomeState extends State<AdminHome> {
                         },
                       ),
                     ),
-                const SizedBox(height: 10),
+                 SizedBox(height: 10),
                 AdminSection(
                   title: 'إعلانات المنصة',
                   badge: notices.isEmpty ? null : '${notices.length} منشور',
                 ),
                 if (notices.isEmpty)
                   AdminCard(
-                    child: Row(children: const [
+                    child: Row(children:  [
                       Icon(Icons.notifications_none, color: AdminColors.muted, size: 20),
                       SizedBox(width: 8),
                       Expanded(child: Text('لا توجد إعلانات بعد.', style: TextStyle(fontSize: 13, color: AdminColors.muted))),
@@ -251,7 +251,7 @@ class _Quick extends StatelessWidget {
           child: Icon(icon, color: AdminColors.primary, size: 21),
         ),
         const SizedBox(height: 7),
-        Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AdminColors.text)),
+       Text(label, style:  TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AdminColors.text)),
       ]),
     );
   }
@@ -272,9 +272,9 @@ class _Stat extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AdminColors.text)),
+           Text(value, style:  TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AdminColors.text)),
             const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 12.5, color: AdminColors.muted)),
+           Text(label, style:  TextStyle(fontSize: 12.5, color: AdminColors.muted)),
           ]),
         ),
       ]),
@@ -299,14 +299,14 @@ class _PendingCard extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(teacher.name.isEmpty ? 'أستاذ' : teacher.name,
-                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: AdminColors.text)),
+                 style:  TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: AdminColors.text)),
               if (teacher.email.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
                   child: Text(teacher.email,
                       textDirection: TextDirection.ltr,
                       textAlign: TextAlign.right,
-                      style: const TextStyle(fontSize: 12.5, color: AdminColors.muted)),
+                     style:  TextStyle(fontSize: 12.5, color: AdminColors.muted)),
                 ),
             ]),
           ),
@@ -338,8 +338,8 @@ class NoticeCard extends StatelessWidget {
           width: 42,
           height: 42,
           alignment: Alignment.center,
-          decoration: const BoxDecoration(color: AdminColors.lavender, shape: BoxShape.circle),
-          child: const Icon(Icons.notifications_none, color: AdminColors.indigo, size: 20),
+         decoration:  BoxDecoration(color: AdminColors.lavender, shape: BoxShape.circle),
+         child:  Icon(Icons.notifications_none, color: AdminColors.indigo, size: 20),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -347,12 +347,12 @@ class NoticeCard extends StatelessWidget {
             Text(notice.title.isEmpty ? notice.text : notice.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AdminColors.text)),
+               style:  TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AdminColors.text)),
             const SizedBox(height: 3),
             Text(notice.title.isEmpty ? sub : notice.text,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, color: AdminColors.muted)),
+               style:  TextStyle(fontSize: 12.5, color: AdminColors.muted)),
             if (notice.title.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 3),

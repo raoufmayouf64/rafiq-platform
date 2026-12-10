@@ -19,6 +19,11 @@ import 'update_check.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: firebaseOptionsAdmin);
+  // The manager's app follows the same light/dark choice as the rest of the
+  // platform, so a jury member who switches the phone to dark does not get a
+  // white app in the middle of the demo.
+  await loadDarkMode();
+  darkMode.addListener(() => WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll()));
   // Its own build pointer, so the two apps update apart.
   updateFetcher = () async {
     final d = await FirebaseFirestore.instance.collection('app').doc('latestAdmin').get();

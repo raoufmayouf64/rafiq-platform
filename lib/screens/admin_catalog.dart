@@ -112,7 +112,7 @@ class _AdminCatalogState extends State<AdminCatalog> {
   void _rowSheet(String value) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AdminColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (c) => SafeArea(
         child: Padding(
@@ -173,12 +173,12 @@ class _AdminCatalogState extends State<AdminCatalog> {
                     : values.isEmpty
                         ? Padding(
                             padding: const EdgeInsets.symmetric(vertical: 18),
-                            child: Text('لا توجد $_unit مضافة بعد.', style: const TextStyle(fontSize: 13, color: AdminColors.muted)),
+                           child: Text('لا توجد $_unit مضافة بعد.', style:  TextStyle(fontSize: 13, color: AdminColors.muted)),
                           )
                         : Column(
                             children: [
                               for (var i = 0; i < values.length; i++) ...[
-                                if (i > 0) const Divider(height: 1, color: AdminColors.line),
+                               if (i > 0)  Divider(height: 1, color: AdminColors.line),
                                 _row(values[i]),
                               ],
                             ],

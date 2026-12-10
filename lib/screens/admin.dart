@@ -31,7 +31,7 @@ class _AdminShellState extends State<AdminShell> {
   Future<void> _signOutSheet() async {
     final out = await showModalBottomSheet<Object>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AdminColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (c) => SafeArea(
         child: Padding(
@@ -39,7 +39,7 @@ class _AdminShellState extends State<AdminShell> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(widget.account.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            const Text('مدير المنصة', style: TextStyle(fontSize: 12.5, color: AdminColors.muted)),
+            Text('مدير المنصة', style: TextStyle(fontSize: 12.5, color: AdminColors.muted)),
             const SizedBox(height: 16),
             AdminQuietButton(label: 'حسابي', icon: Icons.person_outline, onPressed: () => Navigator.of(c).pop('account')),
             const SizedBox(height: 10),
@@ -73,7 +73,7 @@ class _AdminShellState extends State<AdminShell> {
         selectedIndex: index,
         onDestinationSelected: _go,
         height: 66,
-        backgroundColor: Colors.white,
+        backgroundColor: AdminColors.surface,
         surfaceTintColor: Colors.transparent,
         indicatorColor: AdminColors.primary.withValues(alpha: 0.12),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,

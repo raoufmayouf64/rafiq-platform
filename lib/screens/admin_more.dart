@@ -141,11 +141,11 @@ class _AdminReportsState extends State<AdminReports> {
                   const SizedBox(height: 12),
                   _Breakdown(title: 'الطلبة حسب السنة', data: byYear, empty: 'لا يوجد طالب مسجل بعد.'),
                   const SizedBox(height: 22),
-                  const Text('المقاييس المنشورة',
+                   Text('المقاييس المنشورة',
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AdminColors.text)),
                   const SizedBox(height: 10),
                   if (rows.isEmpty)
-                    const AdminCard(
+                     AdminCard(
                       child: Row(children: [
                         Icon(Icons.bar_chart_outlined, color: AdminColors.muted, size: 20),
                         SizedBox(width: 8),
@@ -161,14 +161,14 @@ class _AdminReportsState extends State<AdminReports> {
                           Text(r.module.isEmpty ? 'مقياس بدون اسم' : r.module,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AdminColors.text)),
+                             style:  TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AdminColors.text)),
                           if ([r.specialty, r.year].any((e) => e.isNotEmpty))
                             Padding(
                               padding: const EdgeInsets.only(top: 3),
                               child: Text([r.specialty, r.year].where((e) => e.isNotEmpty).join(' · '),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12, color: AdminColors.muted)),
+                                 style:  TextStyle(fontSize: 12, color: AdminColors.muted)),
                             ),
                           const SizedBox(height: 12),
                           Row(children: [
@@ -194,7 +194,7 @@ class _AdminReportsState extends State<AdminReports> {
                   onPressed: busy ? null : _export,
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                 Text(
                   'الملف يحمل المقاييس ومعدلاتها؛ كشف نقاط كل طالب يبقى في تطبيق الأستاذ.',
                   style: TextStyle(fontSize: 12, color: AdminColors.muted, height: 1.5),
                 ),
@@ -220,10 +220,10 @@ class _Breakdown extends StatelessWidget {
     final max = entries.isEmpty ? 1 : entries.first.value;
     return AdminCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: AdminColors.text)),
+       Text(title, style:  TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: AdminColors.text)),
         const SizedBox(height: 10),
         if (entries.isEmpty)
-          Text(empty, style: const TextStyle(fontSize: 12.5, color: AdminColors.muted))
+         Text(empty, style:  TextStyle(fontSize: 12.5, color: AdminColors.muted))
         else
           for (final e in entries)
             Padding(
@@ -234,10 +234,10 @@ class _Breakdown extends StatelessWidget {
                     child: Text(e.key,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12.5, color: AdminColors.text)),
+                       style:  TextStyle(fontSize: 12.5, color: AdminColors.text)),
                   ),
                   Text('${e.value}',
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AdminColors.text)),
+                     style:  TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AdminColors.text)),
                 ]),
                 const SizedBox(height: 5),
                 ClipRRect(
@@ -263,9 +263,9 @@ class _Mini extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AdminColors.text)),
+     Text(value, style:  TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AdminColors.text)),
       const SizedBox(height: 2),
-      Text(label, style: const TextStyle(fontSize: 11.5, color: AdminColors.muted)),
+     Text(label, style:  TextStyle(fontSize: 11.5, color: AdminColors.muted)),
     ]);
   }
 }
@@ -330,7 +330,7 @@ class _AdminActivityState extends State<AdminActivity> {
                   if (loading)
                     const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: CircularProgressIndicator()))
                   else if (rows.isEmpty)
-                    const AdminCard(
+                     AdminCard(
                       child: Row(children: [
                         Icon(Icons.history, color: AdminColors.muted, size: 20),
                         SizedBox(width: 8),
@@ -348,14 +348,14 @@ class _AdminActivityState extends State<AdminActivity> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(a.label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AdminColors.text)),
+                               Text(a.label, style:  TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AdminColors.text)),
                                 if (a.target.isNotEmpty || a.detail.isNotEmpty)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 2),
                                     child: Text([a.target, a.detail].where((e) => e.isNotEmpty).join(' · '),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 12, color: AdminColors.muted)),
+                                       style:  TextStyle(fontSize: 12, color: AdminColors.muted)),
                                   ),
                               ]),
                             ),
@@ -452,7 +452,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                 AdminCard(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Row(children: [
-                      const Expanded(
+                       Expanded(
                         child: Text('التسجيل مفتوح للحسابات الجديدة',
                             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AdminColors.text)),
                       ),
@@ -462,7 +462,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                         onChanged: loading ? null : (v) => setState(() => open = v),
                       ),
                     ]),
-                    const Text(
+                     Text(
                       'عند إغلاقه لا يستطيع أي طالب أو أستاذ إنشاء حساب جديد؛ الحسابات القائمة تعمل كالمعتاد. المنع مطبّق في قواعد قاعدة البيانات، لا في التطبيق فقط.',
                       style: TextStyle(fontSize: 12, color: AdminColors.muted, height: 1.5),
                     ),
@@ -474,7 +474,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     AdminField(controller: _year, hint: 'مثال: 2026/2027', maxLength: 20),
                     const SizedBox(height: 10),
-                    const Text('تظهر في لوحة القيادة. لا تغيّر أي بيانات.',
+                     Text('تظهر في لوحة القيادة. لا تغيّر أي بيانات.',
                         style: TextStyle(fontSize: 12, color: AdminColors.muted)),
                   ]),
                 ),
@@ -501,8 +501,8 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
 Widget _kv(String k, String v) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(children: [
-        Text(k, style: const TextStyle(fontSize: 13, color: AdminColors.muted)),
+       Text(k, style:  TextStyle(fontSize: 13, color: AdminColors.muted)),
         const Spacer(),
-        Text(v, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AdminColors.text)),
+       Text(v, style:  TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AdminColors.text)),
       ]),
     );

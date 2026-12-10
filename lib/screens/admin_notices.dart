@@ -72,7 +72,7 @@ class _AdminNoticesState extends State<AdminNotices> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: notices.isEmpty
-                  ? const AdminCard(
+                  ?  AdminCard(
                       child: Row(children: [
                         Icon(Icons.notifications_none, color: AdminColors.muted, size: 20),
                         SizedBox(width: 8),
