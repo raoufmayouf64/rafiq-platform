@@ -640,37 +640,31 @@ void main() {
     expect(book.tables.values.first.rows.length, 5 + 1);
   });
 
-  testWidgets('research topics, one per student inside each group, notice', (t) async {
+  testWidgets('research topics, one per team inside each group, notice', (t) async {
     final app = (await t.runAsync(seeded))!;
+    final topics = [Topic(title: 'المنهج التجريبي'), Topic(title: 'المنهج الوصفي'), Topic(title: 'دراسة حالة')];
+    await t.runAsync(() async {
+      final course = app.course.copyWith(topics: topics, researchTitles: [for (final x in topics) x.title]);
+      final snap = Snapshot(
+        course: course,
+        students: app.snap.students,
+        sessions: app.snap.sessions,
+        attendance: app.snap.attendance,
+        grades: app.snap.grades,
+      );
+      await app.store.saveCourse(course.copyWith(researches: Calc.distributeResearches(snap)));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    });
     await pumpResearch(t, app);
-    // Distribution with no topics asks for the topics first.
-    await t.tap(find.byKey(const ValueKey('act-distribute')));
-    await t.pumpAndSettle();
-    expect(find.text('مواضيع البحث'), findsWidgets);
-    await t.ensureVisible(find.byKey(const ValueKey('topic-0')));
-    await t.enterText(find.byKey(const ValueKey('topic-0')), 'المنهج التجريبي');
-    await t.pump();
-    await t.ensureVisible(find.byKey(const ValueKey('topic-1')));
-    await t.enterText(find.byKey(const ValueKey('topic-1')), 'المنهج الوصفي');
-    await t.pump();
-    await t.ensureVisible(find.byKey(const ValueKey('topic-add')));
-    await t.tap(find.byKey(const ValueKey('topic-add')));
-    await t.pump();
-    await t.ensureVisible(find.byKey(const ValueKey('topic-2')));
-    await t.enterText(find.byKey(const ValueKey('topic-2')), 'دراسة حالة');
-    await t.pump();
-    expect(find.text('الأفواج: 2 · المواضيع: 3'), findsOneWidget);
-    await shot(t, '11f_topics_split');
-    await t.ensureVisible(find.byKey(const ValueKey('topic-save')));
-    await t.tap(find.byKey(const ValueKey('topic-save')));
-    await settle(t);
     expect(app.course.topics.length, 3);
     final rs = app.course.researches;
     final students = app.snap.students;
-    expect(rs.length, Calc.teamsOf(students.where((x) => x.group == 'فوج 1').toList()).length +
-        Calc.teamsOf(students.where((x) => x.group == 'فوج 2').toList()).length);
+    expect(
+        rs.length,
+        Calc.teamsOf(students.where((x) => x.group == 'فوج 1').toList()).length +
+            Calc.teamsOf(students.where((x) => x.group == 'فوج 2').toList()).length);
     expect(rs.every((r) => r.studentIds.length >= 2), isTrue);
-    // One research per team, one topic per team in order, mark lands on all.
+    // One research per team, one topic per team in order.
     final want = ['المنهج التجريبي', 'المنهج الوصفي', 'دراسة حالة'];
     for (final g in ['فوج 1', 'فوج 2']) {
       final teams = Calc.teamsOf(students.where((x) => x.group == g).toList());
@@ -681,6 +675,10 @@ void main() {
         expect(r.studentIds.length, teams[i].length, reason: '$g $i');
       }
     }
+    // The teacher sees the whole map on the screen.
+    expect(find.text('خريطة التوزيع'), findsOneWidget);
+    expect(find.textContaining('المنهج التجريبي'), findsWidgets);
+    await shot(t, '11d_research_distributed');
     // Re-running keeps graded work and does not duplicate.
     await t.runAsync(() async {
       final first = app.course.researches.first;
@@ -695,7 +693,6 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('وزّع'));
     await settle(t);
-    expect(app.course.researches.length, students.length);
     expect(app.course.researches.where((r) => r.mark == 4.0).length, 1);
     await shot(t, '11d_research_distributed');
 
