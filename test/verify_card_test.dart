@@ -50,7 +50,7 @@ void main() {
       stream: const Stream.empty(),
     )));
     await t.pump();
-    expect(find.text('تحقق من هويتك'), findsOneWidget);
+    expect(find.text('إثبات الهوية'), findsOneWidget);
     expect(find.text('عبد رؤوف معيوف'), findsOneWidget);
     expect(find.text('علوم انسانية واجتماعية'), findsOneWidget);
     expect(find.text('تصوير البطاقة'), findsOneWidget);
@@ -73,9 +73,9 @@ void main() {
     await t.tap(find.text('تصوير البطاقة'));
     await t.pump();
     await t.pump();
-    expect(find.text('إرسال إلى الأستاذ'), findsOneWidget);
+    expect(find.text('إرسال إلى الإدارة'), findsOneWidget);
     expect(find.textContaining('ك.ب'), findsOneWidget);
-    await t.tap(find.text('إرسال إلى الأستاذ'));
+    await t.tap(find.text('إرسال إلى الإدارة'));
     await t.pump();
     await t.pump();
     expect(sent, isNotNull);
@@ -96,7 +96,7 @@ void main() {
     await t.pump();
     await t.pump();
     expect(find.text('تصوير البطاقة'), findsOneWidget);
-    expect(find.text('إرسال إلى الأستاذ'), findsNothing);
+    expect(find.text('إرسال إلى الإدارة'), findsNothing);
   });
 
   testWidgets('an unreadable file shows a message', (t) async {
@@ -125,7 +125,7 @@ void main() {
     )));
     await t.pump();
     await t.pump();
-    expect(find.text('طلبك قيد المراجعة'), findsOneWidget);
+    expect(find.text('حسابك بانتظار التوثيق'), findsOneWidget);
     expect(find.text('تصوير البطاقة'), findsNothing);
   });
 
