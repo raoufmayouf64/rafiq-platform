@@ -1,0 +1,51 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:rafiq_app/auth_service.dart';
+import 'package:rafiq_app/models.dart';
+import 'package:rafiq_app/screens/more.dart';
+import 'package:rafiq_app/screens/portal.dart';
+import 'package:rafiq_app/store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'screens_test.dart' show host, shot, loadFonts, seeded;
+
+class _S extends PortalSource {
+  PortalData? d;
+  @override
+  Future<PortalData?> fetch(String code, String regNo) async => d;
+  @override
+  Future<List<ModuleCard>> cards(Account a) async => [
+        ModuleCard(const CatalogEntry(id: '1', module: 'مدخل الى علم المكتبات', specialty: 'علوم انسانية واجتماعية', year: 'ليسانس 1', groups: ['01'], code: 'c1'),
+            CardState.approved, matched: true, prof: 'أستاذ محاضر محمد بن علي'),
+      ];
+}
+
+void main() {
+  testWidgets('prof preview', (t) async {
+    t.view.physicalSize = const Size(1080, 2200);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await t.runAsync(loadFonts);
+    const a = Account(role: 'student', first: 'عبد رؤوف', last: '', bac: '202335614219', specialty: 'علوم انسانية واجتماعية', year: 'ليسانس 1', group: '01');
+    await t.pumpWidget(host(StudentHome(source: _S(), account: a)));
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(const Duration(milliseconds: 600));
+    await shot(t, 'p1_card');
+
+    final app = (await t.runAsync(seeded))!;
+    await t.runAsync(() => app.store.saveCourse(app.course.copyWith(profName: 'محمد بن علي', profTitle: 'أستاذ محاضر', profBio: 'أستاذ محاضر في علم المكتبات والتوثيق، مهتم بالمنهجية والبحث العلمي.')));
+    final rec = portalRecord(app.snap, app.snap.students[0]);
+    final s = _S()..d = PortalData(course: 'مدخل الى علم المكتبات', announcements: const [], record: rec);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(host(StudentPortalScreen(source: s, regNo: app.snap.students[0].regNo, code: 'c1')));
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(const Duration(milliseconds: 600));
+    await shot(t, 'p2_portal');
+
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const CourseEditor())));
+    await t.pump(const Duration(milliseconds: 600));
+    await shot(t, 'p3_editor');
+  });
+}

@@ -325,13 +325,13 @@ test('card: a student files his own photo, with his own identity only', async ()
   await assertFails(setDoc(doc(s, 'verifications/nv1'), CARD({ img: 'B'.repeat(200) })));
 });
 
-test('card: the platform decides, teachers and students cannot', async () => {
+test('card: only the student and the admin read it, and only the admin decides', async () => {
   const s = S('nv1');
   await assertFails(getDoc(doc(S('nv2'), 'verifications/nv1')));     // not his own, not a reviewer
   await assertFails(getDocs(collection(S('nv2'), 'verifications')));
   await assertSucceeds(getDoc(doc(s, 'verifications/nv1')));
-  await assertSucceeds(getDoc(doc(T('t1'), 'verifications/nv1')));   // a teacher still reads the queue
-  await assertSucceeds(getDocs(collection(T('t1'), 'verifications')));
+  await assertFails(getDoc(doc(T('t1'), 'verifications/nv1')));      // a card is the student's ID: no teacher reads it
+  await assertFails(getDocs(collection(T('t1'), 'verifications')));
   await assertSucceeds(getDoc(doc(A('adm1'), 'verifications/nv1')));
   await assertSucceeds(getDocs(collection(A('adm1'), 'verifications')));
 

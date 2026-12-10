@@ -271,12 +271,13 @@ service cloud.firestore {
           && request.resource.data.get('year', '') == acct(uid).year
           && request.resource.data.get('group', '') == acct(uid).group;
       }
-      allow get: if request.auth != null && (request.auth.uid == uid || isOwner(request.auth.uid) || isAdmin());
-      allow list: if request.auth != null && (isOwner(request.auth.uid) || isAdmin());
+      allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow list: if request.auth != null && isAdmin();
       allow create: if own() && okCard() && ownProfile();
       allow update: if own() && okCard() && ownProfile() && resource.data.status != 'pending';
       // The platform's decision: the verdict and its audit trail, and the photo
-      // is dropped either way. A teacher reads the queue and decides nothing.
+      // is dropped either way. A student's card is his ID: only he and the admin
+      // who reviews it can read it, so a teacher neither reads the queue nor decides.
       allow update: if isAdmin()
         && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reason', 'reviewedBy', 'reviewedAt', 'img'])
