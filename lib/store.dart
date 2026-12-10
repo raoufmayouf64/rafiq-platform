@@ -44,6 +44,10 @@ Map<String, dynamic>? _researchInfo(Snapshot s, String studentId) {
     'topics': [if (mine != null) {'t': mine.topic.title, 'd': mine.topic.desc}],
     'topicShared': mine?.sharedTeams ?? 0,
     'teamWith': [for (final st in (mine?.team ?? const <Student>[])) if (st.id != studentId) st.fullName],
+    // One file per team: the team's first member uploads it, the rest read it.
+    'uploadReg': mine == null ? '' : mine.team.first.regNo,
+    'uploadByName':
+        mine != null && mine.team.first.id != studentId ? mine.team.first.fullName : '',
     'notified': r.notified,
     'title': r.title,
     'due': r.due,

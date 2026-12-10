@@ -251,8 +251,16 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
     } catch (_) {}
   }
 
+  /// The team's file lives under its first member's registration number, so
+  /// every member of the team reads the same one.
+  String? get _fileReg {
+    final info = data?.record['researchInfo'];
+    final owner = info is Map ? (info['uploadReg'] ?? '').toString().trim() : '';
+    return owner.isNotEmpty ? owner : widget.regNo;
+  }
+
   Future<void> _loadSubmission() async {
-    final c = widget.code, r = widget.regNo;
+    final c = widget.code, r = _fileReg;
     if (c == null || r == null) return;
     try {
       final sb = await widget.source.submission(c, r);
@@ -261,7 +269,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
   }
 
   Future<void> _pick() async {
-    final c = widget.code, r = widget.regNo;
+    final c = widget.code, r = _fileReg;
     if (c == null || r == null) return;
     final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['pdf']);
     if (f == null || f.path == null || !mounted) return;
@@ -426,6 +434,9 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         StudentResearchCard(
           info: Map<String, dynamic>.from(r['researchInfo'] as Map),
           submission: submission,
+          ownerName: (r['researchInfo'] is Map
+              ? ((r['researchInfo'] as Map)['uploadByName'] ?? '').toString()
+              : ''),
           uploading: uploading,
           onPick: widget.code == null ? null : _pick,
         ),
@@ -954,9 +965,14 @@ class StudentResearchCard extends StatelessWidget {
   final Map<String, dynamic> info;
   final Submission? submission;
   final bool uploading;
+
+  /// Set when a team mate owns the file: his name, so the screen says whose
+  /// upload this is instead of offering a second one.
+  final String ownerName;
   final VoidCallback? onPick;
   final DateTime? today;
-  const StudentResearchCard({super.key, required this.info, this.submission, this.uploading = false, this.onPick, this.today});
+  const StudentResearchCard(
+      {super.key, required this.info, this.submission, this.uploading = false, this.onPick, this.today, this.ownerName = ''});
 
   Widget _chip(String t, Color c) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -1095,6 +1111,20 @@ class StudentResearchCard extends StatelessWidget {
           )
         else ...[
           const SizedBox(height: 10),
+          if (ownerName.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(12)),
+              child: Row(children: [
+                Icon(Icons.groups_outlined, size: 16, color: AppColors.muted),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text('ملف الفريق يرفعه $ownerName. علامة البحث تُحتسب لكما معاً.',
+                      style: TextStyle(fontSize: 11.5, color: AppColors.muted, height: 1.4)),
+                ),
+              ]),
+            )
+          else
           FilledButton.icon(
             key: const ValueKey('upload-pdf'),
             onPressed: canChange ? onPick : null,
