@@ -135,6 +135,21 @@ service cloud.firestore {
                 && short(request.resource.data.get('group', ''), 40)
                 && short(request.resource.data.get('tid', ''), 64)
                 && request.resource.data.get('gk', '') is string && request.resource.data.get('gk', '').size() >= 1));
+      // A teacher accepts himself, once, when his own mailbox proves it: the token
+      // carries a verified address that ends in .dz, the profile is a teacher's, and the
+      // only thing that moves is approved false -> true. Nothing else may change in that
+      // update, so the profile stays exactly as it was written at sign-up, and no audit
+      // field is touched: an admin's approval trail stays the admin's.
+      allow update: if request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.matches('.*[.]dz')
+        && resource.data.get('role', '') == 'teacher'
+        && resource.data.get('approved', true) == false
+        && request.resource.data.approved == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved'])
+        && live(uid);
+
       // The platform opens a student's account after deciding his card. Only an
       // admin, only a student target, only true, only once. Every other field
       // stays frozen.
@@ -503,6 +518,43 @@ service cloud.firestore {
           && request.resource.data.bytes <= 10485760
           && request.resource.data.at is int;
         allow delete: if portalOwner();
+
+        // The submitted PDF itself, kept in Firestore because this project has no
+        // Storage: base64 text in numbered parts, plus one 'meta' document that says how
+        // many parts there are and what the whole file hashes to. A reader trusts only a
+        // file whose meta exists, so a half-written upload never reads as a submission
+        // with a file. Only the student who owns this registration number writes; the
+        // module's teacher reads and may delete.
+        match /parts/{part} {
+          function ownsSubmission() {
+            return studentIn()
+              && acct(request.auth.uid).role == 'student'
+              && live(request.auth.uid)
+              && acct(request.auth.uid).bac == reg
+              && claimedBy(reg);
+          }
+          allow read: if request.auth != null && (portalOwner() || ownsSubmission());
+          allow write: if request.auth != null && (
+            (part == 'meta'
+              && ownsSubmission()
+              && request.resource.data.keys().hasOnly(['bytes', 'parts', 'sha256', 'name'])
+              && short(request.resource.data.get('name', ''), 120)
+              && request.resource.data.bytes is int
+              && request.resource.data.bytes > 0
+              && request.resource.data.bytes <= 10485760
+              && request.resource.data.parts is int
+              && request.resource.data.parts >= 1
+              && request.resource.data.parts <= 20
+              && request.resource.data.sha256 is string
+              && request.resource.data.sha256.size() == 64)
+            || (part.matches('^[0-9]{4}$')
+              && ownsSubmission()
+              && request.resource.data.keys().hasOnly(['d'])
+              && request.resource.data.d is string
+              && request.resource.data.d.size() > 0
+              && request.resource.data.d.size() <= 700000));
+          allow delete: if request.auth != null && (portalOwner() || ownsSubmission());
+        }
       }
 
       // Messages between an approved student and the module's teacher.
@@ -583,7 +635,13 @@ service cloud.firestore {
               && acct(request.auth.uid).role == 'student'
               && live(request.auth.uid)
               && memberOf()));
-        allow update, delete: if false;
+        // The author may delete his own message, and only his own: the check is the
+        // uid stored on the message against the caller's. The text stays final
+        // (no update), and no one may delete a message he did not write.
+        allow update: if false;
+        allow delete: if request.auth != null
+          && resource.data.uid == request.auth.uid
+          && (portalOwner() || memberOf());
       }
 
       // Attendance by code. While a session is open the teacher keeps the
