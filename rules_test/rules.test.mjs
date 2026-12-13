@@ -603,9 +603,12 @@ test('shared space: one thread per module, the teacher and that module students 
   await assertFails(getDocs(collection(S('stu2'), 'portals/code1/discussion')));
   await assertFails(setDoc(doc(S('stu2'), 'portals/code1/discussion/m3'), { from: 's', uid: 'stu2', name: 'b', text: 'x', at: 3 }));
   await assertFails(getDocs(collection(T('t2'), 'portals/code1/discussion')));
-  // a message is written once and never edited or removed
+  // a message is written once and never edited
   await assertFails(updateDoc(doc(T('t1'), 'portals/code1/discussion/m1'), { text: 'x' }));
-  await assertFails(deleteDoc(doc(T('t1'), 'portals/code1/discussion/m1')));
+  // the author may remove his own message, and nobody else may remove it
+  await assertFails(deleteDoc(doc(S('stu1'), 'portals/code1/discussion/m1')));
+  await assertFails(deleteDoc(doc(T('t2'), 'portals/code1/discussion/m1')));
+  await assertSucceeds(deleteDoc(doc(T('t1'), 'portals/code1/discussion/m1')));
 });
 
 test('matching: the same specialty typed two ways still finds the module', async () => {
