@@ -1,0 +1,35 @@
+name: Rules tests
+
+# Runs the Firestore rules test suite against the emulator.
+# One-off check for the self-claim change; delete this file when done.
+
+on:
+  push:
+    branches:
+      - candidate/1.6.9-29
+    paths:
+      - '.github/workflows/rules-test.yml'
+      - 'firestore.rules'
+      - 'rules_test/**'
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install firebase-tools and the rules test library
+        run: |
+          npm i -g firebase-tools
+          npm i --prefix rules_test @firebase/rules-unit-testing firebase
+      - name: Run the rules tests
+        run: npm test --prefix rules_test
