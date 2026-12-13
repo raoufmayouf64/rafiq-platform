@@ -489,33 +489,20 @@ service cloud.firestore {
           && acct(request.resource.data.uid).gk == get(/databases/$(database)/documents/portals/$(code)/records/$(reg)).data.get('gk', '-');
         allow update: if false;
         allow delete: if portalOwner();
-        // The student joins the module himself: the code is shared in class,
-        // and this is accepted for any live verified student who holds it, as
-        // long as the claim is filed under his own registration number and the
-        // code belongs to a published module. No roster record is required.
-        // Everything he can read afterwards is keyed by that number, so joining
-        // shows him nothing of another student. The teacher can still delete the
-        // claim and put him out.
-        // The caller's own uid is checked first, so a teacher writing a claim
-        // for a student never runs the student path's reads at all.
-        allow create: if request.auth != null
-          && request.resource.data.uid == request.auth.uid
-          && request.resource.data.keys().hasOnly(['uid', 'name'])
-          && studentIn()
-          && acct(request.auth.uid).get('verified', false) == true
-          && live(request.auth.uid)
-          && acct(request.auth.uid).bac == reg
-          && short(request.resource.data.get('name', ''), 120)
-          && publishedModule();
       }
 
       // The student's submitted research file (metadata only; the PDF itself
       // is in private storage behind a gatekeeper). Keyed by registration
       // number. Only the approved student holding that number writes it; only
       // the owning teacher lists or deletes.
+      // His own registration number, taken from his verified account. There is
+      // no claim any more: a student is in a module because his profile says so
+      // and the teacher's roster carries his number, never because he joined.
       function claimedBy(reg) {
-        return exists(/databases/$(database)/documents/portals/$(code)/claims/$(reg))
-          && get(/databases/$(database)/documents/portals/$(code)/claims/$(reg)).data.uid == request.auth.uid;
+        return request.auth != null
+          && exists(/databases/$(database)/documents/accounts/$(request.auth.uid))
+          && acct(request.auth.uid).get('bac', '-') == reg
+          && acct(request.auth.uid).get('verified', false) == true;
       }
 
       match /submissions/{reg} {
@@ -690,9 +677,7 @@ service cloud.firestore {
 
       match /records/{reg} {
         allow get: if request.auth != null
-          && (portalOwner()
-            || get(/databases/$(database)/documents/portals/$(code)/claims/$(reg)).data.uid == request.auth.uid
-            || isAdmin());
+          && (portalOwner() || claimedBy(reg) || isAdmin());
         allow list: if request.auth != null && isAdmin();
         allow write: if portalOwner();
       }
