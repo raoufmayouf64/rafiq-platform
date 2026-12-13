@@ -421,10 +421,10 @@ service cloud.firestore {
         // false and never an evaluation error.
         let byCode = /databases/$(database)/documents/catalog/$(code);
         let portal = /databases/$(database)/documents/portals/$(code);
-        return (exists(byCode) && get(byCode).data.code == code)
-          || (exists(portal)
-            && exists(/databases/$(database)/documents/catalog/$(get(portal).data.ownerUid))
-            && get(/databases/$(database)/documents/catalog/$(get(portal).data.ownerUid)).data.code == code);
+        let owner = get(portal).data.get('ownerUid', '-');
+        let byOwner = /databases/$(database)/documents/catalog/$(owner);
+        return (exists(byCode) && get(byCode).data.get('code', '') == code)
+          || (exists(portal) && exists(byOwner) && get(byOwner).data.get('code', '') == code);
       }
 
       // A student asks to join this module. The request carries no access:
