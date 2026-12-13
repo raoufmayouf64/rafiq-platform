@@ -253,7 +253,27 @@ class FirestorePortalSource extends PortalSource {
     // himself to the teacher's list checks that his claim is already stored,
     // and a batch never sees its own writes, so claim and row in one batch is
     // refused as a whole and only the claim survives.
-    await portal.collection('claims').doc(reg).set({'uid': user.uid, 'name': name});
+    // It is created only when it is missing: the rules forbid updating a claim,
+    // so a second attempt at the same registration must not write it again.
+    final claim = portal.collection('claims').doc(reg);
+    var haveClaim = false;
+    try {
+      final c = await claim.get();
+      haveClaim = c.exists;
+      final owner = (c.data()?['uid'] ?? '').toString();
+      if (haveClaim && owner.isNotEmpty && owner != user.uid) {
+        throw const JoinRowRefused('claim-taken');
+      }
+    } on FirebaseException {
+      haveClaim = false; // unreadable means nothing we can rely on
+    }
+    if (!haveClaim) {
+      try {
+        await claim.set({'uid': user.uid, 'name': name});
+      } on FirebaseException catch (e) {
+        if (e.code != 'already-exists') throw JoinRowRefused(e.code);
+      }
+    }
     // That rule also pins the group key to the one on his account, so take it
     // from there instead of recomputing it from the group typed today.
     var gk = (row['gk'] ?? '').toString();
