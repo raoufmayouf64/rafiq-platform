@@ -121,7 +121,7 @@ test('a verified student binds his own record himself, and only that one', async
   await assertFails(getDoc(doc(S('stu11'), 'portals/code1/records/r11')));                              // nothing yet
   await assertFails(setDoc(doc(S('stu12'), 'portals/code1/claims/r12'), { uid: 'stu12', name: 'a' }));  // card not attested
   await assertFails(setDoc(doc(S('stu11'), 'portals/code1/claims/r1'), { uid: 'stu11', name: 'a' }));    // his number is r11, not r1
-  await assertFails(setDoc(doc(S('stu5'), 'portals/code1/claims/r1'), { uid: 'stu5', name: 'a' }));      // his own profile fails the account checks, not the group
+  await assertSucceeds(setDoc(doc(S('stu5'), 'portals/code1/claims/r1'), { uid: 'stu5', name: 'a' }));   // the code alone admits him: the group no longer gates the claim
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r1'), { uid: 'stu3', name: 'a' }));      // someone else's uid
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a', x: 1 }));// extra field
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r9'), { uid: 'stu1', name: 'a' }));      // no such record
