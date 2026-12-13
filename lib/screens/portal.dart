@@ -319,16 +319,6 @@ class FirestorePortalSource extends PortalSource {
           child: Text('أنت داخل المقياس. نقاطك وحضورك يظهران هنا بعد أن يضيفك الأستاذ إلى قائمته.',
               style: TextStyle(color: AppColors.muted, fontSize: 13)),
         ),
-      // Straight inside the module: the code screen is the only step between
-      // him and the content. Coming back lands on his list, already refreshed.
-      await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => StudentPortalScreen(
-          source: widget.source,
-          regNo: a.bac,
-          code: c,
-        ),
-      ));
-      if (!mounted) return;
     final head = await db.collection('portals').doc(code.trim()).get();
     return PortalData(
       course: (head.data()?['courseName'] ?? '').toString(),
@@ -1304,16 +1294,6 @@ class _JoinByCodeState extends State<JoinByCodeScreen> {
           group: a.group, first: a.first, last: a.last, specialty: a.specialty, year: a.year);
       if (!mounted) return;
       toast(context, 'انضممت إلى المقياس');
-      // Straight inside the module: the code screen is the only step between
-      // him and the content. Coming back lands on his list, already refreshed.
-      await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => StudentPortalScreen(
-          source: widget.source,
-          regNo: a.bac,
-          code: c,
-        ),
-      ));
-      if (!mounted) return;
       Navigator.pop(context, true);
     } on FirebaseException catch (e) {
       if (!mounted) return;
