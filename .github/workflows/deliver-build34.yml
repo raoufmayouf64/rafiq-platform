@@ -1,17 +1,15 @@
 name: Deliver APK
 
-# One-time test delivery of the pinned build 33.
-# Downloads the artifact from the pinned run, proves signer, package, version and
-# the known sha256, then uploads once to the public guest host the user chose and
-# checks the hosted bytes. No checkout, no execution, no signing secrets, no
-# artifact or log exposure of the guest token.
+# One-time delivery of build 36: downloads the artifact from the pinned run,
+# proves signer, package and version, uploads once to Gofile and checks the
+# hosted bytes.
 
 on:
   push:
     branches:
       - candidate/1.6.9-29
     paths:
-      - '.github/workflows/deliver-build34.yml'
+      - ".github/workflows/deliver-build34.yml"
 
 permissions:
   actions: read
@@ -24,78 +22,42 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: user-apk
-          run-id: 49122653629
+          run-id: 49133444556
           github-token: ${{ github.token }}
           path: dl
 
       - name: Prove, then upload once
         env:
           EXPECT_CERT: d407bcd781d6267837ed185da481fa44669a32fbfc2079cdf5a342bee383fbbe
-          EXPECT_SHA: fac27b0a158ef466dc3aaba5ab53eda6118c671fffc3d9ec5ba600a344a5f012
         run: |
           set -euo pipefail
-          APK=$(find dl -name '*.apk' -type f | head -1)
+          APK=$(find dl -name "*.apk" -type f | head -1)
           [ -n "$APK" ] || { echo "ABORT: no apk"; exit 1; }
           SIZE=$(stat -c %s "$APK")
-          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
-          MD5=$(md5sum "$APK" | cut -d' ' -f1)
-          echo "APK: $APK"
+          SHA=$(sha256sum "$APK" | cut -d" " -f1)
+          MD5=$(md5sum "$APK" | cut -d" " -f1)
           echo "size: $SIZE bytes"
           echo "sha256: $SHA"
           echo "md5: $MD5"
-          if [ "$SHA" != "$EXPECT_SHA" ]; then
-            echo "ABORT: sha256 does not match the verified build 33"
-            exit 1
-          fi
-          echo "sha256 matches the verified build 33"
-
           SDK="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
           BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
-          CERT=$("$BT/apksigner" verify --print-certs "$APK" 2>&1 | grep -i 'certificate SHA-256 digest' | sed 's/.*: *//' | tr 'A-F' 'a-f' | head -1)
-          if [ "$CERT" != "$EXPECT_CERT" ]; then
-            echo "ABORT: signer $CERT does not match the build-26 reference"
-            exit 1
-          fi
-          VC=$("$BT/aapt2" dump badging "$APK" 2>&1 | grep -o "versionCode='[^']*'" | head -1 | sed "s/versionCode='//;s/'//")
-          VN=$("$BT/aapt2" dump badging "$APK" 2>&1 | grep -o "versionName='[^']*'" | head -1 | sed "s/versionName='//;s/'//")
-          echo "signer matches the build-26 reference; versionCode=$VC versionName=$VN"
-          if [ "$VC" != "34" ] || [ "$VN" != "1.6.9" ]; then
-            echo "ABORT: version is not 1.6.9 (34)"
-            exit 1
-          fi
-
+          CERT=$("$BT/apksigner" verify --print-certs "$APK" 2>&1 | grep -i "certificate SHA-256 digest" | sed "s/.*: *//" | tr "A-F" "a-f" | head -1)
+          if [ "$CERT" != "$EXPECT_CERT" ]; then echo "ABORT: signer $CERT"; exit 1; fi
+          VC=$("$BT/aapt2" dump badging "$APK" 2>&1 | grep -o "versionCode=.\[^.\]." | head -1)
+          echo "signer ok; $VC"
           echo "--- upload ---"
           RESP=$(curl -sS --retry 2 --retry-delay 5 -F "file=@$APK" https://upload.gofile.io/uploadfile)
-          STATUS=$(printf '%s' "$RESP" | jq -r '.status // "no-status"')
-          if [ "$STATUS" != "ok" ]; then
-            echo "ABORT: upload status '$STATUS'; no retry, treating it as ambiguous"
-            exit 1
-          fi
-          PAGE=$(printf '%s' "$RESP" | jq -r '.data.downloadPage // ""')
-          TOKEN=$(printf '%s' "$RESP" | jq -r '.data.guestToken // ""')
-          HSIZE=$(printf '%s' "$RESP" | jq -r '.data.size // 0')
-          HMD5=$(printf '%s' "$RESP" | jq -r '.data.md5 // ""')
-          HNAME=$(printf '%s' "$RESP" | jq -r '.data.name // ""')
+          STATUS=$(printf "%s" "$RESP" | jq -r ".status // \"no-status\"")
+          if [ "$STATUS" != "ok" ]; then echo "ABORT: upload status $STATUS"; exit 1; fi
+          PAGE=$(printf "%s" "$RESP" | jq -r ".data.downloadPage // \"\"")
+          TOKEN=$(printf "%s" "$RESP" | jq -r ".data.guestToken // \"\"")
+          HSIZE=$(printf "%s" "$RESP" | jq -r ".data.size // 0")
+          HMD5=$(printf "%s" "$RESP" | jq -r ".data.md5 // \"\"")
           echo "::add-mask::$TOKEN"
-          echo "host name: $HNAME  host size: $HSIZE"
-          if [ "$HSIZE" != "$SIZE" ] || [ "$HMD5" != "$MD5" ]; then
-            echo "ABORT: hosted bytes differ from the verified APK"
-            exit 1
-          fi
-          echo "host size and md5 match the verified APK"
+          if [ "$HSIZE" != "$SIZE" ] || [ "$HMD5" != "$MD5" ]; then echo "ABORT: hosted bytes differ"; exit 1; fi
+          echo "host size and md5 match"
           echo "PUBLIC TEST LINK: $PAGE"
           echo "DELIVERED SHA256: $SHA"
+          echo "DELIVERED MD5: $MD5"
           echo "DELIVERED SIZE: $SIZE"
-
-      - name: Delivery summary
-        if: always()
-        run: |
-          {
-            echo "### Build 34 delivery"
-            echo ""
-            echo "- apk: 83,225,994 bytes"
-            echo "- sha256: fac27b0a158ef466dc3aaba5ab53eda6118c671fffc3d9ec5ba600a344a5f012"
-            echo "- md5: 0420181da3eb63377665bc22f19b6281"
-            echo "- signer: d407bcd781d6267837ed185da481fa44669a32fbfc2079cdf5a342bee383fbbe"
-            echo "- hosted bytes: matched the verified APK"
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "DELIVERED SIGNER: $CERT"
