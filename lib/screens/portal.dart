@@ -22,18 +22,10 @@ import 'research_mgmt.dart' show softCard, kBrandGradient;
 
 enum CardState { none, pending, approved, rejected, joined }
 
-/// Where a student stands on one module. The teacher's record is the strongest
-/// word, then his own claim (he joined with the module code the teacher shared
-/// in class), then whatever request he sent before joining was immediate.
-CardState cardStateOf({
-  required bool hasRecord,
-  required bool hasOwnClaim,
-  required CardState request,
-}) {
-  if (hasRecord) return CardState.approved;
-  if (hasOwnClaim) return CardState.joined;
-  return request;
-}
+/// Where a student stands on one module: the teacher's roster row is the only
+/// word, because membership comes from his profile and never from a join.
+CardState cardStateOf({required bool hasRecord}) =>
+    hasRecord ? CardState.approved : CardState.none;
 
 /// A module shows in his list when it fits his specialty and year, or when he
 /// is already in it: a record, a claim or a request keeps it visible even if
@@ -112,23 +104,11 @@ class ModuleCard {
 /// Reads the PII-free projection written by the teacher. Only `get` is allowed
 /// by the security rules, so a student can fetch exactly one record, and only
 /// after the teacher approved his request for that module.
-/// The claim went through but the teacher's list refused the empty row. The
-/// student is in the module and the teacher cannot see him, so the screen says
-/// so instead of reporting a clean join.
-class JoinRowRefused implements Exception {
-  final String code;
-  const JoinRowRefused(this.code);
-}
-
 abstract class PortalSource {
   Future<PortalData?> fetch(String code, String regNo);
 
   /// Module cards that match the student's specialty, year and group.
   Future<List<ModuleCard>> cards(Account a) async => const [];
-
-  /// Joins the module at once, binding the student to his record.
-  Future<void> requestJoin(String code, String bac, String name,
-      {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async {}
 
   /// The student's own submitted-file record for this module, if any.
   Future<Submission?> submission(String code, String reg) async => null;
@@ -153,7 +133,6 @@ class FirestorePortalSource extends PortalSource {
     final out = <ModuleCard>[];
     for (final e in entries) {
       final portal = db.collection('portals').doc(e.code);
-      var request = CardState.none;
       var research = '';
       var prof = '';
       var reason = '';
@@ -181,17 +160,7 @@ class FirestorePortalSource extends PortalSource {
         request = s2;
         reason = why;
       }
-      // His own claim: the document the join writes. Without reading it a
-      // student who joined with the module code saw nothing at all.
-      if (!hasRecord) {
-        try {
-          final c = await portal.collection('claims').doc(regKey).get();
-          hasClaim = c.exists && (c.data()?['uid'] ?? '').toString() == uid && uid.isNotEmpty;
-        } on FirebaseException catch (ex) {
-          if (ex.code != 'permission-denied') rethrow;
-        }
-      }
-      final st = cardStateOf(hasRecord: hasRecord, hasOwnClaim: hasClaim, request: request);
+      final st = cardStateOf(hasRecord: hasRecord);
       final fits = _fits(e, a);
       // His modules: the ones of his specialty and year, plus every module he
       // is already in, so no approval or join is ever lost.
@@ -206,101 +175,6 @@ class FirestorePortalSource extends PortalSource {
     final sp = Student.matchKey(a.specialty);
     if (sp.isEmpty || Student.matchKey(e.specialty) != sp) return false;
     return Student.yearFits(a.year, e.year);
-  }
-
-  /// Where the student stands on this module: no request, one waiting for the
-  /// platform, or one the platform turned down (with its reason).
-  Future<(CardState, String)> _requestInfo(DocumentReference<Map<String, dynamic>> portal, String uid) async {
-    try {
-      final d = await portal.collection('requests').doc(uid).get();
-      if (!d.exists) return (CardState.none, '');
-      final data = d.data() ?? const <String, dynamic>{};
-      final status = (data['status'] ?? 'pending').toString();
-      if (status == 'rejected') return (CardState.rejected, (data['reason'] ?? '').toString());
-      return (CardState.pending, '');
-    } on FirebaseException {
-      return (CardState.none, '');
-    }
-  }
-
-  @override
-  Future<void> requestJoin(String code, String bac, String name,
-      {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async {
-    final user = FirebaseAuth.instance.currentUser!;
-    // Joining is immediate now: the module code is shared in class, and the
-    // rules accept the claim for any live verified student who holds it. The
-    // same batch puts him on the teacher's list with an empty row, so he shows
-    // up where the teacher expects him, with no marks and no attendance. The
-    // teacher can still delete the claim or the row and put him out.
-    final portal = FirebaseFirestore.instance.collection('portals').doc(code.trim());
-    final reg = bac.trim();
-    final row = {
-      'firstName': first,
-      'lastName': last,
-      'group': group,
-      'gk': Student.groupKey(group),
-      'attendanceRate': 0,
-      'sessions': <String, String>{},
-      'research': 0,
-      'researchInfo': <Map<String, dynamic>>[],
-      'exam1': 0,
-      'exam2': 0,
-      'participation': 0,
-      'attendancePoints': 0,
-      'average': 0,
-    };
-    // The claim lands first, on its own. The rule that lets a student add
-    // himself to the teacher's list checks that his claim is already stored,
-    // and a batch never sees its own writes, so claim and row in one batch is
-    // refused as a whole and only the claim survives.
-    // It is created only when it is missing: the rules forbid updating a claim,
-    // so a second attempt at the same registration must not write it again.
-    final claim = portal.collection('claims').doc(reg);
-    var haveClaim = false;
-    try {
-      final c = await claim.get();
-      haveClaim = c.exists;
-      final owner = (c.data()?['uid'] ?? '').toString();
-      if (haveClaim && owner.isNotEmpty && owner != user.uid) {
-        throw const JoinRowRefused('claim-taken');
-      }
-    } on FirebaseException {
-      haveClaim = false; // unreadable means nothing we can rely on
-    }
-    if (!haveClaim) {
-      try {
-        await claim.set({'uid': user.uid, 'name': name});
-      } on FirebaseException catch (e) {
-        if (e.code != 'already-exists') throw JoinRowRefused(e.code);
-      }
-    }
-    // That rule also pins the group key to the one on his account, so take it
-    // from there instead of recomputing it from the group typed today.
-    var gk = (row['gk'] ?? '').toString();
-    try {
-      final acc = await FirebaseFirestore.instance.collection('accounts').doc(user.uid).get();
-      if (acc.exists) {
-        gk = (acc.data()?['gk'] ?? '').toString();
-        // Land him in his own group's card even when the screen had no group
-        // to pass: his account is the one place that holds it.
-        if ((row['group'] ?? '').toString().isEmpty) {
-          row['group'] = (acc.data()?['group'] ?? '').toString();
-        }
-      }
-    } on FirebaseException {
-      // Keep the computed key; the row write below says so if it is wrong.
-    }
-    row['gk'] = gk;
-    final rec = portal.collection('records').doc(Student.regKeyOf(reg));
-    final there = await rec.get();
-    if (there.exists) return; // the teacher already keeps a row for him
-    try {
-      await rec.set(row);
-    } on FirebaseException catch (e) {
-      // Never swallow this: the module opens, but the teacher's list does not
-      // hold him, and he has to be told.
-      throw JoinRowRefused(e.code);
-    }
   }
 
   @override
@@ -503,7 +377,11 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       final d = await widget.source.fetch(codeValue, regValue);
       setState(() {
         data = d;
-        if (d == null) error = 'لم نجد هذا الرقم. تحقق من الرمز ورقم التسجيل.';
+        if (d == null) {
+          error = widget.code != null
+              ? 'مازال ما تسجلتيش عند الأستاذ.'
+              : 'لم نجد هذا الرقم. تحقق من الرمز ورقم التسجيل.';
+        }
       });
       if (d != null) {
         _loadSubmission();
@@ -785,23 +663,11 @@ class _StudentHomeState extends State<StudentHome> {
 
   final _scaffold = GlobalKey<ScaffoldState>();
 
-  /// The way in when the module never appears in his list: the teacher's code
-  /// names the module whatever his specialty or year says in the app.
-  Future<void> _joinByCode() async {
-    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => JoinByCodeScreen(source: widget.source, account: widget.account),
-    ));
-    if (ok == true) _reload(auto: false);
-  }
-
   void _reload({bool auto = true}) {
     setState(() {
       cards = widget.source.cards(widget.account);
     });
   }
-
-  /// A module he is not in offers the code entry; nothing is sent from a card.
-  Future<void> _request(ModuleCard c) => _joinByCode();
 
   @override
   Widget build(BuildContext context) {
@@ -837,8 +703,7 @@ class _StudentHomeState extends State<StudentHome> {
                   _empty(Icons.wifi_off_rounded, 'تعذر تحميل المقاييس. تحقق من الاتصال بالإنترنت.',
                       action: 'عاود المحاولة', onAction: _reload)
                 else if (snap.data!.isEmpty)
-                  _empty(Icons.menu_book_outlined, 'لا توجد مقاييس لتخصصك وسنتك بعد. حين ينشر أستاذك مقياسه سيظهر هنا، وتدخل إليه برمز المقياس.',
-                      action: 'عندي رمز مقياس', onAction: _joinByCode)
+                  _empty(Icons.menu_book_outlined, 'لا توجد مقاييس لتخصصك وفوجك بعد. حين ينشر أستاذك مقياسه سيظهر هنا.')
                 else ...[
                   if (!snap.data!.any((m) => m.matched || m.state != CardState.none))
                     Padding(
@@ -1005,9 +870,8 @@ class _StudentHomeState extends State<StudentHome> {
       CardState.joined => ('انضممت إلى المقياس', AppColors.primary, Icons.how_to_reg_rounded),
       CardState.pending => ('في انتظار موافقة الأستاذ', AppColors.warn, Icons.hourglass_top_rounded),
       CardState.rejected => ('رُفض الطلب', AppColors.bad, Icons.cancel_outlined),
-      CardState.none => ('لم تطلب بعد', AppColors.muted, Icons.lock_outline_rounded),
+      CardState.none => ('مازال ما تسجلتيش عند الأستاذ', AppColors.muted, Icons.lock_outline_rounded),
     };
-    final open = m.state == CardState.approved || m.state == CardState.joined;
     final busy = busyCode == m.entry.code;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -1095,23 +959,17 @@ class _StudentHomeState extends State<StudentHome> {
                       icon: Icon(open ? Icons.insights_rounded : Icons.vpn_key_outlined, size: 17),
                       onPressed: busy
                           ? null
-                          : open
-                              ? () {
-                                  _markSeen(m);
-                                  Navigator.of(context).push(MaterialPageRoute(
-                                    builder: (_) => StudentPortalScreen(
-                                      source: widget.source,
-                                      regNo: widget.account.bac,
-                                      code: m.entry.code,
-                                    ),
-                                  ));
-                                }
-                              : () => _request(m),
-                      label: Text(m.state == CardState.approved
-                          ? 'عرض نتائجي'
-                          : m.state == CardState.joined
-                              ? 'عرض المقياس'
-                              : 'الانضمام برمز المقياس'),
+                          : () {
+                              _markSeen(m);
+                              Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => StudentPortalScreen(
+                                  source: widget.source,
+                                  regNo: widget.account.bac,
+                                  code: m.entry.code,
+                                ),
+                              ));
+                            },
+                      label: const Text('عرض المقياس'),
                     ),
                   ),
                 ],
@@ -1303,98 +1161,6 @@ class StudentResearchCard extends StatelessWidget {
           ),
         ],
       ]),
-    );
-  }
-}
-
-
-/// Joining a module with the code the teacher shares in class. This is the way
-/// in when the module never appears in the student's list, because the code
-/// names the module whatever his specialty or year says in the app.
-class JoinByCodeScreen extends StatefulWidget {
-  final PortalSource source;
-  final Account account;
-  const JoinByCodeScreen({super.key, required this.source, required this.account});
-
-  @override
-  State<JoinByCodeScreen> createState() => _JoinByCodeState();
-}
-
-class _JoinByCodeState extends State<JoinByCodeScreen> {
-  final code = TextEditingController();
-  bool busy = false;
-
-  @override
-  void dispose() {
-    code.dispose();
-    super.dispose();
-  }
-
-  Future<void> _join() async {
-    final c = code.text.trim();
-    if (c.isEmpty) {
-      toast(context, 'أدخل رمز المقياس الذي أعطاك إياه الأستاذ.');
-      return;
-    }
-    setState(() => busy = true);
-    final a = widget.account;
-    try {
-      await widget.source.requestJoin(c, a.bac, a.name,
-          group: a.group, first: a.first, last: a.last, specialty: a.specialty, year: a.year);
-      if (!mounted) return;
-      toast(context, 'انضممت إلى المقياس');
-      Navigator.pop(context, true);
-    } on JoinRowRefused catch (e) {
-      if (!mounted) return;
-      toast(
-          context,
-          'انضممت إلى المقياس، لكن لم يُضف اسمك إلى قائمة الأستاذ (${e.code}). أعد المحاولة أو أخبر الأستاذ.');
-      Navigator.pop(context, true);
-    } on FirebaseException catch (e) {
-      if (!mounted) return;
-      toast(
-          context,
-          e.code == 'permission-denied'
-              ? 'لم يُقبل الانضمام: تحقق من الرمز، ومن أن حسابك موثّق ومن أن الأستاذ نشر المقياس.'
-              : 'تعذر الانضمام. تحقق من الاتصال بالإنترنت.');
-    } catch (_) {
-      if (mounted) toast(context, 'تعذر الانضمام. تحقق من الاتصال بالإنترنت.');
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final a = widget.account;
-    return Scaffold(
-      appBar: AppBar(title: const Text('الانضمام برمز المقياس')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text('الرمز الذي أعطاك إياه الأستاذ في القسم.',
-              style: TextStyle(color: AppColors.muted, fontSize: 13.5)),
-          const SizedBox(height: 14),
-          TextField(
-            controller: code,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(labelText: 'رمز المقياس'),
-          ),
-          const SizedBox(height: 10),
-          Text('رقم تسجيلك: ${a.bac}',
-              style: numStyle(size: 13, color: AppColors.muted)),
-          const SizedBox(height: 18),
-          FilledButton(
-            onPressed: busy ? null : _join,
-            child: busy
-                ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Text('انضم إلى المقياس'),
-          ),
-          const SizedBox(height: 14),
-          Text('لازم رقم تسجيلك وفوجك يكونو في قائمة الأستاذ، وإلا ما يقبلش الانضمام.',
-              style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
-        ],
-      ),
     );
   }
 }
