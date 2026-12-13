@@ -220,11 +220,38 @@ class FirestorePortalSource extends PortalSource {
       {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async {
     final user = FirebaseAuth.instance.currentUser!;
     // Joining is immediate now: the module code is shared in class, and the
-    // security rules only accept the claim when the teacher's record carries
-    // this student's own registration number and group. The teacher keeps the
-    // power to delete the claim and put him out of the module.
-    final ref = FirebaseFirestore.instance.collection('portals').doc(code).collection('claims').doc(bac);
-    await ref.set({'uid': user.uid, 'name': name});
+    // rules accept the claim for any live verified student who holds it. The
+    // same batch puts him on the teacher's list with an empty row, so he shows
+    // up where the teacher expects him, with no marks and no attendance. The
+    // teacher can still delete the claim or the row and put him out.
+    final portal = FirebaseFirestore.instance.collection('portals').doc(code.trim());
+    final reg = bac.trim();
+    final row = {
+      'firstName': first,
+      'lastName': last,
+      'group': group,
+      'gk': Student.groupKey(group),
+      'attendanceRate': 0,
+      'sessions': <String, String>{},
+      'research': 0,
+      'researchInfo': <Map<String, dynamic>>[],
+      'exam1': 0,
+      'exam2': 0,
+      'participation': 0,
+      'attendancePoints': 0,
+      'average': 0,
+    };
+    final b = FirebaseFirestore.instance.batch();
+    b.set(portal.collection('claims').doc(reg), {'uid': user.uid, 'name': name});
+    b.set(portal.collection('records').doc(Student.regKeyOf(reg)), row);
+    try {
+      await b.commit();
+    } on FirebaseException {
+      // The teacher already keeps a row for him (his own import, or an earlier
+      // join): the row may not be overwritten by a student, and the claim is
+      // then the only thing missing.
+      await portal.collection('claims').doc(reg).set({'uid': user.uid, 'name': name});
+    }
   }
 
   @override
@@ -256,7 +283,52 @@ class FirestorePortalSource extends PortalSource {
       }
       rethrow;
     }
-    if (!rec.exists) return null;
+    if (!rec.exists) {
+      // A student who joined with the module code has no row in the teacher's
+      // list. His claim is the proof he is in the module, so the module still
+      // opens: his own name and registration, the announcements, and nothing
+      // filled in for points or attendance until the teacher adds him.
+      DocumentSnapshot<Map<String, dynamic>> claim;
+      try {
+        claim = await portal.collection('claims').doc(key).get();
+      } on FirebaseException catch (e) {
+        if (e.code == 'permission-denied') throw const PortalDenied();
+        rethrow;
+      }
+      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      final owner = (claim.data()?['uid'] ?? '').toString();
+      if (!claim.exists || uid.isEmpty || owner != uid) return null;
+      final claimed = (claim.data()?['name'] ?? '').toString().trim();
+      final parts = claimed.split(RegExp(r'\s+'));
+      return PortalData(
+        course: (head.data()?['courseName'] ?? '').toString(),
+        announcements: ((head.data()?['announcements'] as List?) ?? const [])
+            .map((e) => Announcement.fromMap(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        record: {
+          'firstName': parts.isEmpty ? claimed : parts.first,
+          'lastName': parts.length > 1 ? parts.skip(1).join(' ') : '',
+          'regNo': key,
+          'joined': true,
+        },
+      );
+    }
+      if (r['joined'] == true)
+        Panel(
+          title: 'انضممت برمز المقياس',
+          child: Text('أنت داخل المقياس. نقاطك وحضورك يظهران هنا بعد أن يضيفك الأستاذ إلى قائمته.',
+              style: TextStyle(color: AppColors.muted, fontSize: 13)),
+        ),
+      // Straight inside the module: the code screen is the only step between
+      // him and the content. Coming back lands on his list, already refreshed.
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => StudentPortalScreen(
+          source: widget.source,
+          regNo: a.bac,
+          code: c,
+        ),
+      ));
+      if (!mounted) return;
     final head = await db.collection('portals').doc(code.trim()).get();
     return PortalData(
       course: (head.data()?['courseName'] ?? '').toString(),
