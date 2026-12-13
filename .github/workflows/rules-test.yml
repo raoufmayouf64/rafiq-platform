@@ -32,4 +32,12 @@ jobs:
           npm i -g firebase-tools
           npm i --prefix rules_test @firebase/rules-unit-testing firebase
       - name: Run the rules tests
-        run: npm test --prefix rules_test
+        run: |
+          set +e
+          npm test --prefix rules_test 2>&1 | tee rules.log
+          code=${PIPESTATUS[0]}
+          echo "================ FAILING TEST DETAIL ================"
+          grep -n -A12 '^not ok' rules.log | head -80 || echo "(no 'not ok' line)"
+          echo "================ SUMMARY ================"
+          grep -n -E '^# (tests|pass|fail)' rules.log || true
+          exit "$code"
