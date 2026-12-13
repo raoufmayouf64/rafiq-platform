@@ -22,6 +22,7 @@ class AppState extends ChangeNotifier {
       loading = false;
       error = null;
       notifyListeners();
+      unawaited(refreshPortalStudents());
     }, onError: (Object e) {
       loading = false;
       error = e.toString();
@@ -44,6 +45,7 @@ class AppState extends ChangeNotifier {
     try {
       await store.syncPortal(snap);
     } catch (_) {}
+    await refreshPortalStudents();
   }
 
   /// Reloads the submitted research files (teacher side).
@@ -54,6 +56,34 @@ class AppState extends ChangeNotifier {
         if (byReg[st.regNo] != null) st.id: byReg[st.regNo]!
     };
     notifyListeners();
+  }
+
+  /// The students who joined with the module code and are not on the local
+  /// roster yet. They live only in the module's public list, and they are shown
+  /// with empty marks so the teacher sees who came in and can remove him.
+  List<Student> portalOnly = const [];
+
+  Future<void> refreshPortalStudents() async {
+    final code = snap.course.portalCode;
+    if (code.isEmpty) {
+      if (portalOnly.isNotEmpty) {
+        portalOnly = const [];
+        notifyListeners();
+      }
+      return;
+    }
+    try {
+      final rows = await store.listPortalRecords(code);
+      final mine = {for (final s in snap.students) Student.regKeyOf(s.regNo)};
+      final extra = [
+        for (final r in rows)
+          if (!mine.contains(Student.regKeyOf(r.regNo))) r
+      ];
+      final changed = extra.length != portalOnly.length ||
+          extra.any((r) => !portalOnly.any((o) => o.regNo == r.regNo));
+      portalOnly = extra;
+      if (changed) notifyListeners();
+    } catch (_) {}
   }
 
   String get activeModule => store.activeModule;
@@ -106,7 +136,8 @@ class AppState extends ChangeNotifier {
   }
 
   Course get course => snap.course;
-  List<Student> get students => snap.students;
+  List<Student> get students =>
+      portalOnly.isEmpty ? snap.students : [...snap.students, ...portalOnly];
   List<Session> get sessions => snap.sessions;
 
   Future<void> addSession(DateTime date) async {
