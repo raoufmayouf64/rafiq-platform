@@ -249,7 +249,20 @@ class _UpdateWatcherState extends State<UpdateWatcher> with WidgetsBindingObserv
     final now = DateTime.now();
     if (!force && _last != null && now.difference(_last!) < const Duration(minutes: 10)) return;
     _last = now;
-    final r = await checkUpdate();
+    var r = await checkUpdate();
+    // A read that failed says nothing about the published build: try again
+    // rather than letting a slow or dropped connection pass for "up to date".
+    for (var i = 0; r.state == UpdateState.failed && i < 2; i++) {
+      await Future<void>.delayed(Duration(seconds: 3 * (i + 1)));
+      if (!mounted) return;
+      r = await checkUpdate();
+    }
+    if (r.state == UpdateState.failed) {
+      // Still unreachable: leave the slot empty so the next resume or the next
+      // launch checks again, instead of recording a check that never happened.
+      _last = null;
+      return;
+    }
     if (r.state != UpdateState.newer || !mounted || _showing) return;
     _showing = true;
     await showUpdateDialog(context, r.info!);
