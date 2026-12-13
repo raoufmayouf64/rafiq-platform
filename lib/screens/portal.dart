@@ -594,14 +594,12 @@ class StudentHome extends StatefulWidget {
 class _StudentHomeState extends State<StudentHome> {
   late Future<List<ModuleCard>> cards = widget.source.cards(widget.account);
   String? busyCode;
-  final _autoSent = <String>{};
   // "code|title" of research titles the student already opened (kept on the phone).
   Set<String> _seen = {};
 
   @override
   void initState() {
     super.initState();
-    cards.then(_autoRequest, onError: (_) {});
     _loadSeen();
   }
 
@@ -622,24 +620,6 @@ class _StudentHomeState extends State<StudentHome> {
     } catch (_) {}
   }
 
-  /// Every module that matches his profile and that he is not bound to yet is
-  /// joined at once, so the app is usable from the first sign-in.
-  Future<void> _autoRequest(List<ModuleCard> list) async {
-    var sent = false;
-    for (final m in list) {
-      if (!m.matched || m.state != CardState.none || !_autoSent.add(m.entry.code)) continue;
-      try {
-        await _send(m.entry.code);
-        sent = true;
-      } catch (_) {}
-    }
-    if (sent && mounted) _reload(auto: false);
-  }
-
-  Future<void> _send(String code) {
-    final a = widget.account;
-    return widget.source.requestJoin(code, a.bac, a.name, group: a.group, first: a.first, last: a.last, specialty: a.specialty, year: a.year);
-  }
   final _scaffold = GlobalKey<ScaffoldState>();
 
   /// The way in when the module never appears in his list: the teacher's code
@@ -651,41 +631,14 @@ class _StudentHomeState extends State<StudentHome> {
     if (ok == true) _reload(auto: false);
   }
 
-  void _reload({bool auto = true}) {    final f = widget.source.cards(widget.account);
+  void _reload({bool auto = true}) {
     setState(() {
-      cards = f;
+      cards = widget.source.cards(widget.account);
     });
-    if (auto) f.then(_autoRequest, onError: (_) {});
   }
 
-  /// Same year, when both sides have one.
-  bool _yearFits(CatalogEntry e) {
-    return Student.yearFits(widget.account.year, e.year);
-  }
-
-  Future<void> _request(ModuleCard c) async {
-    setState(() => busyCode = c.entry.code);
-    try {
-      await _send(c.entry.code);
-      if (mounted) toast(context, 'انضممت إلى المقياس');
-    } on FirebaseException catch (e) {
-      if (!mounted) return;
-      if (e.code == 'permission-denied' && !_yearFits(c.entry)) {
-        // Say which two years disagree and what he can do about it.
-        toast(
-            context,
-            'سنتك في حسابك «${widget.account.year}» وسنة المقياس «${c.entry.year}»، ولا يُقبل الطلب حتى تتطابقا. '
-            'اطلب من إدارة المنصة تصحيح سنتك في حسابك، ثم أعد الطلب.');
-      } else {
-        toast(context, 'تعذر الانضمام: تأكد أن رقم تسجيلك وفوجك مطابقان لقائمة الأستاذ.');
-      }
-    } catch (_) {
-      if (mounted) toast(context, 'تعذر الانضمام: تأكد أن رقم تسجيلك وفوجك مطابقان لقائمة الأستاذ.');
-    } finally {
-      if (mounted) setState(() => busyCode = null);
-      _reload();
-    }
-  }
+  /// A module he is not in offers the code entry; nothing is sent from a card.
+  Future<void> _request(ModuleCard c) => _joinByCode();
 
   @override
   Widget build(BuildContext context) {
@@ -721,20 +674,9 @@ class _StudentHomeState extends State<StudentHome> {
                   _empty(Icons.wifi_off_rounded, 'تعذر تحميل المقاييس. تحقق من الاتصال بالإنترنت.',
                       action: 'عاود المحاولة', onAction: _reload)
                 else if (snap.data!.isEmpty)
-                  _empty(Icons.menu_book_outlined, 'لا توجد مقاييس لتخصصك وسنتك بعد. حين ينشر أستاذك مقياسه سيظهر هنا، وتضغط «طلب الانضمام».',
+                  _empty(Icons.menu_book_outlined, 'لا توجد مقاييس لتخصصك وسنتك بعد. حين ينشر أستاذك مقياسه سيظهر هنا، وتدخل إليه برمز المقياس.',
                       action: 'عندي رمز مقياس', onAction: _joinByCode)
                 else ...[
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: _joinByCode,
-                        icon: const Icon(Icons.vpn_key_outlined, size: 18),
-                        label: const Text('الانضمام برمز المقياس'),
-                      ),
-                    ),
-                  ),
                   if (!snap.data!.any((m) => m.matched || m.state != CardState.none))
                     Padding(
                       padding: EdgeInsets.only(bottom: 12),
@@ -970,7 +912,7 @@ class _StudentHomeState extends State<StudentHome> {
                 if (m.state == CardState.pending)
                   Padding(
                     padding: EdgeInsets.only(top: 10),
-                    child: Text('وصل طلبك إلى الأستاذ. ستظهر نتائجك هنا بمجرد الموافقة.',
+                    child: Text('طلبك القديم ما زال عند الأستاذ. تقدر تنضم برمز المقياس في أي وقت.',
                         style: TextStyle(color: AppColors.muted, fontSize: 13)),
                   ),
                 if (m.state == CardState.rejected)
@@ -987,7 +929,7 @@ class _StudentHomeState extends State<StudentHome> {
                     width: double.infinity,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                      icon: Icon(open ? Icons.insights_rounded : Icons.send_rounded, size: 17),
+                      icon: Icon(open ? Icons.insights_rounded : Icons.vpn_key_outlined, size: 17),
                       onPressed: busy
                           ? null
                           : open
@@ -1006,7 +948,7 @@ class _StudentHomeState extends State<StudentHome> {
                           ? 'عرض نتائجي'
                           : m.state == CardState.joined
                               ? 'عرض المقياس'
-                              : 'طلب الانضمام'),
+                              : 'الانضمام برمز المقياس'),
                     ),
                   ),
                 ],
