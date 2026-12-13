@@ -53,6 +53,8 @@ jobs:
   deliver:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -60,7 +62,7 @@ jobs:
           path: dl
       - name: Prove, publish, and print the links
         env:
-          REL_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EXPECT_CERT: d407bcd781d6267837ed185da481fa44669a32fbfc2079cdf5a342bee383fbbe
         run: |
           set -euo pipefail
@@ -80,7 +82,7 @@ jobs:
           echo "signer: $CERT"
           echo "version: $VN $VC"
           [ "$CERT" = "$EXPECT_CERT" ] || { echo "ABORT: signer"; exit 1; }
-          case "$VC" in *37*) ;; *) echo "ABORT: versionCode"; exit 1;; esac
+          case "$VC" in *38*) ;; *) echo "ABORT: versionCode"; exit 1;; esac
           RESP=$(curl -sS --retry 2 --retry-delay 5 -F "file=@$APK" https://upload.gofile.io/uploadfile)
           STATUS=$(printf "%s" "$RESP" | jq -r '.status // "no-status"')
           [ "$STATUS" = "ok" ] || { echo "ABORT: upload $STATUS"; exit 1; }
@@ -92,8 +94,12 @@ jobs:
           echo "PUBLIC TEST LINK: $PAGE"
           if [ "$HSIZE" != "$SIZE" ] || [ "$HMD5" != "$MD5" ]; then echo "WARN: hosted bytes differ (size $HSIZE md5 $HMD5)"; fi
           set +e
-          GH_TOKEN="$REL_TOKEN" gh release create v1.6.9 -R raoufmayouf64/rafiq-releases --title "1.6.9" --notes "build 37" 2>&1 | tail -2
-          GH_TOKEN="$REL_TOKEN" gh release upload v1.6.9 "$APK#rafiq-platform-1.6.9.apk" -R raoufmayouf64/rafiq-releases --clobber 2>&1 | tail -4
-          RC=$?
+          gh release create v1.6.9 -R "$GITHUB_REPOSITORY" --title "1.6.9" --notes "build 38" 2>&1 | tail -2
+          gh release upload v1.6.9 "$APK#rafiq-platform-1.6.9.apk" -R "$GITHUB_REPOSITORY" --clobber 2>&1 | tail -4
           set -e
-          if [ "$RC" = "0" ]; then echo "DIRECT URL: https://github.com/raoufmayouf64/rafiq-releases/releases/download/v1.6.9/rafiq-platform-1.6.9.apk"; else echo "RELEASE UPLOAD FAILED rc=$RC"; fi
+          if gh release view v1.6.9 -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "rafiq-platform-1.6.9.apk"; then
+            echo "DIRECT URL: https://github.com/$GITHUB_REPOSITORY/releases/download/v1.6.9/rafiq-platform-1.6.9.apk"
+          else
+            echo "RELEASE ASSET MISSING"
+            exit 1
+          fi
