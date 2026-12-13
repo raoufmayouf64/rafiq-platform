@@ -112,6 +112,14 @@ class ModuleCard {
 /// Reads the PII-free projection written by the teacher. Only `get` is allowed
 /// by the security rules, so a student can fetch exactly one record, and only
 /// after the teacher approved his request for that module.
+/// The claim went through but the teacher's list refused the empty row. The
+/// student is in the module and the teacher cannot see him, so the screen says
+/// so instead of reporting a clean join.
+class JoinRowRefused implements Exception {
+  final String code;
+  const JoinRowRefused(this.code);
+}
+
 abstract class PortalSource {
   Future<PortalData?> fetch(String code, String regNo);
 
@@ -241,16 +249,30 @@ class FirestorePortalSource extends PortalSource {
       'attendancePoints': 0,
       'average': 0,
     };
-    final b = FirebaseFirestore.instance.batch();
-    b.set(portal.collection('claims').doc(reg), {'uid': user.uid, 'name': name});
-    b.set(portal.collection('records').doc(Student.regKeyOf(reg)), row);
+    // The claim lands first, on its own. The rule that lets a student add
+    // himself to the teacher's list checks that his claim is already stored,
+    // and a batch never sees its own writes, so claim and row in one batch is
+    // refused as a whole and only the claim survives.
+    await portal.collection('claims').doc(reg).set({'uid': user.uid, 'name': name});
+    // That rule also pins the group key to the one on his account, so take it
+    // from there instead of recomputing it from the group typed today.
+    var gk = (row['gk'] ?? '').toString();
     try {
-      await b.commit();
+      final acc = await FirebaseFirestore.instance.collection('accounts').doc(user.uid).get();
+      if (acc.exists) gk = (acc.data()?['gk'] ?? '').toString();
     } on FirebaseException {
-      // The teacher already keeps a row for him (his own import, or an earlier
-      // join): the row may not be overwritten by a student, and the claim is
-      // then the only thing missing.
-      await portal.collection('claims').doc(reg).set({'uid': user.uid, 'name': name});
+      // Keep the computed key; the row write below says so if it is wrong.
+    }
+    row['gk'] = gk;
+    final rec = portal.collection('records').doc(Student.regKeyOf(reg));
+    final there = await rec.get();
+    if (there.exists) return; // the teacher already keeps a row for him
+    try {
+      await rec.set(row);
+    } on FirebaseException catch (e) {
+      // Never swallow this: the module opens, but the teacher's list does not
+      // hold him, and he has to be told.
+      throw JoinRowRefused(e.code);
     }
   }
 
@@ -1294,6 +1316,12 @@ class _JoinByCodeState extends State<JoinByCodeScreen> {
           group: a.group, first: a.first, last: a.last, specialty: a.specialty, year: a.year);
       if (!mounted) return;
       toast(context, 'انضممت إلى المقياس');
+      Navigator.pop(context, true);
+    } on JoinRowRefused catch (e) {
+      if (!mounted) return;
+      toast(
+          context,
+          'انضممت إلى المقياس، لكن لم يُضف اسمك إلى قائمة الأستاذ (${e.code}). أعد المحاولة أو أخبر الأستاذ.');
       Navigator.pop(context, true);
     } on FirebaseException catch (e) {
       if (!mounted) return;
