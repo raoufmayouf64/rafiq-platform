@@ -12,6 +12,48 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
+/// One group of the module's roster. The key is normalised so «فوج 1»، «1»
+/// و«فوج1» are one group; an empty key is the students with no group at all.
+class GroupBucket {
+  final String key;
+  final String label;
+  final List<Student> students;
+  const GroupBucket(this.key, this.label, this.students);
+  int get count => students.length;
+}
+
+/// Key a single student belongs to: his group reduced to its number the same
+/// way the app reduces a year, so «فوج 1»، «1» و«فوج1» are one group, or ''
+/// when he has no group at all.
+String groupKeyOf(Student s) {
+  final g = s.group.trim();
+  return g.isEmpty ? '' : Student.yearKey(g);
+}
+
+/// Groups the roster by group, unassigned last, so the cards always add up to
+/// the same number the dashboard shows.
+List<GroupBucket> groupBuckets(List<Student> students) {
+  final lists = <String, List<Student>>{};
+  final labels = <String, String>{};
+  for (final s in students) {
+    final k = groupKeyOf(s);
+    lists.putIfAbsent(k, () => <Student>[]).add(s);
+    final label = s.group.trim();
+    if (label.isNotEmpty && (labels[k] == null || label.length > labels[k]!.length)) {
+      labels[k] = label;
+    }
+  }
+  final out = <GroupBucket>[
+    for (final e in lists.entries)
+      GroupBucket(e.key, e.key.isEmpty ? 'بلا فوج' : (labels[e.key] ?? e.key), e.value),
+  ]..sort((a, b) {
+      if (a.key.isEmpty) return 1;
+      if (b.key.isEmpty) return -1;
+      return a.label.compareTo(b.label);
+    });
+  return out;
+}
+
 class StudentsScreen extends StatefulWidget {
   final Widget? drawer;
   const StudentsScreen({super.key, this.drawer});
@@ -21,7 +63,9 @@ class StudentsScreen extends StatefulWidget {
 
 class _StudentsScreenState extends State<StudentsScreen> {
   String q = '';
-  String? group;
+  /// null shows the group cards; 'all' shows every student; any other value is
+  /// a [groupKeyOf] key, with '' for the students who have no group.
+  String? groupKey;
 
   Future<void> _import(AppState app) async {
     final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['xlsx']);
@@ -214,16 +258,30 @@ class _StudentsScreenState extends State<StudentsScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final groups = app.students.map((e) => e.group).where((e) => e.isNotEmpty).toSet().toList()..sort();
+    final buckets = groupBuckets(app.students);
+    final open = groupKey;
+    final current = open == null || open == 'all'
+        ? null
+        : buckets.where((b) => b.key == open).cast<GroupBucket?>().firstOrNull;
     final list = app.students.where((s) {
-      if (group != null && s.group != group) return false;
+      if (open != null && open != 'all' && groupKeyOf(s) != open) return false;
       if (q.isEmpty) return true;
       return s.fullName.contains(q) || s.regNo.contains(q);
     }).toList();
     return Scaffold(
       drawer: widget.drawer,
       appBar: AppBar(
-        title: const Text('الطلبة'),
+        leading: open == null
+            ? null
+            : IconButton(
+                tooltip: 'كل الأفواج',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => setState(() {
+                  groupKey = null;
+                  q = '';
+                }),
+              ),
+        title: Text(open == null ? 'الطلبة' : (open == 'all' ? 'كل الطلبة' : (current?.label ?? 'بلا فوج'))),
         actions: [
           IconButton(
             tooltip: 'استيراد Excel',
@@ -256,33 +314,40 @@ class _StudentsScreenState extends State<StudentsScreen> {
                   ),
                 ),
               ),
-              if (groups.isNotEmpty)
-                SizedBox(
-                  height: 44,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 8),
-                        child: ChoiceChip(
-                          label: const Text('الكل'),
-                          selected: group == null,
-                          onSelected: (_) => setState(() => group = null),
+              if (open == null)
+                Expanded(
+                  child: app.students.isEmpty
+                      ? EmptyState(
+                          icon: Icons.groups_outlined,
+                          text: 'لا يوجد طلبة بعد. أضف طالباً أو استورد ملف Excel.',
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.fromLTRB(14, 4, 14, 90),
+                          children: [
+                            _AllCard(total: app.students.length, onTap: () => setState(() => groupKey = 'all')),
+                            const SizedBox(height: 12),
+                            GridView.count(
+                              crossAxisCount: 2,
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              mainAxisSpacing: 12,
+                              crossAxisSpacing: 12,
+                              childAspectRatio: 1.7,
+                              children: [
+                                for (final b in buckets)
+                                  _GroupCard(
+                                    bucket: b,
+                                    onTap: () => setState(() {
+                                      groupKey = b.key;
+                                      q = '';
+                                    }),
+                                  ),
+                              ],
+                            ),
+                          ],
                         ),
-                      ),
-                      for (final g in groups)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 8),
-                          child: ChoiceChip(
-                            label: Text(g),
-                            selected: group == g,
-                            onSelected: (_) => setState(() => group = group == g ? null : g),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                )
+              else
               Expanded(
                 child: app.students.isEmpty
                     ? EmptyState(
@@ -320,6 +385,82 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       ),
               ),
             ]),
+    );
+  }
+}
+
+
+/// The summary card that opens the whole roster, so the group cards never hide
+/// the module's total.
+class _AllCard extends StatelessWidget {
+  final int total;
+  final VoidCallback onTap;
+  const _AllCard({required this.total, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(children: [
+              Icon(Icons.groups_outlined, color: AppColors.primary),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text('كل الطلبة', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              ),
+              Text('$total', style: numStyle(size: 24, weight: FontWeight.w700)),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// One card per group: the group name and how many students it holds.
+class _GroupCard extends StatelessWidget {
+  final GroupBucket bucket;
+  final VoidCallback onTap;
+  const _GroupCard({required this.bucket, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final empty = bucket.key.isEmpty;
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: empty ? AppColors.warn : AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Icon(empty ? Icons.help_outline : Icons.folder_shared_outlined,
+                  color: empty ? AppColors.warn : AppColors.primary),
+              Text(
+                bucket.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+              Text('${bucket.count} طالباً', style: numStyle(size: 13, color: AppColors.muted)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
