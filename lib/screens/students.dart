@@ -80,11 +80,15 @@ class _StudentsScreenState extends State<StudentsScreen> {
     if (parsed.skippedNoGroup > 0) {
       toast(context, 'تم تجاهل ${parsed.skippedNoGroup} سطراً بلا فوج. الفوج مطلوب لكل طالب.');
     }
+    final buckets = groupBuckets(list);
+    final preview = buckets.length <= 5
+        ? buckets.map((b) => '${b.label}: ${b.count}').join(' · ')
+        : '${buckets.length} فوجاً';
     final mode = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text('استيراد ${list.length} طالب'),
-        content: const Text('إضافة إلى القائمة الحالية أم استبدالها؟ الاستبدال يحذف الحضور والنقاط الحالية.'),
+        content: Text('إضافة إلى القائمة الحالية أم استبدالها؟ الاستبدال يحذف الحضور والنقاط الحالية.\n\nالأفواج: $preview'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
           TextButton(onPressed: () => Navigator.pop(c, 'add'), child: const Text('إضافة')),
@@ -326,13 +330,15 @@ class _StudentsScreenState extends State<StudentsScreen> {
                           children: [
                             _AllCard(total: app.students.length, onTap: () => setState(() => groupKey = 'all')),
                             const SizedBox(height: 12),
-                            GridView.count(
-                              crossAxisCount: 2,
+                            GridView(
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
-                              mainAxisSpacing: 12,
-                              crossAxisSpacing: 12,
-                              childAspectRatio: 1.7,
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                mainAxisSpacing: 12,
+                                crossAxisSpacing: 12,
+                                mainAxisExtent: 104,
+                              ),
                               children: [
                                 for (final b in buckets)
                                   _GroupCard(
