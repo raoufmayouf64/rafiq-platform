@@ -116,6 +116,11 @@ abstract class DataStore {
   /// teacher's list: he never added them, they joined with the code.
   Future<List<Joiner>> listJoiners(String code);
 
+  /// Every row of the module's public list, as the code-joiners see it. The
+  /// teacher's screen uses it to show a student who joined with the code and
+  /// is not on his own roster yet, with empty marks.
+  Future<List<Student>> listPortalRecords(String code);
+
   /// Approves a request: binds the student's account to his record.
   Future<void> approveRequest(String code, JoinRequest r);
 
@@ -353,6 +358,8 @@ class MemoryStore implements DataStore {
   Future<List<JoinRequest>> listRequests(String code) async => List.of(requests);
   @override
   Future<List<Joiner>> listJoiners(String code) async => const [];
+  @override
+  Future<List<Student>> listPortalRecords(String code) async => const [];
   @override
   Future<void> approveRequest(String code, JoinRequest r) async {
     approved.add(r.bac);
@@ -627,9 +634,20 @@ class FirestoreStore implements DataStore {
   @override
   Future<void> deleteStudent(String id) async {
     final b = db.batch();
+    // Read his number before the batch lands, so his public side can go too.
+    final local = (await _col('students').doc(id).get()).data();
+    final reg = ((local?['regNo'] ?? id)).toString();
+    final code = ((await _courseDoc.get()).data()?['portalCode'] ?? '').toString();
     b.delete(_col('students').doc(id));
     b.delete(_col('attendance').doc(id));
     b.delete(_col('grades').doc(id));
+    // A student who joined with the code has no other trace on the list: his
+    // claim and the row the join wrote go with him, or he would still show as
+    // joined in the module after the teacher removed him.
+    if (code.isNotEmpty && reg.isNotEmpty) {
+      b.delete(_portal(code).collection('claims').doc(Student.regKeyOf(reg)));
+      b.delete(_portal(code).collection('records').doc(Student.regKeyOf(reg)));
+    }
     await b.commit();
   }
 
@@ -820,6 +838,26 @@ class FirestoreStore implements DataStore {
       b.update(db.collection('accounts').doc(studentUid), {'verified': true, 'verifiedBy': uid, 'verifiedAt': at});
     }
     await b.commit();
+  }
+
+  @override
+  Future<List<Student>> listPortalRecords(String code) async {
+    if (code.isEmpty) return const [];
+    try {
+      final q = await _portal(code).collection('records').get();
+      return [
+        for (final d in q.docs)
+          Student(
+            id: d.id,
+            regNo: (d.data()['regNo'] ?? d.id).toString(),
+            firstName: (d.data()['firstName'] ?? '').toString(),
+            lastName: (d.data()['lastName'] ?? '').toString(),
+            group: (d.data()['group'] ?? '').toString(),
+          )
+      ];
+    } on FirebaseException {
+      return const [];
+    }
   }
 
   @override
