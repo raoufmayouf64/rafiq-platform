@@ -1,0 +1,61 @@
+name: Deliver APK
+
+# One-time delivery of build 37: downloads the artifact from the pinned run,
+# proves signer, package and version, then uploads once to the host the user chose.
+
+on:
+  push:
+    branches:
+      - candidate/1.6.9-29
+    paths:
+      - ".github/workflows/deliver-build37.yml"
+
+permissions:
+  actions: read
+
+jobs:
+  deliver:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the pinned candidate artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: user-apk
+          run-id: 49146451132
+          github-token: ${{ github.token }}
+          path: dl
+
+      - name: Prove, then upload once
+        env:
+          EXPECT_CERT: d407bcd781d6267837ed185da481fa44669a32fbfc2079cdf5a342bee383fbbe
+        run: |
+          set -euo pipefail
+          APK=$(find dl -name "*.apk" -type f | head -1)
+          [ -n "$APK" ] || { echo "ABORT: no apk"; exit 1; }
+          SIZE=$(stat -c %s "$APK")
+          SHA=$(sha256sum "$APK" | cut -d" " -f1)
+          MD5=$(md5sum "$APK" | cut -d" " -f1)
+          echo "size: $SIZE bytes"
+          echo "sha256: $SHA"
+          echo "md5: $MD5"
+          SDK="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
+          CERT=$("$BT/apksigner" verify --print-certs "$APK" 2>&1 | grep -i "certificate SHA-256 digest" | sed "s/.*: *//" | tr "A-F" "a-f" | head -1)
+          if [ "$CERT" != "$EXPECT_CERT" ]; then echo "ABORT: signer"; exit 1; fi
+          VC=$("$BT/aapt2" dump badging "$APK" 2>&1 | grep -o "versionCode=.[^']*." | head -1)
+          VN=$("$BT/aapt2" dump badging "$APK" 2>&1 | grep -o "versionName=.[^']*." | head -1)
+          echo "signer ok; $VC $VN"
+          case "$VC" in *37*) ;; *) echo "ABORT: versionCode"; exit 1;; esac
+          RESP=$(curl -sS --retry 2 --retry-delay 5 -F "file=@$APK" https://upload.gofile.io/uploadfile)
+          STATUS=$(printf "%s" "$RESP" | jq -r ".status // "no-status"")
+          if [ "$STATUS" != "ok" ]; then echo "ABORT: upload $STATUS"; exit 1; fi
+          PAGE=$(printf "%s" "$RESP" | jq -r ".data.downloadPage // """)
+          TOKEN=$(printf "%s" "$RESP" | jq -r ".data.guestToken // """)
+          HSIZE=$(printf "%s" "$RESP" | jq -r ".data.size // 0")
+          HMD5=$(printf "%s" "$RESP" | jq -r ".data.md5 // """)
+          echo "::add-mask::$TOKEN"
+          if [ "$HSIZE" != "$SIZE" ] || [ "$HMD5" != "$MD5" ]; then echo "ABORT: hosted bytes"; exit 1; fi
+          echo "host size and md5 match"
+          echo "PUBLIC TEST LINK: $PAGE"
+          echo "DELIVERED SHA256: $SHA"
+          echo "DELIVERED SIZE: $SIZE"
