@@ -259,7 +259,14 @@ class FirestorePortalSource extends PortalSource {
     var gk = (row['gk'] ?? '').toString();
     try {
       final acc = await FirebaseFirestore.instance.collection('accounts').doc(user.uid).get();
-      if (acc.exists) gk = (acc.data()?['gk'] ?? '').toString();
+      if (acc.exists) {
+        gk = (acc.data()?['gk'] ?? '').toString();
+        // Land him in his own group's card even when the screen had no group
+        // to pass: his account is the one place that holds it.
+        if ((row['group'] ?? '').toString().isEmpty) {
+          row['group'] = (acc.data()?['group'] ?? '').toString();
+        }
+      }
     } on FirebaseException {
       // Keep the computed key; the row write below says so if it is wrong.
     }
