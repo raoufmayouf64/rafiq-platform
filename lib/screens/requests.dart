@@ -17,6 +17,7 @@ class RequestsScreen extends StatefulWidget {
 
 class _RequestsScreenState extends State<RequestsScreen> {
   Future<List<JoinRequest>>? future;
+  List<Joiner> joiners = const [];
   bool busy = false;
 
   String get _code => context.read<AppState>().course.portalCode;
@@ -27,6 +28,34 @@ class _RequestsScreenState extends State<RequestsScreen> {
     setState(() {
       future = f;
     });
+    _loadJoiners();
+  }
+
+  /// The students who joined with the code and are not in his list. They see
+  /// the module, so he has to be able to see them and put them out.
+  Future<void> _loadJoiners() async {
+    final code = _code;
+    if (code.isEmpty) return;
+    try {
+      final list = await context.read<AppState>().store.listJoiners(code);
+      if (mounted) setState(() => joiners = list);
+    } catch (_) {
+      if (mounted) setState(() => joiners = const []);
+    }
+  }
+
+  Future<void> _removeJoiner(AppState app, Joiner j) async {
+    if (!await confirmDialog(context, 'إخراج ${j.name.isEmpty ? j.reg : j.name} من المقياس؟ يستطيع أن ينضم من جديد بنفس الرمز.', ok: 'إخراج', danger: true)) return;
+    setState(() => busy = true);
+    try {
+      await app.store.resetClaim(_code, j.reg);
+      if (mounted) toast(context, 'تم إخراجه');
+    } catch (_) {
+      if (mounted) toast(context, 'تعذر الإخراج. تحقق من الاتصال ثم أعد المحاولة.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+      _loadJoiners();
+    }
   }
 
   @override
@@ -142,9 +171,33 @@ class _RequestsScreenState extends State<RequestsScreen> {
           }
           if (snap.hasError) return const _Note('تعذر تحميل الطلبات. تحقق من الاتصال ثم اضغط تحديث.');
           final list = snap.data ?? const <JoinRequest>[];
-          if (list.isEmpty) return const _Note('لا توجد طلبات في الانتظار.');
+          if (list.isEmpty && joiners.isEmpty) {
+            return const _Note('لا توجد طلبات في الانتظار، ولا أحد انضم برمز المقياس.');
+          }
           final ok = [for (final r in list) if (_canApprove(app, r)) r];
           return ListView(padding: const EdgeInsets.all(14), children: [
+            if (joiners.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('انضموا برمز المقياس (${joiners.length})',
+                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text('ليسوا في قائمتك. يرون المقياس وملفهم فقط. يمكنك إخراج أي واحد منهم.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              ),
+              for (final j in joiners) _joinerTile(app, j),
+              const SizedBox(height: 6),
+            ],
+            if (list.isEmpty)
+              const _Note('لا توجد طلبات في الانتظار.')
+            else
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('طلبات الانضمام (${list.length})',
+                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+              ),
             if (ok.length > 1)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -163,6 +216,29 @@ class _RequestsScreenState extends State<RequestsScreen> {
           ]);
         },
       ),
+    );
+  }
+
+  Widget _joinerTile(AppState app, Joiner j) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: softCard(radius: 16),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(j.name.isEmpty ? 'طالب' : j.name,
+                style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text('رقم التسجيل: ${j.reg}', style: numStyle(size: 13, color: AppColors.muted)),
+          ]),
+        ),
+        OutlinedButton(
+          onPressed: busy ? null : () => _removeJoiner(app, j),
+          style: OutlinedButton.styleFrom(foregroundColor: AppColors.bad),
+          child: const Text('إخراج'),
+        ),
+      ]),
     );
   }
 
@@ -220,3 +296,4 @@ class _Note extends StatelessWidget {
         ),
       );
 }
+
