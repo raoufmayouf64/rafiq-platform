@@ -100,6 +100,20 @@ AttStatus? _statusOf(String v) {
 /// number, cells holding a status label (حاضر، غائب، متأخر، مبرر، منقطع).
 /// Empty cells are left unchanged. Nothing is written here; the caller
 /// previews and applies.
+/// True for a legacy .xls workbook (BIFF8 inside an OLE2 compound file).
+/// This app cannot read that container, so the import refuses it by name.
+bool isLegacyXls(Uint8List bytes) =>
+    bytes.length >= 8 &&
+    bytes[0] == 0xD0 && bytes[1] == 0xCF && bytes[2] == 0x11 && bytes[3] == 0xE0 &&
+    bytes[4] == 0xA1 && bytes[5] == 0xB1 && bytes[6] == 0x1A && bytes[7] == 0xE1;
+
+/// True for a zip container, which is what a modern .xlsx actually is.
+bool isZip(Uint8List bytes) =>
+    bytes.length >= 4 &&
+    bytes[0] == 0x50 && bytes[1] == 0x4B &&
+    (bytes[2] == 0x03 || bytes[2] == 0x05 || bytes[2] == 0x07) &&
+    (bytes[3] == 0x04 || bytes[3] == 0x06 || bytes[3] == 0x08);
+
 RegisterParse parseRegister(Uint8List bytes, Snapshot s) {
   final problems = <String>[];
   final cells = <RegisterCell>[];
