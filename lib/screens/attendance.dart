@@ -99,16 +99,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   Future<void> _import(BuildContext context, AppState app) async {
     // No type filter on purpose: some providers (chat apps, cloud roots) report
     // a .xlsx as a generic type, and Android then greys the file out so it can
-    // never be tapped. Accept any file here and check the extension ourselves.
+    // never be tapped. Accept any file here and judge it by its bytes below.
     final f = await FilePicker.pickFile(type: FileType.any);
     if (f == null) return; // the teacher cancelled: nothing to say
-    final pickedName = f.name.toLowerCase();
-    if (!pickedName.endsWith('.xlsx') && !pickedName.endsWith('.xls')) {
-      if (context.mounted) {
-        toast(context, 'الملف المختار ليس ملف Excel. اختر ملفاً ينتهي بـ .xlsx');
-      }
-      return;
-    }
     // On Android the picker hands back a content:// URI, and PlatformFile.path
     // is null for anything that is not a local file, so reading by path made
     // the whole import do nothing at all. readAsBytes() works for both.
@@ -119,11 +112,23 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       if (context.mounted) toast(context, 'تعذر قراءة الملف المختار. جرّب ملف .xlsx آخر.');
       return;
     }
+    // The bytes decide, not the name: a legacy .xls is an OLE2 container that
+    // this parser cannot read, and saying so beats "not a valid Excel file".
+    if (isLegacyXls(bytes)) {
+      if (context.mounted) {
+        toast(context, 'هذا ملف Excel قديم بصيغة .xls. افتحه في Excel أو LibreOffice واحفظه بصيغة .xlsx ثم أعد المحاولة.');
+      }
+      return;
+    }
+    if (!isZip(bytes)) {
+      if (context.mounted) toast(context, 'الملف المختار ليس ملف Excel.');
+      return;
+    }
     final RegisterParse p;
     try {
       p = parseRegister(bytes, app.snap);
     } catch (_) {
-      if (context.mounted) toast(context, 'الملف ليس بصيغة Excel صالحة (.xlsx).');
+      if (context.mounted) toast(context, 'تعذر قراءة الملف. إن كان محمياً بكلمة سر، احفظه بدون حماية بصيغة .xlsx.');
       return;
     }
     if (!context.mounted) return;
