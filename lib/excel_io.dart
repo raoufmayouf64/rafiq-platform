@@ -10,29 +10,162 @@ import 'models.dart';
 
 String _cell(Data? d) => d?.value?.toString().trim() ?? '';
 
-/// Parses students from an .xlsx. Expected columns:
-/// registration number, last name, first name, group, specialty, year.
-/// A header row is skipped. A row without a group is skipped and counted:
-/// the group is what ties the student to his module.
+/// Parses students from an .xlsx roster.
+///
+/// Two shapes are accepted. A plain table carries one student per row and a
+/// column per field, found by its header text (رقم التسجيل، اللقب، الاسم، الفوج،
+/// التخصص، السنة); the old fixed order is only a fallback. A university
+/// attendance sheet carries several title rows above its header and states the
+/// group once for the whole sheet («الفوج : السابع»), sometimes with a
+/// subgroup («المجموعة : الثانية»).
+///
+/// A row whose registration number is not plausible is not a student, and a row
+/// with no group at all is skipped and counted: the group is what ties the
+/// student to his module.
 class StudentsParse {
   final List<Student> students;
   final int skippedNoGroup;
-  const StudentsParse(this.students, this.skippedNoGroup);
+
+  /// The group a sheet states once above its header, e.g. «فوج 7 · مجموعة 2».
+  final String sheetGroup;
+  const StudentsParse(this.students, this.skippedNoGroup, [this.sheetGroup = '']);
+}
+
+/// Arabic text folded for matching: no diacritics, one alef, one teh marbuta,
+/// one alef maqsura, single spaces.
+String _flat(String s) {
+  var t = s.replaceAll(RegExp(r'[\u064B-\u0652\u0640]'), '');
+  t = t.replaceAll(RegExp('[أإآ]'), 'ا').replaceAll('ة', 'ه').replaceAll('ى', 'ي');
+  return t.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+const _ordinals = <String, String>{
+  'اول': '1', 'حادي': '1', 'ثاني': '2', 'ثالث': '3', 'رابع': '4', 'خامس': '5',
+  'سادس': '6', 'سابع': '7', 'ثامن': '8', 'تاسع': '9', 'عاشر': '10',
+};
+
+/// The number a group is named by: a digit when there is one, otherwise the
+/// ordinal word («السابع» is 7). Null when it names no number at all.
+String? _numberIn(String s) {
+  final t = _flat(s);
+  final d = RegExp(r'\d+').firstMatch(t)?.group(0);
+  if (d != null) return d.replaceFirst(RegExp(r'^0+(?=.)'), '');
+  for (final e in _ordinals.entries) {
+    if (t.contains(e.key)) return e.value;
+  }
+  return null;
+}
+
+/// Reads the value a line gives to [word], e.g. «الفوج» in
+/// «المجموعة : الثانية ======== الفوج : السابع». The value stops at the other
+/// label, so one label never swallows the other.
+String _valueAfter(String text, String word) {
+  final t = _flat(text);
+  final i = t.indexOf(word);
+  if (i < 0) return '';
+  var rest = t.substring(i + word.length);
+  rest = rest.replaceFirst(RegExp(r'^\s*[:：\-–]*\s*'), '');
+  rest = rest.replaceAll(RegExp(r'[=\-_*]+'), ' ').trim();
+  for (final other in const ['الفوج', 'المجموعه']) {
+    if (other == word) continue;
+    final j = rest.indexOf(other);
+    if (j > 0) rest = rest.substring(0, j).trim();
+  }
+  return rest;
+}
+
+/// Where each field sits, once the header row is found.
+class _Fields {
+  int row = -1;
+  int reg = -1;
+  int last = -1;
+  int first = -1;
+  int group = -1;
+  int spec = -1;
+  int year = -1;
+}
+
+/// Finds the header row by its own words, so a sheet with an extra leading
+/// column or a different column order still imports.
+_Fields? _fieldsOf(List<List<Data?>> rows) {
+  final limit = rows.length < 40 ? rows.length : 40;
+  for (var r = 0; r < limit; r++) {
+    final cells = [for (final d in rows[r]) _flat(_cell(d))];
+    var reg = -1, last = -1, first = -1;
+    for (var c = 0; c < cells.length; c++) {
+      final t = cells[c];
+      if (t.isEmpty) continue;
+      if (reg < 0 && t.contains('التسجيل')) reg = c;
+      if (last < 0 && t.contains('اللقب')) last = c;
+      if (first < 0 && t.contains('الاسم')) first = c;
+    }
+    if (reg < 0 || last < 0 || first < 0) continue;
+    final f = _Fields()
+      ..row = r
+      ..reg = reg
+      ..last = last
+      ..first = first;
+    for (var c = 0; c < cells.length; c++) {
+      final t = cells[c];
+      if (t.isEmpty) continue;
+      if (f.group < 0 && t.contains('الفوج')) f.group = c;
+      if (f.spec < 0 && t.contains('التخصص')) f.spec = c;
+      if (f.year < 0 && t.contains('السنه')) f.year = c;
+    }
+    return f;
+  }
+  return null;
+}
+
+/// A registration number a student row can carry: digits, at least four of
+/// them, and no Arabic word («يوم:» and title rows are not students).
+bool _plausibleReg(String v) {
+  final t = v.replaceAll(RegExp(r'\s'), '');
+  if (t.isEmpty) return false;
+  if (!RegExp(r'^[0-9A-Za-z/\-.]+$').hasMatch(t)) return false;
+  return RegExp(r'\d').allMatches(t).length >= 4;
 }
 
 StudentsParse parseStudents(Uint8List bytes) {
   final book = Excel.decodeBytes(bytes);
   if (book.tables.isEmpty) return const StudentsParse([], 0);
   final sheet = book.tables.values.first;
+  final rows = sheet.rows;
+  final fields = _fieldsOf(rows);
+
+  // The group a sheet states once above its header.
+  var sheetGroup = '';
+  if (fields != null) {
+    for (var r = 0; r < fields.row; r++) {
+      for (final d in rows[r]) {
+        final t = _flat(_cell(d));
+        if (!t.contains('الفوج')) continue;
+        final g = _valueAfter(t, 'الفوج');
+        if (g.isEmpty) continue;
+        final n = _numberIn(g);
+        sheetGroup = 'فوج ${n ?? g}';
+        final sub = _valueAfter(t, 'المجموعه');
+        if (sub.isNotEmpty) sheetGroup = '$sheetGroup · مجموعة ${_numberIn(sub) ?? sub}';
+      }
+    }
+  }
+
   final out = <Student>[];
   var skipped = 0;
-  for (var r = 0; r < sheet.rows.length; r++) {
-    final row = sheet.rows[r];
-    final reg = row.isNotEmpty ? _cell(row[0]) : '';
+  final start = fields == null ? 0 : fields.row + 1;
+  for (var r = start; r < rows.length; r++) {
+    final row = rows[r];
+    String at(int i) => (i >= 0 && i < row.length) ? _cell(row[i]) : '';
+    final reg = fields == null ? at(0) : at(fields.reg);
     if (reg.isEmpty) continue;
-    final looksLikeHeader = r == 0 && RegExp(r'[^\d/\-\s.]').hasMatch(reg) && reg.length > 3;
-    if (looksLikeHeader) continue;
-    final group = row.length > 3 ? _cell(row[3]) : '';
+    if (fields == null) {
+      final looksLikeHeader = r == 0 && RegExp(r'[^\d/\-\s.]').hasMatch(reg) && reg.length > 3;
+      if (looksLikeHeader) continue;
+    } else if (!_plausibleReg(reg)) {
+      continue;
+    }
+    final columnGroup = fields == null ? at(3) : at(fields.group);
+    final group = columnGroup.isNotEmpty ? columnGroup : sheetGroup;
     if (group.isEmpty) {
       skipped++;
       continue;
@@ -40,14 +173,14 @@ StudentsParse parseStudents(Uint8List bytes) {
     out.add(Student(
       id: '',
       regNo: reg.endsWith('.0') ? reg.substring(0, reg.length - 2) : reg,
-      lastName: row.length > 1 ? _cell(row[1]) : '',
-      firstName: row.length > 2 ? _cell(row[2]) : '',
+      lastName: fields == null ? at(1) : at(fields.last),
+      firstName: fields == null ? at(2) : at(fields.first),
       group: group,
-      specialty: row.length > 4 ? _cell(row[4]) : '',
-      year: row.length > 5 ? _cell(row[5]) : '',
+      specialty: fields == null ? at(4) : at(fields.spec),
+      year: fields == null ? at(5) : at(fields.year),
     ));
   }
-  return StudentsParse(out, skipped);
+  return StudentsParse(out, skipped, sheetGroup);
 }
 
 /// One attendance cell parsed from a register file.
@@ -306,3 +439,4 @@ Future<void> shareBytes(Uint8List bytes, String filename) async {
   await f.writeAsBytes(bytes, flush: true);
   await SharePlus.instance.share(ShareParams(files: [XFile(f.path)]));
 }
+
