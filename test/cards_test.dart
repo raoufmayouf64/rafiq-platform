@@ -33,7 +33,7 @@ CatalogEntry _e(String id, String m) => CatalogEntry(id: id, module: m, specialt
 void main() {
   newStudentApprovalTest();
   groupMismatchApprovalTest();
-  testWidgets('student home: one card per module, request only when not asked yet', (t) async {
+  testWidgets('student home: one card per module, the code is the only way in', (t) async {
     t.view.physicalSize = const Size(1080, 2200);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
@@ -48,16 +48,15 @@ void main() {
     expect(find.text('منهجية البحث العلمي'), findsOneWidget);
     expect(find.text('في انتظار موافقة الأستاذ'), findsOneWidget);
     expect(find.text('تمت الموافقة'), findsOneWidget);
-    expect(find.text('طلب الانضمام'), findsOneWidget); // none only
+    expect(find.text('الانضمام برمز المقياس'), findsOneWidget); // the card he is not in
+    expect(find.text('طلب الانضمام'), findsNothing); // no request flow left
     expect(find.text('عرض نتائجي'), findsOneWidget); // approved only
-    // The registration request is sent by itself, once, for the card with none.
-    expect(src.requested, ['code1/2024001/فوج 1']);
-    await t.tap(find.text('طلب الانضمام'));
-    await t.pump();
-    await t.pump();
-    expect(src.requested.length, 2); // manual retry still works
+    // Nothing is joined from a card by itself any more.
+    expect(src.requested, isEmpty);
+    await t.tap(find.text('الانضمام برمز المقياس'));
+    await t.pumpAndSettle();
+    expect(find.text('رمز المقياس'), findsOneWidget); // the code screen
   });
-
 
   testWidgets('student home: assigned research badge shows, then dims once the module is opened', (t) async {
     t.view.physicalSize = const Size(1080, 2200);
@@ -82,7 +81,7 @@ void main() {
     expect(find.textContaining('عنوان بحثك وصل'), findsNothing);
   });
 
-  testWidgets('student home: no loose match means no auto request, he picks the module', (t) async {
+  testWidgets('student home: a module that does not match still joins by code', (t) async {
     t.view.physicalSize = const Size(1080, 2200);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
@@ -92,10 +91,13 @@ void main() {
     await t.pump();
     expect(src.requested, isEmpty);
     expect(find.textContaining('لا يوجد مقياس يطابق تخصصك وسنتك'), findsOneWidget);
-    await t.tap(find.text('طلب الانضمام'));
+    await t.tap(find.text('الانضمام برمز المقياس'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'abc123');
     await t.pump();
-    await t.pump();
-    expect(src.requested, ['code1/2024001/فوج 1']);
+    await t.tap(find.text('انضم إلى المقياس'));
+    await t.pumpAndSettle();
+    expect(src.requested, ['abc123/2024001/فوج 1']);
   });
 
   test('loose match: typed specialty and group, year is ignored', () {
@@ -273,3 +275,4 @@ void newStudentApprovalTest() {
     expect(store.synced.first.specialty, 'علم الاجتماع');
   });
 }
+
