@@ -23,6 +23,10 @@ void main() {
       home: ChangeNotifierProvider.value(value: app, child: const Scaffold(body: StudentsScreen())),
     ));
     await t.pump(const Duration(milliseconds: 300));
+    // The roster now opens on the group cards: open the student's group first.
+    expect(find.textContaining('Aa'), findsNothing);
+    await t.tap(find.text('G1'));
+    await t.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('Aa'), findsOneWidget);
     await t.tap(find.byIcon(Icons.delete_outline));
     await t.pump(const Duration(milliseconds: 300));
