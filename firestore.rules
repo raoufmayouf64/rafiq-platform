@@ -496,11 +496,9 @@ service cloud.firestore {
         // Everything he can read afterwards is keyed by that number, so joining
         // shows him nothing of another student. The teacher can still delete the
         // claim and put him out.
-        // The caller's own uid is checked first, so a teacher writing a claim
-        // for a student never runs the student path's reads at all.
         allow create: if request.auth != null
-          && request.resource.data.uid == request.auth.uid
           && request.resource.data.keys().hasOnly(['uid', 'name'])
+          && request.resource.data.uid == request.auth.uid
           && studentIn()
           && acct(request.auth.uid).get('verified', false) == true
           && live(request.auth.uid)
