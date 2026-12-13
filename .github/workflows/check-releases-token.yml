@@ -1,0 +1,24 @@
+name: Check RELEASES_TOKEN
+
+# Read-only check that the stored fine-grained token can read the releases
+# repository and nothing else. It prints HTTP status codes only, never the
+# token itself.
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read the releases repo with the stored token
+        env:
+          TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TOKEN:-}" ]; then echo "RELEASES_TOKEN is empty"; exit 1; fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" https://api.github.com/repos/raoufmayouf64/rafiq-releases)
+          echo "releases repo read: $code"
+          other=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" https://api.github.com/repos/raoufmayouf64/rafiq-platform)
+          echo "platform repo read (expected 404): $other"
+          test "$code" = "200"
+          test "$other" = "404"
