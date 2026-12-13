@@ -47,7 +47,7 @@ abstract class PortalSource {
   /// Module cards that match the student's specialty, year and group.
   Future<List<ModuleCard>> cards(Account a) async => const [];
 
-  /// Asks the teacher of this module to approve the student.
+  /// Joins the module at once, binding the student to his record.
   Future<void> requestJoin(String code, String bac, String name,
       {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async {}
 
@@ -135,25 +135,12 @@ class FirestorePortalSource extends PortalSource {
   Future<void> requestJoin(String code, String bac, String name,
       {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async {
     final user = FirebaseAuth.instance.currentUser!;
-    final ref = FirebaseFirestore.instance.collection('portals').doc(code).collection('requests').doc(user.uid);
-    // A request the platform turned down stays on file so the student can read
-    // the reason; asking again replaces it, so clear the old one first.
-    try {
-      final old = await ref.get();
-      if (old.exists) await ref.delete();
-    } catch (_) {}
-    try {
-      await ref.set({'uid': user.uid, 'bac': bac, 'name': name, 'group': group, 'first': first, 'last': last, 'specialty': specialty, 'year': year});
-    } on FirebaseException catch (e) {
-      // Server rules that predate the extra fields: send fewer fields.
-      if (e.code != 'permission-denied') rethrow;
-      try {
-        await ref.set({'uid': user.uid, 'bac': bac, 'name': name, 'group': group, 'first': first, 'last': last});
-      } on FirebaseException catch (e2) {
-        if (e2.code != 'permission-denied') rethrow;
-        await ref.set({'uid': user.uid, 'bac': bac, 'name': name});
-      }
-    }
+    // Joining is immediate now: the module code is shared in class, and the
+    // security rules only accept the claim when the teacher's record carries
+    // this student's own registration number and group. The teacher keeps the
+    // power to delete the claim and put him out of the module.
+    final ref = FirebaseFirestore.instance.collection('portals').doc(code).collection('claims').doc(bac);
+    await ref.set({'uid': user.uid, 'name': name});
   }
 
   @override
@@ -603,9 +590,8 @@ class _StudentHomeState extends State<StudentHome> {
     } catch (_) {}
   }
 
-  /// A new student's registration goes to the teacher by itself: every module
-  /// that matches his profile and has no request yet gets one, and the card
-  /// then shows "waiting for the teacher".
+  /// Every module that matches his profile and that he is not bound to yet is
+  /// joined at once, so the app is usable from the first sign-in.
   Future<void> _autoRequest(List<ModuleCard> list) async {
     var sent = false;
     for (final m in list) {
@@ -641,7 +627,7 @@ class _StudentHomeState extends State<StudentHome> {
     setState(() => busyCode = c.entry.code);
     try {
       await _send(c.entry.code);
-      if (mounted) toast(context, 'أُرسل طلبك إلى الأستاذ');
+      if (mounted) toast(context, 'انضممت إلى المقياس');
     } on FirebaseException catch (e) {
       if (!mounted) return;
       if (e.code == 'permission-denied' && !_yearFits(c.entry)) {
@@ -651,10 +637,10 @@ class _StudentHomeState extends State<StudentHome> {
             'سنتك في حسابك «${widget.account.year}» وسنة المقياس «${c.entry.year}»، ولا يُقبل الطلب حتى تتطابقا. '
             'اطلب من إدارة المنصة تصحيح سنتك في حسابك، ثم أعد الطلب.');
       } else {
-        toast(context, 'تعذر إرسال الطلب. تأكد أن بريدك مؤكد وأن بياناتك تطابق المقياس.');
+        toast(context, 'تعذر الانضمام: تأكد أن رقم تسجيلك وفوجك مطابقان لقائمة الأستاذ.');
       }
     } catch (_) {
-      if (mounted) toast(context, 'تعذر إرسال الطلب. تأكد أن بريدك مؤكد وأن بياناتك تطابق المقياس.');
+      if (mounted) toast(context, 'تعذر الانضمام: تأكد أن رقم تسجيلك وفوجك مطابقان لقائمة الأستاذ.');
     } finally {
       if (mounted) setState(() => busyCode = null);
       _reload();
