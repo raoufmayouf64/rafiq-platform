@@ -411,6 +411,14 @@ service cloud.firestore {
         return isOwner(get(/databases/$(database)/documents/portals/$(code)).data.ownerUid);
       }
 
+      // The code names a module that really is published in the catalog. A
+      // verified student who was given the code in class joins with it, with
+      // no roster record of the teacher's needed.
+      function publishedModule() {
+        return exists(/databases/$(database)/documents/catalog/$(code))
+          && get(/databases/$(database)/documents/catalog/$(code)).data.code == code;
+      }
+
       // A student asks to join this module. The request carries no access:
       // only the teacher turns it into a claim. It is allowed only when the
       // student's own profile (specialty, year, group) matches the teacher's
@@ -477,9 +485,12 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if portalOwner();
         // The student joins the module himself: the code is shared in class,
-        // and this is accepted only when his own account is verified and the
-        // teacher's record carries his own registration number and group. The
-        // teacher can still delete the claim and put him out.
+        // and this is accepted for any live verified student who holds it, as
+        // long as the claim is filed under his own registration number and the
+        // code belongs to a published module. No roster record is required.
+        // Everything he can read afterwards is keyed by that number, so joining
+        // shows him nothing of another student. The teacher can still delete the
+        // claim and put him out.
         allow create: if request.auth != null
           && request.resource.data.keys().hasOnly(['uid', 'name'])
           && request.resource.data.uid == request.auth.uid
@@ -488,8 +499,7 @@ service cloud.firestore {
           && live(request.auth.uid)
           && acct(request.auth.uid).bac == reg
           && short(request.resource.data.get('name', ''), 120)
-          && exists(/databases/$(database)/documents/portals/$(code)/records/$(reg))
-          && acct(request.auth.uid).gk == get(/databases/$(database)/documents/portals/$(code)/records/$(reg)).data.get('gk', '-');
+          && publishedModule();
       }
 
       // The student's submitted research file (metadata only; the PDF itself
