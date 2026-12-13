@@ -550,6 +550,14 @@ class Snapshot {
 }
 
 /// One teacher's course as listed for student sign-up. Public, PII-free.
+/// A student who joined a module with its code and has no row in the
+/// teacher's own list. The teacher sees these on the requests screen and can
+/// put any of them out.
+class Joiner {
+  final String reg, name, uid;
+  const Joiner({required this.reg, this.name = '', this.uid = ''});
+}
+
 class CatalogEntry {
   final String id; // teacher uid (opaque)
   final String module, specialty, year;
@@ -617,3 +625,4 @@ class ModuleInfo {
   String get title => (name.isEmpty || name == 'اسم المقياس') ? 'مقياس بدون اسم' : name;
   String get subtitle => [level, specialty].where((e) => e.isNotEmpty).join(' · ');
 }
+
