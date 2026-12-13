@@ -100,6 +100,48 @@ void main() {
     expect(src.requested, ['abc123/2024001/فوج 1']);
   });
 
+  test('one module published under two codes is one card', () {
+    final a = ModuleCard(
+        const CatalogEntry(id: '8734mzds', module: 'مدخل الى علم المكتبات', specialty: 'علوم انسانية', year: 'ليسانس 1 - جذع مشترك', groups: ['فوج 7'], code: '8734mzds'),
+        CardState.none,
+        matched: true);
+    final b = ModuleCard(
+        const CatalogEntry(id: 'nddkp3wq', module: 'مدخل الى علم المكتبات', specialty: 'جذع مشترك علوم إنسانية', year: 'ليسانس 1', groups: [], code: 'nddkp3wq'),
+        CardState.none,
+        matched: true);
+    final out = dedupeCards([a, b]);
+    expect(out.length, 1);
+    // The entry that names his groups wins when he is in neither.
+    expect(out.single.entry.code, '8734mzds');
+    expect(out.single.matched, isTrue);
+  });
+
+  test('the entry he already joined wins over the one with groups', () {
+    final joined = ModuleCard(
+        const CatalogEntry(id: 'nddkp3wq', module: 'مدخل الى علم المكتبات', specialty: 'جذع مشترك علوم إنسانية', year: 'ليسانس 1', groups: [], code: 'nddkp3wq'),
+        CardState.joined);
+    final withGroups = ModuleCard(
+        const CatalogEntry(id: '8734mzds', module: 'مدخل الى علم المكتبات', specialty: 'علوم انسانية', year: 'ليسانس 1 - جذع مشترك', groups: ['فوج 7'], code: '8734mzds'),
+        CardState.none,
+        matched: true);
+    final out = dedupeCards([withGroups, joined]);
+    expect(out.length, 1);
+    expect(out.single.entry.code, 'nddkp3wq');
+    expect(out.single.state, CardState.joined);
+  });
+
+  test('the same module in another year stays its own card', () {
+    final one = ModuleCard(
+        const CatalogEntry(id: 'a1', module: 'مدخل الى علم المكتبات', specialty: 'علوم انسانية', year: 'ليسانس 1', groups: [], code: 'a1'),
+        CardState.none,
+        matched: true);
+    final two = ModuleCard(
+        const CatalogEntry(id: 'a2', module: 'مدخل الى علم المكتبات', specialty: 'علوم انسانية', year: 'ليسانس 2', groups: [], code: 'a2'),
+        CardState.none,
+        matched: true);
+    expect(dedupeCards([one, two]).length, 2);
+  });
+
   test('loose match: typed specialty and group, year is ignored', () {
     const e = CatalogEntry(id: 'a', module: 'm', specialty: 'علوم انسانية واجتماعية', year: 'ماستر1', groups: ['07', '02'], code: 'c');
     expect(e.looseMatches(specialty: 'علوم إنسانية و اجتماعية', group: 'فوج 7'), isTrue); // spaces are ignored
@@ -177,7 +219,7 @@ void main() {
     await t.tap(find.text('رفض').last);
     await t.pumpAndSettle();
     expect(store.requests, isEmpty);
-    expect(find.text('لا توجد طلبات في الانتظار.'), findsOneWidget);
+    expect(find.text('لا توجد طلبات في الانتظار، ولا أحد انضم برمز المقياس.'), findsOneWidget);
   });
 }
 
