@@ -21,7 +21,6 @@ import 'widgets.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: firebaseOptions);
-  await loadBgColor();
   await loadDarkMode();
   darkMode.addListener(() => WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll()));
   runApp(const RafiqApp());
@@ -34,18 +33,16 @@ class RafiqApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: darkMode,
-      builder: (context, dark, _) => ValueListenableBuilder<Color>(
-      valueListenable: bgColor,
-      builder: (context, bg, _) => MaterialApp(
+      builder: (context, dark, _) => MaterialApp(
       title: 'Alrafiq',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(bg),
+      theme: buildTheme(),
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
       home: UpdateWatcher(child: SplashGate(child: OnboardingGate(signedIn: () => FirebaseAuth.instance.currentUser != null, child: const AuthGate()))),
-    )));
+    ));
   }
 }
 
