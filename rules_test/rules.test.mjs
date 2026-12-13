@@ -35,6 +35,8 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(d, 'portals/code1/records/r2'), { firstName: 'b', gk: '1' });
   await setDoc(doc(d, 'accounts/stu11'), { role: 'student', verified: true, first: 'c', last: 'd', bac: 'r11', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
   await setDoc(doc(d, 'portals/code1/records/r11'), { firstName: 'c', gk: '1' });
+  await setDoc(doc(d, 'accounts/stu12'), { role: 'student', first: 'e', last: 'f', bac: 'r12', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
+  await setDoc(doc(d, 'portals/code1/records/r12'), { firstName: 'e', gk: '1' });
 });
 
 test('accounts: create once, no role change, no reading others', async () => {
@@ -117,7 +119,7 @@ test('request: only a verified student whose specialty, year and group match the
 
 test('a verified student binds his own record himself, and only that one', async () => {
   await assertFails(getDoc(doc(S('stu11'), 'portals/code1/records/r11')));                              // nothing yet
-  await assertFails(setDoc(doc(Su('stu11'), 'portals/code1/claims/r11'), { uid: 'stu11', name: 'a' }));  // card not attested
+  await assertFails(setDoc(doc(S('stu12'), 'portals/code1/claims/r12'), { uid: 'stu12', name: 'a' }));  // card not attested
   await assertFails(setDoc(doc(S('stu11'), 'portals/code1/claims/r1'), { uid: 'stu11', name: 'a' }));    // his number is r11, not r1
   await assertFails(setDoc(doc(S('stu5'), 'portals/code1/claims/r1'), { uid: 'stu5', name: 'a' }));      // group key differs from the record
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r1'), { uid: 'stu3', name: 'a' }));      // someone else's uid
