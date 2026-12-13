@@ -97,8 +97,18 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Future<void> _import(BuildContext context, AppState app) async {
-    final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['xlsx']);
+    // No type filter on purpose: some providers (chat apps, cloud roots) report
+    // a .xlsx as a generic type, and Android then greys the file out so it can
+    // never be tapped. Accept any file here and check the extension ourselves.
+    final f = await FilePicker.pickFile(type: FileType.any);
     if (f == null) return; // the teacher cancelled: nothing to say
+    final pickedName = f.name.toLowerCase();
+    if (!pickedName.endsWith('.xlsx') && !pickedName.endsWith('.xls')) {
+      if (context.mounted) {
+        toast(context, 'الملف المختار ليس ملف Excel. اختر ملفاً ينتهي بـ .xlsx');
+      }
+      return;
+    }
     // On Android the picker hands back a content:// URI, and PlatformFile.path
     // is null for anything that is not a local file, so reading by path made
     // the whole import do nothing at all. readAsBytes() works for both.
