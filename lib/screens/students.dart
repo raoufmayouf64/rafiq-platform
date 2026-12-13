@@ -30,6 +30,18 @@ String groupKeyOf(Student s) {
   return g.isEmpty ? '' : Student.yearKey(g);
 }
 
+/// The title on a group's card. A bare number becomes «فوج 1», which is what
+/// the teacher says in class; a name he typed himself, «فوج 7 · مجموعة 2» or
+/// «G1», is kept word for word; and the students with no group get their own.
+String groupCardLabel(String key, String stored) {
+  if (key.isEmpty) return 'بلا فوج';
+  final s = stored.trim();
+  if (s.isEmpty) return 'فوج $key';
+  if (s.contains('فوج')) return s;
+  if (RegExp(r'^\d+$').hasMatch(s)) return 'فوج $s';
+  return s;
+}
+
 /// Groups the roster by group, unassigned last, so the cards always add up to
 /// the same number the dashboard shows.
 List<GroupBucket> groupBuckets(List<Student> students) {
@@ -48,13 +60,7 @@ List<GroupBucket> groupBuckets(List<Student> students) {
   // the teacher typed himself, «فوج 7 · مجموعة 2», stays as he wrote it.
   final out = <GroupBucket>[
     for (final e in lists.entries)
-      GroupBucket(
-        e.key,
-        e.key.isEmpty
-            ? 'بلا فوج'
-            : ((labels[e.key] ?? '').contains('فوج') ? labels[e.key]! : 'فوج ${e.key}'),
-        e.value,
-      ),
+      GroupBucket(e.key, groupCardLabel(e.key, labels[e.key] ?? ''), e.value),
   ]..sort((a, b) {
       if (a.key.isEmpty) return 1;
       if (b.key.isEmpty) return -1;
