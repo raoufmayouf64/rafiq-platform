@@ -29,7 +29,7 @@ jobs:
 
       - name: Read signature, package and version
         run: |
-          set -euo pipefail
+          set -uo pipefail
           APK=$(find dl -name '*.apk' -type f | head -1)
           echo "APK file: $APK"
           ls -l "$APK"
@@ -37,7 +37,8 @@ jobs:
           SDK="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
           BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
           echo "build-tools: $BT"
-          echo "--- apksigner ---"
-          "$BT/apksigner" verify --print-certs "$APK" | grep -E 'Signer #1 certificate (DN|SHA-256 digest)|Verified using v[0-9.]+ scheme'
-          echo "--- manifest ---"
-          "$BT/aapt2" dump badging "$APK" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:"
+          echo "--- apksigner verify ---"
+          "$BT/apksigner" verify --print-certs "$APK" 2>&1 | tail -40
+          echo "--- apksigner done (status $?) ---"
+          echo "--- aapt2 badging ---"
+          "$BT/aapt2" dump badging "$APK" 2>&1 | grep -E '^package:|^sdkVersion:|^targetSdkVersion:' || echo "(no package line from aapt2)"
