@@ -35,10 +35,9 @@ service cloud.firestore {
     // email link for students: nothing opens before the admin approves his
     // card, and everything opens the moment he does.
     function studentIn() {
-      // A student's account is active as soon as it exists: the card check is
-      // no longer a gate, and a module is joined by the student himself.
       return request.auth != null
         && acct(request.auth.uid).get('role', '') == 'student'
+        && acct(request.auth.uid).get('verified', false) == true
         && live(request.auth.uid);
     }
     function okGrade(v, max) {
@@ -436,6 +435,7 @@ service cloud.firestore {
           && request.resource.data.get('specialty', acct(uid).specialty) == acct(uid).specialty
           && request.resource.data.get('year', acct(uid).year) == acct(uid).year
           && acct(uid).role == 'student'
+          && acct(uid).get('verified', false) == true
           && live(uid)
           && request.resource.data.bac == acct(uid).bac
           && catalogMatches(uid);
@@ -455,19 +455,21 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/portals/$(code)/requests/$(request.resource.data.uid))
           && get(/databases/$(database)/documents/portals/$(code)/requests/$(request.resource.data.uid)).data.bac == reg
           && acct(request.resource.data.uid).role == 'student'
+          && acct(request.resource.data.uid).get('verified', false) == true
           && acct(request.resource.data.uid).bac == reg
           && exists(/databases/$(database)/documents/portals/$(code)/records/$(reg))
           && acct(request.resource.data.uid).gk == get(/databases/$(database)/documents/portals/$(code)/records/$(reg)).data.get('gk', '-');
         allow update: if false;
         allow delete: if portalOwner();
         // The student joins the module himself: the code is shared in class,
-        // and this is accepted only when the teacher's record carries his own
-        // registration number and his own group. The teacher can still delete
-        // the claim and put him out.
+        // and this is accepted only when his own account is verified and the
+        // teacher's record carries his own registration number and group. The
+        // teacher can still delete the claim and put him out.
         allow create: if request.auth != null
           && request.resource.data.keys().hasOnly(['uid', 'name'])
           && request.resource.data.uid == request.auth.uid
           && studentIn()
+          && acct(request.auth.uid).get('verified', false) == true
           && live(request.auth.uid)
           && acct(request.auth.uid).bac == reg
           && short(request.resource.data.get('name', ''), 120)
