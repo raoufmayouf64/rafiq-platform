@@ -98,10 +98,11 @@ jobs:
           if [ "$HSIZE" != "$SIZE" ] || [ "$HMD5" != "$MD5" ]; then echo "WARN: hosted bytes differ (size $HSIZE md5 $HMD5)"; fi
           set +e
           gh release create v1.6.9 -R "$GITHUB_REPOSITORY" --title "1.6.9" --notes "build 38" 2>&1 | tail -2
-          gh release upload v1.6.9 "$APK#rafiq-platform-1.6.9.apk" -R "$GITHUB_REPOSITORY" --clobber 2>&1 | tail -4
+          gh release upload v1.6.9 "$APK" -R "$GITHUB_REPOSITORY" --clobber 2>&1 | tail -4
           set -e
-          if gh release view v1.6.9 -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "rafiq-platform-1.6.9.apk"; then
-            echo "DIRECT URL: https://github.com/$GITHUB_REPOSITORY/releases/download/v1.6.9/rafiq-platform-1.6.9.apk"
+          NAME=$(gh release view v1.6.9 -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name|endswith(".apk")) | .name' | head -1)
+          if [ -n "$NAME" ]; then
+            echo "DIRECT URL: https://github.com/$GITHUB_REPOSITORY/releases/download/v1.6.9/$NAME"
           else
             echo "RELEASE ASSET MISSING"
             exit 1
