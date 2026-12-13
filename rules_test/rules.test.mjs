@@ -33,6 +33,8 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(d, 'portals/code1'), { ownerUid: 't1', courseName: 'c' });
   await setDoc(doc(d, 'portals/code1/records/r1'), { firstName: 'a', gk: '1' });
   await setDoc(doc(d, 'portals/code1/records/r2'), { firstName: 'b', gk: '1' });
+  await setDoc(doc(d, 'accounts/stu11'), { role: 'student', verified: true, first: 'c', last: 'd', bac: 'r11', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
+  await setDoc(doc(d, 'portals/code1/records/r11'), { firstName: 'c', gk: '1' });
 });
 
 test('accounts: create once, no role change, no reading others', async () => {
@@ -113,12 +115,21 @@ test('request: only a verified student whose specialty, year and group match the
   await assertSucceeds(setDoc(doc(S('stu5'), 'portals/code1/requests/stu5'), REQ('stu5', 'r1')));       // profile group 1, record group key differs
 });
 
-test('matching selectors and a pending request reveal nothing; no self-made claim', async () => {
-  await assertFails(getDoc(doc(S('stu1'), 'portals/code1/records/r1')));
-  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' }));
-  await assertFails(getDocs(collection(S('stu1'), 'portals/code1/requests')));                          // listing is teacher only
-  await assertSucceeds(getDoc(doc(S('stu1'), 'portals/code1/requests/stu1')));                          // own request
-  await assertFails(getDoc(doc(S('stu3'), 'portals/code1/requests/stu1')));                             // not someone else's
+test('a verified student binds his own record himself, and only that one', async () => {
+  await assertFails(getDoc(doc(S('stu11'), 'portals/code1/records/r11')));                              // nothing yet
+  await assertFails(setDoc(doc(Su('stu11'), 'portals/code1/claims/r11'), { uid: 'stu11', name: 'a' }));  // card not attested
+  await assertFails(setDoc(doc(S('stu11'), 'portals/code1/claims/r1'), { uid: 'stu11', name: 'a' }));    // his number is r11, not r1
+  await assertFails(setDoc(doc(S('stu5'), 'portals/code1/claims/r1'), { uid: 'stu5', name: 'a' }));      // group key differs from the record
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r1'), { uid: 'stu3', name: 'a' }));      // someone else's uid
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a', x: 1 }));// extra field
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r9'), { uid: 'stu1', name: 'a' }));      // no such record
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r11'), { uid: 'stu1', name: 'a' }));     // not his number
+  await assertSucceeds(setDoc(doc(S('stu11'), 'portals/code1/claims/r11'), { uid: 'stu11', name: 'a' }));
+  await assertSucceeds(getDoc(doc(S('stu11'), 'portals/code1/records/r11')));                            // unlocked by his own claim
+  await assertFails(getDoc(doc(S('stu11'), 'portals/code1/records/r1')));                                // only his own record
+  await assertFails(getDocs(collection(S('stu11'), 'portals/code1/requests')));                          // listing is teacher only
+  await assertSucceeds(getDoc(doc(S('stu1'), 'portals/code1/requests/stu1')));                           // own request
+  await assertFails(getDoc(doc(S('stu3'), 'portals/code1/requests/stu1')));                              // not someone else's
   await assertSucceeds(getDocs(collection(T('t1'), 'portals/code1/requests')));
   await assertFails(getDocs(collection(T('t2'), 'portals/code1/requests')));
 });
