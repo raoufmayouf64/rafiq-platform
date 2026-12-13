@@ -415,19 +415,8 @@ service cloud.firestore {
       // verified student who was given the code in class joins with it, with
       // no roster record of the teacher's needed.
       function publishedModule() {
-        // The entry may sit under the code (current) or under the teacher's
-        // uid (the older layout), and both carry the code they publish. Each
-        // lookup is guarded by exists(), so a code nobody published is a plain
-        // false and never an evaluation error.
-        let byCode = /databases/$(database)/documents/catalog/$(code);
-        let portal = /databases/$(database)/documents/portals/$(code);
-        // No let-binding on get(portal): a let is evaluated eagerly, and a
-        // missing portal doc would turn into an evaluation error instead of a
-        // plain false. Inside && the get() only runs once exists() holds.
-        return (exists(byCode) && get(byCode).data.get('code', '') == code)
-          || (exists(portal)
-            && exists(/databases/$(database)/documents/catalog/$(get(portal).data.get('ownerUid', '-')))
-            && get(/databases/$(database)/documents/catalog/$(get(portal).data.get('ownerUid', '-'))).data.get('code', '') == code);
+        return exists(/databases/$(database)/documents/catalog/$(code))
+          && get(/databases/$(database)/documents/catalog/$(code)).data.code == code;
       }
 
       // A student asks to join this module. The request carries no access:
@@ -502,9 +491,11 @@ service cloud.firestore {
         // Everything he can read afterwards is keyed by that number, so joining
         // shows him nothing of another student. The teacher can still delete the
         // claim and put him out.
+        // The caller's own uid is checked first, so a teacher writing a claim
+        // for a student never runs the student path's reads at all.
         allow create: if request.auth != null
-          && request.resource.data.keys().hasOnly(['uid', 'name'])
           && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'name'])
           && studentIn()
           && acct(request.auth.uid).get('verified', false) == true
           && live(request.auth.uid)
