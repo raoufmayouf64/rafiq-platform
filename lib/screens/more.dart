@@ -8,7 +8,6 @@ import '../app_state.dart';
 import '../excel_io.dart';
 import '../models.dart';
 import '../theme.dart';
-import '../update_check.dart';
 import '../widgets.dart';
 import 'research_mgmt.dart' show publishProfileToAll;
 
@@ -416,60 +415,6 @@ class AppPrefsPanels extends StatelessWidget {
               onChanged: setDarkMode,
             )),
           ),
-        ),
-        Panel(
-          title: 'لون الخلفية',
-          child: ValueListenableBuilder<Color>(
-            valueListenable: bgColor,
-            builder: (context, cur, _) => Wrap(spacing: 10, runSpacing: 10, children: [
-              for (final o in kBgChoices)
-                InkWell(
-                  key: ValueKey('bg-${o.$2.toARGB32().toRadixString(16)}'),
-                  onTap: () => setBgColor(o.$2),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    width: 92,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      color: o.$2,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                          color: cur.toARGB32() == o.$2.toARGB32() ? AppColors.primary : AppColors.border,
-                          width: cur.toARGB32() == o.$2.toARGB32() ? 2 : 1),
-                    ),
-                    child: Column(children: [
-                      Icon(cur.toARGB32() == o.$2.toARGB32() ? Icons.check_circle : Icons.circle_outlined,
-                          size: 18, color: AppColors.primary),
-                      const SizedBox(height: 4),
-                      Text(o.$1, style: const TextStyle(fontSize: 12)),
-                    ]),
-                  ),
-                ),
-            ]),
-          ),
-        ),
-        Panel(
-          title: 'التحديثات',
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('الإصدار الحالي $kVersionName (رقم $kBuildNumber)', style: TextStyle(color: AppColors.muted)),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              key: const ValueKey('check-update'),
-              icon: const Icon(Icons.system_update_alt),
-              label: const Text('التحقق من وجود تحديث'),
-              onPressed: () async {
-                final r = await checkUpdate();
-                if (!context.mounted) return;
-                if (r.state == UpdateState.failed) {
-                  toast(context, 'تعذر التحقق من التحديثات. تأكد من الاتصال وأعد المحاولة.');
-                } else if (r.state == UpdateState.upToDate) {
-                  toast(context, 'أنت تستعمل آخر إصدار');
-                } else {
-                  await showUpdateDialog(context, r.info!);
-                }
-              },
-            ),
-          ]),
         ),
         const Panel(
           title: 'من هو الرفيق',
