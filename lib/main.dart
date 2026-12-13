@@ -8,7 +8,6 @@ import 'auth_service.dart';
 import 'firebase_options.dart';
 import 'screens/account_state.dart';
 import 'screens/login.dart';
-import 'screens/verify_card.dart';
 import 'screens/onboarding.dart';
 import 'screens/portal.dart';
 import 'screens/shell.dart';
@@ -136,9 +135,6 @@ class _AuthGateState extends State<AuthGate> {
             }
             if (a.isTeacher && !a.approved) {
               return PendingApprovalScreen(service: service, account: a);
-            }
-            if (a.isStudent && !a.verified) {
-              return VerifyCardScreen(service: service, uid: user.uid, account: a);
             }
             if (a.isStudent) {
               return ExitGuard(
