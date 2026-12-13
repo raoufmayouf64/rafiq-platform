@@ -34,22 +34,22 @@ String groupKeyOf(Student s) {
 /// the same number the dashboard shows.
 List<GroupBucket> groupBuckets(List<Student> students) {
   final lists = <String, List<Student>>{};
-  final labels = <String, String>{};
   for (final s in students) {
     final k = groupKeyOf(s);
     lists.putIfAbsent(k, () => <Student>[]).add(s);
-    final label = s.group.trim();
-    if (label.isNotEmpty && (labels[k] == null || label.length > labels[k]!.length)) {
-      labels[k] = label;
-    }
   }
+  // The card always reads «فوج» and the number, whatever the row stored: an
+  // imported row may hold «1» and a student who joined by code may hold
+  // «فوج 1», and both are the same card, so the label comes from the key.
   final out = <GroupBucket>[
     for (final e in lists.entries)
-      GroupBucket(e.key, e.key.isEmpty ? 'بلا فوج' : (labels[e.key] ?? e.key), e.value),
+      GroupBucket(e.key, e.key.isEmpty ? 'بلا فوج' : 'فوج ${e.key}', e.value),
   ]..sort((a, b) {
       if (a.key.isEmpty) return 1;
       if (b.key.isEmpty) return -1;
-      return a.label.compareTo(b.label);
+      final na = int.tryParse(a.key), nb = int.tryParse(b.key);
+      if (na != null && nb != null) return na.compareTo(nb);
+      return a.key.compareTo(b.key);
     });
   return out;
 }
