@@ -174,7 +174,15 @@ class FirestorePortalSource extends PortalSource {
   bool _fits(CatalogEntry e, Account a) {
     final sp = Student.matchKey(a.specialty);
     if (sp.isEmpty || Student.matchKey(e.specialty) != sp) return false;
-    return Student.yearFits(a.year, e.year);
+    if (!Student.yearFits(a.year, e.year)) return false;
+    // Membership is by profile: the teacher publishes a module for a specialty
+    // and a set of groups, and a student whose account carries that specialty
+    // and one of those groups is in it. A student with no group on his account
+    // still sees his specialty's modules, so a missing group never leaves him
+    // with an empty list.
+    final gk = Student.groupKey(a.group);
+    if (gk.isEmpty || e.groups.isEmpty) return true;
+    return e.groups.any((g) => Student.groupKey(g) == gk);
   }
 
   @override
