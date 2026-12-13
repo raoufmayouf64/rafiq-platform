@@ -36,7 +36,8 @@ jobs:
           APK=$(find dl -name '*.apk' -type f | head -1)
           [ -n "$APK" ] || { echo "no apk found"; exit 1; }
           echo "APK file: $APK"
-          echo "size: $(stat -c %s "$APK") bytes"
+          LOCAL_SIZE=$(stat -c %s "$APK")
+          echo "size: $LOCAL_SIZE bytes"
           GOT=$(sha256sum "$APK" | cut -d' ' -f1)
           LOCAL_MD5=$(md5sum "$APK" | cut -d' ' -f1)
           if [ "$GOT" != "$EXPECT_SHA256" ]; then
@@ -46,32 +47,30 @@ jobs:
           echo "sha256 before upload matches the pinned value"
 
           RESP=$(curl -sS --retry 2 --retry-delay 5 -F "file=@$APK" https://upload.gofile.io/uploadfile)
-          STATUS=$(printf '%s' "$RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("status",""))')
+          STATUS=$(printf '%s' "$RESP" | jq -r '.status // "no-status"')
           if [ "$STATUS" != "ok" ]; then
             echo "ABORT: upload status was '$STATUS'; no retry, treating as ambiguous"
             exit 1
           fi
-
-          eval "$(printf '%s' "$RESP" | python3 -c '
-import json,sys
-d=json.load(sys.stdin)["data"]
-srv=(d.get("servers") or [""])[0]
-print("PAGE=%s" % d.get("downloadPage",""))
-print("TOKEN=%s" % d.get("guestToken",""))
-print("FILEID=%s" % d.get("id",""))
-print("NAME=%s" % d.get("name",""))
-print("HSIZE=%s" % d.get("size",""))
-print("MD5=%s" % d.get("md5",""))
-print("SRV=%s" % srv)
-')"
+          PAGE=$(printf '%s' "$RESP" | jq -r '.data.downloadPage // ""')
+          TOKEN=$(printf '%s' "$RESP" | jq -r '.data.guestToken // ""')
+          FILEID=$(printf '%s' "$RESP" | jq -r '.data.id // ""')
+          NAME=$(printf '%s' "$RESP" | jq -r '.data.name // ""')
+          HSIZE=$(printf '%s' "$RESP" | jq -r '.data.size // 0')
+          MD5=$(printf '%s' "$RESP" | jq -r '.data.md5 // ""')
+          SRV=$(printf '%s' "$RESP" | jq -r '.data.servers[0] // ""')
           echo "::add-mask::$TOKEN"
           echo "download page: $PAGE"
-          echo "host name: $NAME  host size: $HSIZE"
+          echo "host name: $NAME"
+          echo "host size: $HSIZE"
 
-          [ "$HSIZE" = "$(stat -c %s "$APK")" ] || { echo "ABORT: host size $HSIZE differs from local size"; exit 1; }
+          if [ "$HSIZE" != "$LOCAL_SIZE" ]; then
+            echo "ABORT: host size $HSIZE differs from local size $LOCAL_SIZE"
+            exit 1
+          fi
           echo "host size matches local size"
 
-          if [ -n "${MD5:-}" ]; then
+          if [ -n "$MD5" ]; then
             if [ "$MD5" = "$LOCAL_MD5" ]; then
               echo "host-side md5 matches local md5 (bytes at rest are identical)"
             else
@@ -83,21 +82,21 @@ print("SRV=%s" % srv)
           fi
 
           echo "--- round-trip download check ---"
-          DIRECT=""
-          if [ -n "${SRV:-}" ]; then
+          if [ -n "$SRV" ]; then
             CAND="https://$SRV.gofile.io/download/web/$FILEID/$NAME"
             CODE=$(curl -sS -o back.apk -w '%{http_code}' -L "$CAND" || echo 000)
-            echo "direct url attempt returned http $CODE"
-            if [ "$CODE" = "200" ]; then DIRECT=yes; fi
-          fi
-          if [ -n "$DIRECT" ]; then
-            BACK=$(sha256sum back.apk | cut -d' ' -f1)
-            if [ "$BACK" = "$EXPECT_SHA256" ]; then
-              echo "round-trip sha256 matches: a plain download returns identical bytes"
+            echo "direct url http status: $CODE"
+            if [ "$CODE" = "200" ]; then
+              BACK=$(sha256sum back.apk | cut -d' ' -f1)
+              if [ "$BACK" = "$EXPECT_SHA256" ]; then
+                echo "round-trip sha256 matches: a plain download returns identical bytes"
+              else
+                echo "note: round-trip sha256 differs ($BACK); host md5 check above stands"
+              fi
             else
-              echo "note: round-trip sha256 differs ($BACK); relying on the host md5 check above"
+              echo "note: direct url not usable in this run; host md5 check above stands"
             fi
           else
-            echo "note: no direct download url available in this run; host md5 check stands as the byte-equality evidence"
+            echo "note: no server returned; host md5 check above stands"
           fi
           echo "PUBLIC TEST LINK: $PAGE"
