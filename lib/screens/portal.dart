@@ -41,6 +41,58 @@ CardState cardStateOf({
 bool showsModule({required bool fits, required CardState state}) =>
     fits || state != CardState.none;
 
+/// How far along a student is on a module, strongest first.
+const _stateRank = {
+  CardState.approved: 4,
+  CardState.joined: 3,
+  CardState.pending: 2,
+  CardState.rejected: 1,
+  CardState.none: 0,
+};
+
+/// One card per module. Two catalog entries that name the same module for the
+/// same specialty and year are one module to the student, whatever code each
+/// was published under. The entry he is already in wins, so his record and the
+/// code that reaches it stay on the card; otherwise the entry that names his
+/// groups wins, then the older entry.
+List<ModuleCard> dedupeCards(List<ModuleCard> cards) {
+  final groups = <String, List<ModuleCard>>{};
+  final order = <String>[];
+  for (final c in cards) {
+    final k = '${Student.normKey(c.entry.module)}|${Student.matchKey(c.entry.specialty)}|${Student.yearKey(c.entry.year)}';
+    var g = groups[k];
+    if (g == null) {
+      g = <ModuleCard>[];
+      groups[k] = g;
+      order.add(k);
+    }
+    g.add(c);
+  }
+  return [for (final k in order) _mergeCards(groups[k]!)];
+}
+
+ModuleCard _mergeCards(List<ModuleCard> g) {
+  if (g.length == 1) return g[0];
+  final sorted = [...g]..sort((a, b) {
+      final r = (_stateRank[b.state] ?? 0).compareTo(_stateRank[a.state] ?? 0);
+      if (r != 0) return r;
+      final ga = a.entry.groups.isEmpty ? 0 : 1;
+      final gb = b.entry.groups.isEmpty ? 0 : 1;
+      if (ga != gb) return gb.compareTo(ga);
+      return a.entry.id.compareTo(b.entry.id);
+    });
+  final w = sorted.first;
+  String firstText(List<String> v) => v.firstWhere((t) => t.isNotEmpty, orElse: () => '');
+  return ModuleCard(
+    w.entry,
+    w.state,
+    matched: g.any((c) => c.matched),
+    research: firstText([for (final c in g) c.research]),
+    prof: firstText([for (final c in g) c.prof]),
+    reason: firstText([for (final c in g) c.reason]),
+  );
+}
+
 /// One module card on a student's home: published by a teacher for his
 /// specialty, year and group, with where the student stands.
 class ModuleCard {
@@ -138,7 +190,7 @@ class FirestorePortalSource extends PortalSource {
       if (!showsModule(fits: fits, state: st)) continue;
       out.add(ModuleCard(e, st, matched: fits, research: research, prof: prof, reason: reason));
     }
-    return out;
+    return dedupeCards(out);
   }
 
   /// Same specialty, and the same year when both sides have one.
@@ -1180,13 +1232,23 @@ class _JoinByCodeState extends State<JoinByCodeScreen> {
           group: a.group, first: a.first, last: a.last, specialty: a.specialty, year: a.year);
       if (!mounted) return;
       toast(context, 'انضممت إلى المقياس');
+      // Straight inside the module: the code screen is the only step between
+      // him and the content. Coming back lands on his list, already refreshed.
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => StudentPortalScreen(
+          source: widget.source,
+          regNo: a.bac,
+          code: c,
+        ),
+      ));
+      if (!mounted) return;
       Navigator.pop(context, true);
     } on FirebaseException catch (e) {
       if (!mounted) return;
       toast(
           context,
           e.code == 'permission-denied'
-              ? 'لم يُقبل الانضمام: تأكد أن رقم تسجيلك وفوجك مطابقان لقائمة الأستاذ.'
+              ? 'لم يُقبل الانضمام: تحقق من الرمز، ومن أن حسابك موثّق ومن أن الأستاذ نشر المقياس.'
               : 'تعذر الانضمام. تحقق من الاتصال بالإنترنت.');
     } catch (_) {
       if (mounted) toast(context, 'تعذر الانضمام. تحقق من الاتصال بالإنترنت.');
