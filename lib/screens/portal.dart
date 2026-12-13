@@ -283,6 +283,7 @@ class FirestorePortalSource extends PortalSource {
       }
       rethrow;
     }
+    final head = await db.collection('portals').doc(code.trim()).get();
     if (!rec.exists) {
       // A student who joined with the module code has no row in the teacher's
       // list. His claim is the proof he is in the module, so the module still
@@ -313,13 +314,6 @@ class FirestorePortalSource extends PortalSource {
         },
       );
     }
-      if (r['joined'] == true)
-        Panel(
-          title: 'انضممت برمز المقياس',
-          child: Text('أنت داخل المقياس. نقاطك وحضورك يظهران هنا بعد أن يضيفك الأستاذ إلى قائمته.',
-              style: TextStyle(color: AppColors.muted, fontSize: 13)),
-        ),
-    final head = await db.collection('portals').doc(code.trim()).get();
     return PortalData(
       course: (head.data()?['courseName'] ?? '').toString(),
       announcements: ((head.data()?['announcements'] as List?) ?? const [])
@@ -550,6 +544,12 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         ]),
       ),
       const SizedBox(height: 14),
+      if (r['joined'] == true)
+        Panel(
+          title: 'انضممت برمز المقياس',
+          child: Text('أنت داخل المقياس. نقاطك وحضورك يظهران هنا بعد أن يضيفك الأستاذ إلى قائمته.',
+              style: TextStyle(color: AppColors.muted, fontSize: 13)),
+        ),
       if (r['prof'] is Map && ('${(r['prof'] as Map)['name'] ?? ''}'.isNotEmpty || '${(r['prof'] as Map)['bio'] ?? ''}'.isNotEmpty || '${(r['prof'] as Map)['title'] ?? ''}'.isNotEmpty))
         Panel(
           title: 'عن الأستاذ',
