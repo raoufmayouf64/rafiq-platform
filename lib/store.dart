@@ -112,6 +112,9 @@ abstract class DataStore {
 
   /// Students waiting for the teacher's approval on this module.
   Future<List<JoinRequest>> listRequests(String code);
+  /// The students who hold a claim on this module but have no record in the
+  /// teacher's list: he never added them, they joined with the code.
+  Future<List<Joiner>> listJoiners(String code);
 
   /// Approves a request: binds the student's account to his record.
   Future<void> approveRequest(String code, JoinRequest r);
@@ -348,6 +351,8 @@ class MemoryStore implements DataStore {
   final List<String> approved = [];
   @override
   Future<List<JoinRequest>> listRequests(String code) async => List.of(requests);
+  @override
+  Future<List<Joiner>> listJoiners(String code) async => const [];
   @override
   Future<void> approveRequest(String code, JoinRequest r) async {
     approved.add(r.bac);
@@ -822,6 +827,20 @@ class FirestoreStore implements DataStore {
       _portal(code).collection('claims').doc(Student.regKeyOf(regNo)).delete();
 
   @override
+  Future<List<Joiner>> listJoiners(String code) async {
+    final p = _portal(code);
+    final claims = await p.collection('claims').get();
+    final out = <Joiner>[];
+    for (final d in claims.docs) {
+      final rec = await p.collection('records').doc(d.id).get();
+      if (rec.exists) continue;
+      out.add(Joiner(reg: d.id, name: (d.data()['name'] ?? '').toString(), uid: (d.data()['uid'] ?? '').toString()));
+    }
+    out.sort((a, b) => a.name.compareTo(b.name));
+    return out;
+  }
+
+  @override
   Future<List<JoinRequest>> listRequests(String code) async {
     final q = await _portal(code).collection('requests').get();
     return [
@@ -877,3 +896,4 @@ class FirestoreStore implements DataStore {
     return code;
   }
 }
+
