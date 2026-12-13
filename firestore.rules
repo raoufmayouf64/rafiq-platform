@@ -416,12 +416,15 @@ service cloud.firestore {
       // no roster record of the teacher's needed.
       function publishedModule() {
         // The entry may sit under the code (current) or under the teacher's
-        // uid (the older layout), and both carry the code they publish.
-        let owner = get(/databases/$(database)/documents/portals/$(code)).data.ownerUid;
+        // uid (the older layout), and both carry the code they publish. Each
+        // lookup is guarded by exists(), so a code nobody published is a plain
+        // false and never an evaluation error.
         let byCode = /databases/$(database)/documents/catalog/$(code);
-        let byOwner = /databases/$(database)/documents/catalog/$(owner);
+        let portal = /databases/$(database)/documents/portals/$(code);
         return (exists(byCode) && get(byCode).data.code == code)
-          || (exists(byOwner) && get(byOwner).data.code == code);
+          || (exists(portal)
+            && exists(/databases/$(database)/documents/catalog/$(get(portal).data.ownerUid))
+            && get(/databases/$(database)/documents/catalog/$(get(portal).data.ownerUid)).data.code == code);
       }
 
       // A student asks to join this module. The request carries no access:
