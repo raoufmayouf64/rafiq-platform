@@ -1,0 +1,82 @@
+name: Release APK 33
+
+# One-time: publish the verified build-33 APK as a release asset in the public
+# rafiq-releases repository, which is the durable anonymous host the app's
+# updater already points at. Needs a token for that repository; if the token is
+# absent the job stops without touching anything.
+# No checkout, no execution, no signing secrets.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - candidate/1.6.9-29
+    paths:
+      - '.github/workflows/release-apk-33.yml'
+
+permissions:
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the release token
+        id: gate
+        env:
+          TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "NO TOKEN: secrets.RELEASES_TOKEN is empty, nothing published."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download the pinned build 33 artifact
+        if: steps.gate.outputs.ok == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: user-apk
+          run-id: 49116183035
+          github-token: ${{ github.token }}
+          path: dl
+
+      - name: Publish the release asset
+        if: steps.gate.outputs.ok == 'true'
+        env:
+          TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          EXPECT_SHA: 340ec6b0de2edb1ea240dda0abc526dd3b427de904732dff755849d3f01d4ba5
+        run: |
+          set -euo pipefail
+          APK=$(find dl -name '*.apk' -type f | head -1)
+          [ -n "$APK" ] || { echo "ABORT: no apk"; exit 1; }
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          [ "$SHA" = "$EXPECT_SHA" ] || { echo "ABORT: sha256 is not the verified build 33"; exit 1; }
+          REPO=raoufmayouf64/rafiq-releases
+          TAG=v1.6.9-33
+          NAME=rafiq-platform-1.6.9-33.apk
+          BODY='تحديث 1.6.9 (33): استيراد قوائم الطلبة يقرأ رأس الجدول ويأخذ الفوج من الورقة نفسها، وكل فوج في بطاقة واحدة، ورفض ملفات xls القديمة برسالة واضحة.'
+          REL=$(curl -sS -X POST \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPO/releases" \
+            -d "$(jq -nc --arg t "$TAG" --arg n "v1.6.9 (33)" --arg b "$BODY" '{tag_name:$t,name:$n,body:$b,draft:false,prerelease:false}')")
+          ID=$(printf '%s' "$REL" | jq -r '.id // empty')
+          [ -n "$ID" ] || { echo "ABORT: release create failed: $(printf '%s' "$REL" | jq -r '.message // "no id"')"; exit 1; }
+          echo "release id: $ID"
+          UP=$(curl -sS -X POST \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @"$APK" \
+            "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=$NAME")
+          URL=$(printf '%s' "$UP" | jq -r '.browser_download_url // empty')
+          [ -n "$URL" ] || { echo "ABORT: asset upload failed: $(printf '%s' "$UP" | jq -r '.message // "no url"')"; exit 1; }
+          {
+            echo "### Build 33 release"
+            echo ""
+            echo "- url: $URL"
+            echo "- sha256: $SHA"
+            echo "- size: $(stat -c %s "$APK")"
+          } >> "$GITHUB_STEP_SUMMARY"
