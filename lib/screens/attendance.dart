@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -98,8 +98,24 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   Future<void> _import(BuildContext context, AppState app) async {
     final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['xlsx']);
-    if (f == null || f.path == null) return;
-    final p = parseRegister(await File(f.path!).readAsBytes(), app.snap);
+    if (f == null) return; // the teacher cancelled: nothing to say
+    // On Android the picker hands back a content:// URI, and PlatformFile.path
+    // is null for anything that is not a local file, so reading by path made
+    // the whole import do nothing at all. readAsBytes() works for both.
+    final Uint8List bytes;
+    try {
+      bytes = await f.readAsBytes();
+    } catch (_) {
+      if (context.mounted) toast(context, 'تعذر قراءة الملف المختار. جرّب ملف .xlsx آخر.');
+      return;
+    }
+    final RegisterParse p;
+    try {
+      p = parseRegister(bytes, app.snap);
+    } catch (_) {
+      if (context.mounted) toast(context, 'الملف ليس بصيغة Excel صالحة (.xlsx).');
+      return;
+    }
     if (!context.mounted) return;
     if (p.cells.isEmpty) {
       toast(context, p.problems.isEmpty
