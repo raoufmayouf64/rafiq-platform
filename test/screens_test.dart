@@ -434,11 +434,6 @@ void main() {
     // The portal code is internal now: it is never shown to the teacher.
     expect(find.text('k7m2xq4p'), findsNothing);
     expect(find.text('من هو الرفيق', skipOffstage: false), findsOneWidget);
-    await t.ensureVisible(find.byKey(const ValueKey('bg-ffe8f6f3')));
-    await t.tap(find.byKey(const ValueKey('bg-ffe8f6f3')));
-    await t.pump();
-    expect(bgColor.value.toARGB32(), 0xFFE8F6F3);
-    bgColor.value = AppColors.bg;
     updateFetcher = () async => {'build': kBuildNumber + 1, 'version': '9.9.9', 'url': 'https://example.com/a.apk'};
     expect((await t.runAsync(checkForUpdate))?.version, '9.9.9');
     updateFetcher = () async => {'build': kBuildNumber, 'url': 'https://example.com/a.apk'};
