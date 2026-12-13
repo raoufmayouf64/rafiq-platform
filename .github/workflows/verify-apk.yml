@@ -1,0 +1,43 @@
+name: Verify candidate APK
+
+# Read-only validation of an already-built artifact.
+# Downloads the student/teacher APK from one pinned workflow run and prints the
+# signer certificate, package name and version into this private log.
+# No checkout, no execution of the artifact, no secrets, no upload, no publish.
+
+on:
+  push:
+    branches:
+      - candidate/1.6.9-29
+    paths:
+      - '.github/workflows/verify-apk.yml'
+
+permissions:
+  actions: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the pinned candidate artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: user-apk
+          run-id: 49096179273
+          github-token: ${{ github.token }}
+          path: dl
+
+      - name: Read signature, package and version
+        run: |
+          set -euo pipefail
+          APK=$(find dl -name '*.apk' -type f | head -1)
+          echo "APK file: $APK"
+          ls -l "$APK"
+          sha256sum "$APK"
+          SDK="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
+          echo "build-tools: $BT"
+          echo "--- apksigner ---"
+          "$BT/apksigner" verify --print-certs "$APK" | grep -E 'Signer #1 certificate (DN|SHA-256 digest)|Verified using v[0-9.]+ scheme'
+          echo "--- manifest ---"
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:"
