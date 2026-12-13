@@ -421,10 +421,13 @@ service cloud.firestore {
         // false and never an evaluation error.
         let byCode = /databases/$(database)/documents/catalog/$(code);
         let portal = /databases/$(database)/documents/portals/$(code);
-        let owner = get(portal).data.get('ownerUid', '-');
-        let byOwner = /databases/$(database)/documents/catalog/$(owner);
+        // No let-binding on get(portal): a let is evaluated eagerly, and a
+        // missing portal doc would turn into an evaluation error instead of a
+        // plain false. Inside && the get() only runs once exists() holds.
         return (exists(byCode) && get(byCode).data.get('code', '') == code)
-          || (exists(portal) && exists(byOwner) && get(byOwner).data.get('code', '') == code);
+          || (exists(portal)
+            && exists(/databases/$(database)/documents/catalog/$(get(portal).data.get('ownerUid', '-')))
+            && get(/databases/$(database)/documents/catalog/$(get(portal).data.get('ownerUid', '-'))).data.get('code', '') == code);
       }
 
       // A student asks to join this module. The request carries no access:
