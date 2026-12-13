@@ -208,9 +208,43 @@ void main() {
     await shot(t, '02_dashboard');
   });
 
+  testWidgets('group cards: total adds up and the unassigned card opens', (t) async {
+    final app = (await t.runAsync(seeded))!;
+    await app.store.saveStudent(Student(
+      id: '', regNo: '20249001', lastName: 'زيدان', firstName: 'مراد', group: '',
+    ));
+    await pumpShell(t, app, 1);
+    // Twelve seeded students in two groups, plus one with no group.
+    expect(find.text('13'), findsOneWidget);
+    expect(find.text('6 طالباً'), findsNWidgets(2));
+    expect(find.text('بلا فوج'), findsOneWidget);
+    await shot(t, '03b_students_groups_ungrouped');
+    await t.tap(find.text('بلا فوج'));
+    await t.pumpAndSettle();
+    expect(find.text('زيدان مراد'), findsOneWidget);
+    expect(find.text('بن عيسى أمين'), findsNothing);
+    await shot(t, '03c_students_ungrouped');
+    await t.tap(find.byTooltip('كل الأفواج'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('كل الطلبة'));
+    await t.pumpAndSettle();
+    expect(find.text('بن عيسى أمين'), findsOneWidget);
+    // He sorts last and is off-screen; search proves he is in the all list.
+    await t.enterText(find.byType(TextField).first, 'زيدان');
+    await t.pump();
+    expect(find.text('زيدان مراد'), findsOneWidget);
+    expect(find.text('بن عيسى أمين'), findsNothing);
+  });
+
   testWidgets('students list, search and group filter', (t) async {
     final app = (await t.runAsync(seeded))!;
     await pumpShell(t, app, 1);
+    // The tab opens on one card per group now, not on the flat list.
+    expect(find.text('فوج 1'), findsOneWidget);
+    expect(find.text('فوج 2'), findsOneWidget);
+    await shot(t, '03_students_groups');
+    await t.tap(find.text('فوج 1'));
+    await t.pumpAndSettle();
     expect(find.text('بن عيسى أمين'), findsOneWidget);
     await t.enterText(find.byType(TextField).first, 'حداد');
     await t.pump();
@@ -489,7 +523,9 @@ void main() {
     await t.tap(find.descendant(of: find.byType(Drawer), matching: find.text('الطلبة')));
     await t.pumpAndSettle();
     expect(find.byType(Drawer), findsNothing); // drawer closed
-    expect(find.text('بن عيسى أمين'), findsOneWidget); // students roster showing
+    // The Students tab opens on the group cards now.
+    expect(find.text('فوج 1'), findsOneWidget);
+    expect(find.text('كل الطلبة'), findsOneWidget);
   });
 
   Future<void> pumpResearch(WidgetTester t, AppState app) async {
