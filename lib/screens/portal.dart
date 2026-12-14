@@ -115,6 +115,19 @@ abstract class PortalSource {
   Future<void> saveSubmission(String code, String reg, Submission s) async {}
 }
 
+/// Whether a published module belongs to this student: the teacher published
+/// it for his specialty, a year that fits, and one of his groups. A student with
+/// no group on his account still sees his specialty's modules, so a missing
+/// group never leaves him with an empty list.
+bool moduleFits(CatalogEntry e, Account a) {
+  final sp = Student.matchKey(a.specialty);
+  if (sp.isEmpty || Student.matchKey(e.specialty) != sp) return false;
+  if (!Student.yearFits(a.year, e.year)) return false;
+  final gk = Student.groupKey(a.group);
+  if (gk.isEmpty || e.groups.isEmpty) return true;
+  return e.groups.any((g) => Student.groupKey(g) == gk);
+}
+
 class FirestorePortalSource extends PortalSource {
   @override
   Future<List<ModuleCard>> cards(Account a) async {
