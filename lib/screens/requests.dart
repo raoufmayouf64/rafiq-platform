@@ -91,18 +91,48 @@ class _RequestsScreenState extends State<RequestsScreen> {
   static String _regDigits(String v) =>
       Student.normKey(v).replaceAll(RegExp(r'[^0-9]'), '');
 
+  /// Rows that could be the same person when the number matches none of
+  /// his: the same full name in either order, the same group first. He
+  /// decides; the app never picks one by itself.
+  List<Student> _candidates(AppState app, JoinRequest r) {
+    if (_record(app, r) != null) return const [];
+    final full = '${r.first} ${r.last}'.trim();
+    final want = _nameTokens(full.isEmpty ? r.name : full);
+    if (want.isEmpty) return const [];
+    final out = <Student>[];
+    for (final s in app.students) {
+      final have = _nameTokens('${s.firstName} ${s.lastName}');
+      if (have.isEmpty) continue;
+      if (have.join(' ') == want.join(' ')) out.add(s);
+    }
+    out.sort((a, b) {
+      final ga = Student.groupKey(a.group) == Student.groupKey(r.group) ? 0 : 1;
+      final gb = Student.groupKey(b.group) == Student.groupKey(r.group) ? 0 : 1;
+      if (ga != gb) return ga - gb;
+      return a.regNo.compareTo(b.regNo);
+    });
+    return out.take(3).toList();
+  }
+
+  static List<String> _nameTokens(String v) {
+    final parts = Student.normKey(v).split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList()
+      ..sort();
+    return parts;
+  }
+
   /// A request can be approved when the student is already in the teacher's
   /// list, or when he told us his group so he can be added to the list.
   bool _canApprove(AppState app, JoinRequest r) => _record(app, r) != null || r.group.trim().isNotEmpty;
 
-  Future<void> _approve(AppState app, JoinRequest r) async {
+  Future<void> _approve(AppState app, JoinRequest r, {Student? attachTo}) async {
     setState(() => busy = true);
     try {
       final c = app.course;
       final list = [...app.students];
-      var st = _record(app, r);
-      if (st != null &&
-          r.group.trim().isNotEmpty &&
+      var st = attachTo ?? _record(app, r);
+      if (attachTo == null &&
+        st != null &&
+        r.group.trim().isNotEmpty &&
           Student.groupKey(st.group) != Student.groupKey(r.group)) {
         // His row may already carry attendance and grades: never move him to
         // another group behind the teacher's back. Say what differs and stop.
@@ -306,6 +336,24 @@ class _RequestsScreenState extends State<RequestsScreen> {
                     style: TextStyle(color: AppColors.bad, fontSize: 13)))
             : Text('في قائمتك: ${st.fullName}${st.group.isEmpty ? '' : ' · ${st.group}'}',
                 style: TextStyle(color: AppColors.good, fontSize: 13)),
+        if (st == null)
+          for (final cand in _candidates(app, r))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                Expanded(
+                  child: Text(
+                    '${cand.fullName} · ${cand.regNo}${cand.group.isEmpty ? '' : ' · ${cand.group}'}',
+                    style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: busy ? null : () => _approve(app, r, attachTo: cand),
+                  child: const Text('هذا نفس الطالب'),
+                ),
+              ]),
+            ),
         const SizedBox(height: 10),
         Row(children: [
           Expanded(
