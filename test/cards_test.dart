@@ -23,8 +23,6 @@ class _Source extends PortalSource {
   Future<PortalData?> fetch(String code, String regNo) async => null;
   @override
   Future<List<ModuleCard>> cards(Account a) async => list;
-  @override
-  Future<void> requestJoin(String code, String bac, String name, {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async => requested.add('$code/$bac/$group');
 }
 
 const _acct = Account(role: 'student', first: 'سارة', last: 'حداد', bac: '2024001', specialty: 'علم الاجتماع', year: 'ليسانس 2', group: 'فوج 1');
