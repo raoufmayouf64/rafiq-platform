@@ -70,11 +70,26 @@ class _RequestsScreenState extends State<RequestsScreen> {
   }
 
   Student? _record(AppState app, JoinRequest r) {
+    final key = Student.regKeyOf(r.bac);
     for (final s in app.students) {
-      if (s.regKey == r.bac) return s;
+      if (s.regKey == key) return s;
     }
-    return null;
+    // The file and the account rarely agree on punctuation: 2024/001 in his
+    // Excel and 2024001 typed by the student are one person. Match on the
+    // digits alone, and only when exactly one row carries them.
+    final digits = _regDigits(r.bac);
+    if (digits.isEmpty) return null;
+    Student? hit;
+    for (final s in app.students) {
+      if (_regDigits(s.regNo) != digits) continue;
+      if (hit != null) return null;
+      hit = s;
+    }
+    return hit;
   }
+
+  static String _regDigits(String v) =>
+      Student.normKey(v).replaceAll(RegExp(r'[^0-9]'), '');
 
   /// A request can be approved when the student is already in the teacher's
   /// list, or when he told us his group so he can be added to the list.
@@ -114,6 +129,28 @@ class _RequestsScreenState extends State<RequestsScreen> {
         );
         await app.store.saveStudent(st);
         list.add(st);
+      }
+      final matched = st;
+      if (matched.regKey != Student.regKeyOf(r.bac)) {
+        // His row keeps its marks; only the number changes, to the one in his
+        // account, because the rules bind his record to that number. Without
+        // this his record lands under a second key and his name shows twice.
+        final oldKey = matched.regKey;
+        st = Student(
+          id: matched.id,
+          regNo: Student.regKeyOf(r.bac),
+          firstName: matched.firstName,
+          lastName: matched.lastName,
+          group: matched.group,
+          specialty: matched.specialty,
+          year: matched.year,
+          email: matched.email,
+          phone: matched.phone,
+        );
+        await app.store.saveStudent(st);
+        await app.store.dropRecord(_code, oldKey);
+        final at = list.indexWhere((x) => x.id == matched.id);
+        if (at >= 0) list[at] = st;
       }
       final fresh = st;
       // The claim is only allowed once the student has a record in the portal,
