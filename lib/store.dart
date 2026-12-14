@@ -898,8 +898,6 @@ class FirestoreStore implements DataStore {
 
   @override
   Future<void> approveRequest(String code, JoinRequest r) async {
-    // The claim is checked against the request, so create it first.
-    await _portal(code).collection('claims').doc(r.bac).set({'uid': r.uid, 'name': r.name});
     // The roster row is the teacher's own write, made on his behalf when he
     // accepts: the student never writes a record, so no rule can refuse it.
     final nm = r.name.split(RegExp(r'\s+'));
@@ -918,6 +916,8 @@ class FirestoreStore implements DataStore {
       'attendancePoints': 0,
       'average': 0,
     });
+    // The claim is written last: the rule checks it against the row above.
+    await _portal(code).collection('claims').doc(r.bac).set({'uid': r.uid, 'name': r.name});
     await _portal(code).collection('requests').doc(r.uid).delete();
   }
 
