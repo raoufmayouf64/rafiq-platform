@@ -13,17 +13,17 @@ CatalogEntry _module({List<String> groups = const ['فوج 1', 'فوج 2'], Stri
 
 void main() {
   test('a module is his when the specialty and one of his groups are his', () {
-    expect(fitsProfile(_module(), _student()), isTrue);
-    expect(fitsProfile(_module(), _student(group: '2')), isTrue);
-    expect(fitsProfile(_module(), _student(group: 'فوج 2')), isTrue);
+    expect(moduleFits(_module(), _student()), isTrue);
+    expect(moduleFits(_module(), _student(group: '2')), isTrue);
+    expect(moduleFits(_module(), _student(group: 'فوج 2')), isTrue);
   });
 
   test('another group or another specialty keeps him out', () {
-    expect(fitsProfile(_module(), _student(group: 'فوج 7')), isFalse);
-    expect(fitsProfile(_module(), _student(specialty: 'علم النفس')), isFalse);
+    expect(moduleFits(_module(), _student(group: 'فوج 7')), isFalse);
+    expect(moduleFits(_module(), _student(specialty: 'علم النفس')), isFalse);
   });
 
   test('a student with no group on his account still sees his specialty', () {
-    expect(fitsProfile(_module(), _student(group: '')), isTrue);
+    expect(moduleFits(_module(), _student(group: '')), isTrue);
   });
 }
