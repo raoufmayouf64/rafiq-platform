@@ -92,10 +92,12 @@ void main() {
     await t.pumpWidget(_host(StudentHome(source: src, account: _acct)));
     await t.pump();
     await t.pump();
+    expect(find.text('طلب الانضمام'), findsOneWidget);
+    expect(find.text('عرض المقياس'), findsNothing);
     expect(src.requested, isEmpty);
-    expect(find.text('منهجية البحث العلمي'), findsNothing);
-    expect(find.text('طلب الانضمام'), findsNothing);
-    expect(find.textContaining('لا توجد مقاييس لتخصصك وفوجك'), findsOneWidget);
+    await t.tap(find.text('طلب الانضمام'));
+    await t.pumpAndSettle();
+    expect(src.requested, ['code1/2024001/فوج 1']);
   });
 
   test('one module published under two codes is one card', () {
