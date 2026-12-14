@@ -900,6 +900,24 @@ class FirestoreStore implements DataStore {
   Future<void> approveRequest(String code, JoinRequest r) async {
     // The claim is checked against the request, so create it first.
     await _portal(code).collection('claims').doc(r.bac).set({'uid': r.uid, 'name': r.name});
+    // The roster row is the teacher's own write, made on his behalf when he
+    // accepts: the student never writes a record, so no rule can refuse it.
+    final nm = r.name.split(RegExp(r'\s+'));
+    await _portal(code).collection('records').doc(Student.regKeyOf(r.bac)).set({
+      'firstName': r.first.isNotEmpty ? r.first : nm.first,
+      'lastName': r.last.isNotEmpty ? r.last : (nm.length > 1 ? nm.skip(1).join(' ') : ''),
+      'group': r.group,
+      'gk': Student.groupKey(r.group),
+      'attendanceRate': 0,
+      'sessions': <String, String>{},
+      'research': 0,
+      'researchInfo': <Map<String, dynamic>>[],
+      'exam1': 0,
+      'exam2': 0,
+      'participation': 0,
+      'attendancePoints': 0,
+      'average': 0,
+    });
     await _portal(code).collection('requests').doc(r.uid).delete();
   }
 
