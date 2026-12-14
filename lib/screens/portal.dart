@@ -24,8 +24,8 @@ enum CardState { none, pending, approved, rejected, joined }
 
 /// Where a student stands on one module: the teacher's roster row is the only
 /// word, because membership comes from his profile and never from a join.
-CardState cardStateOf({required bool hasRecord}) =>
-    hasRecord ? CardState.approved : CardState.none;
+CardState cardStateOf({required bool hasRecord, CardState request = CardState.none}) =>
+    hasRecord ? CardState.approved : request;
 
 /// A module shows in his list when it fits his specialty and year, or when he
 /// is already in it: a record, a claim or a request keeps it visible even if
@@ -110,6 +110,10 @@ abstract class PortalSource {
   /// Module cards that match the student's specialty, year and group.
   Future<List<ModuleCard>> cards(Account a) async => const [];
 
+  /// Sends his join request for this module: one document the teacher approves.
+  Future requestJoin(String code, String bac, String name,
+      {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async {}
+
   /// The student's own submitted-file record for this module, if any.
   Future<Submission?> submission(String code, String reg) async => null;
   Future<void> saveSubmission(String code, String reg, Submission s) async {}
@@ -142,6 +146,7 @@ class FirestorePortalSource extends PortalSource {
     final seen = <String>{};
     entries.retainWhere((e) => seen.add(e.code));
     final regKey = Student.regKeyOf(a.bac);
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final out = <ModuleCard>[];
     for (final e in entries) {
       final portal = db.collection('portals').doc(e.code);
@@ -163,7 +168,9 @@ class FirestorePortalSource extends PortalSource {
       } on FirebaseException catch (ex) {
         if (ex.code != 'permission-denied') rethrow;
       }
-      final st = cardStateOf(hasRecord: hasRecord);
+      final (reqState, reqWhy) = await _requestInfo(portal, uid);
+    if (reason.isEmpty) reason = reqWhy;
+    final st = cardStateOf(hasRecord: hasRecord, request: reqState);
       final fits = fitsProfile(e, a);
       // His modules: the ones of his specialty and year, plus every module he
       // is already in, so no approval or join is ever lost.
@@ -193,6 +200,37 @@ bool moduleFitsProfile(CatalogEntry e, Account a) {
     if (gk.isEmpty || e.groups.isEmpty) return true;
     return e.groups.any((g) => Student.groupKey(g) == gk);
   }
+  /// Where he stands on this module: nothing, or a request waiting for the teacher.
+  Future<(CardState, String)> _requestInfo(DocumentReference<Map<String, dynamic>> portal, String uid) async {
+    try {
+      final d = await portal.collection('requests').doc(uid).get();
+      if (!d.exists) return (CardState.none, '');
+      final data = d.data() ?? const <String, dynamic>{};
+      if ((data['status'] ?? 'pending').toString() == 'rejected') {
+        return (CardState.rejected, (data['reason'] ?? '').toString());
+      }
+      return (CardState.pending, '');
+    } on FirebaseException {
+      return (CardState.none, '');
+    }
+  }
+
+  @override
+  Future requestJoin(String code, String bac, String name,
+      {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async {
+    final user = FirebaseAuth.instance.currentUser!;
+    await FirebaseFirestore.instance.collection('portals').doc(code.trim()).collection('requests').doc(user.uid).set({
+      'uid': user.uid,
+      'bac': bac.trim(),
+      'name': name,
+      'group': group,
+      'first': first,
+      'last': last,
+      'specialty': specialty,
+      'year': year,
+    });
+  }
+
 
   @override
   Future<Submission?> submission(String code, String reg) async {
@@ -876,6 +914,32 @@ class _StudentHomeState extends State<StudentHome> {
           ],
         ]),
       );
+  void _openModule(ModuleCard m) {
+    _markSeen(m);
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => StudentPortalScreen(
+        source: widget.source,
+        regNo: widget.account.bac,
+        code: m.entry.code,
+      ),
+    ));
+  }
+
+  Future<void> _sendRequest(ModuleCard m) async {
+    final a = widget.account;
+    setState(() => busyCode = m.entry.code);
+    try {
+      await widget.source.requestJoin(m.entry.code, a.bac, a.name,
+          group: a.group, first: a.first, last: a.last, specialty: a.specialty, year: a.year);
+      if (mounted) toast(context, 'وصل طلبك إلى الأستاذ');
+    } catch (_) {
+      if (mounted) toast(context, 'تعذر إرسال الطلب. تحقق من الاتصال ثم أعد المحاولة.');
+    } finally {
+      if (mounted) setState(() => busyCode = '');
+      _reload();
+    }
+  }
+
 
   Widget _card(ModuleCard m) {
     final (label, color, icon) = switch (m.state) {
@@ -952,7 +1016,7 @@ class _StudentHomeState extends State<StudentHome> {
                 if (m.state == CardState.pending)
                   Padding(
                     padding: EdgeInsets.only(top: 10),
-                    child: Text('طلبك القديم ما زال عند الأستاذ. تقدر تنضم برمز المقياس في أي وقت.',
+                    child: Text('طلبك في انتظار موافقة الأستاذ.',
                         style: TextStyle(color: AppColors.muted, fontSize: 13)),
                   ),
                 if (m.state == CardState.rejected)
@@ -969,20 +1033,9 @@ class _StudentHomeState extends State<StudentHome> {
                     width: double.infinity,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                      icon: const Icon(Icons.insights_rounded, size: 17),
-                      onPressed: busy
-                          ? null
-                          : () {
-                              _markSeen(m);
-                              Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) => StudentPortalScreen(
-                                  source: widget.source,
-                                  regNo: widget.account.bac,
-                                  code: m.entry.code,
-                                ),
-                              ));
-                            },
-                      label: const Text('عرض المقياس'),
+                      icon: Icon(m.state == CardState.approved ? Icons.insights_rounded : Icons.person_add_alt_1_rounded, size: 17),
+              onPressed: busy ? null : () => m.state == CardState.approved ? _openModule(m) : _sendRequest(m),
+              label: Text(m.state == CardState.approved ? 'عرض المقياس' : 'طلب الانضمام'),
                     ),
                   ),
                 ],
