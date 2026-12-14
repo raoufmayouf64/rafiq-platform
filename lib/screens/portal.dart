@@ -161,7 +161,7 @@ class FirestorePortalSource extends PortalSource {
         reason = why;
       }
       final st = cardStateOf(hasRecord: hasRecord);
-      final fits = _fits(e, a);
+      final fits = fitsProfile(e, a);
       // His modules: the ones of his specialty and year, plus every module he
       // is already in, so no approval or join is ever lost.
       if (!showsModule(fits: fits, state: st)) continue;
@@ -171,7 +171,7 @@ class FirestorePortalSource extends PortalSource {
   }
 
   /// Same specialty, and the same year when both sides have one.
-  bool _fits(CatalogEntry e, Account a) {
+  bool fitsProfile(CatalogEntry e, Account a) {
     final sp = Student.matchKey(a.specialty);
     if (sp.isEmpty || Student.matchKey(e.specialty) != sp) return false;
     if (!Student.yearFits(a.year, e.year)) return false;
