@@ -175,7 +175,6 @@ class FirestorePortalSource extends PortalSource {
 
   /// Same specialty, and the same year when both sides have one.
   bool fitsProfile(CatalogEntry e, Account a) => moduleFitsProfile(e, a);
-}
 
 /// Whether a published module belongs to this student: the teacher published it
 /// for his specialty, a year that fits, and one of his groups. A student with no
