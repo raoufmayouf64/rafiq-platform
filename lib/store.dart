@@ -110,6 +110,10 @@ abstract class DataStore {
   /// student can claim it again.
   Future<void> resetClaim(String code, String regNo);
 
+  /// Removes the portal record and the claim left under a registration key
+  /// the student no longer uses.
+  Future<void> dropRecord(String code, String regKey);
+
   /// Students waiting for the teacher's approval on this module.
   Future<List<JoinRequest>> listRequests(String code);
   /// The students who hold a claim on this module but have no record in the
@@ -362,8 +366,12 @@ class MemoryStore implements DataStore {
   Future<List<Student>> listPortalRecords(String code) async => const [];
   @override
   Future<void> approveRequest(String code, JoinRequest r) async {
-    approved.add(r.bac);
-    requests.removeWhere((e) => e.uid == r.uid);
+    // The teacher's screen writes his roster row before this call, so nothing
+    // here touches the record: a second write is what put his name twice on
+    // the list and reset his marks to zero.
+    final key = Student.regKeyOf(r.bac);
+    await _portal(code).collection('claims').doc(key).set({'uid': r.uid, 'name': r.name});
+    await _portal(code).collection('requests').doc(r.uid).delete();
   }
 
   @override
@@ -382,6 +390,9 @@ class MemoryStore implements DataStore {
   final List<String> claimResets = [];
   @override
   Future<void> resetClaim(String code, String regNo) async => claimResets.add(Student.regKeyOf(regNo));
+
+  @override
+  Future<void> dropRecord(String code, String regKey) async {}
 
   @override
   Future<String> regeneratePortalCode(Snapshot s) async {
@@ -863,6 +874,13 @@ class FirestoreStore implements DataStore {
   @override
   Future<void> resetClaim(String code, String regNo) =>
       _portal(code).collection('claims').doc(Student.regKeyOf(regNo)).delete();
+
+  @override
+  Future<void> dropRecord(String code, String regKey) async {
+    if (code.isEmpty || regKey.isEmpty) return;
+    await _portal(code).collection('records').doc(regKey).delete();
+    await _portal(code).collection('claims').doc(regKey).delete();
+  }
 
   @override
   Future<List<Joiner>> listJoiners(String code) async {
