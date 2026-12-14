@@ -128,7 +128,6 @@ class FirestorePortalSource extends PortalSource {
     // while a teacher migrates; show each module once.
     final seen = <String>{};
     entries.retainWhere((e) => seen.add(e.code));
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final regKey = Student.regKeyOf(a.bac);
     final out = <ModuleCard>[];
     for (final e in entries) {
@@ -137,7 +136,6 @@ class FirestorePortalSource extends PortalSource {
       var prof = '';
       var reason = '';
       var hasRecord = false;
-      var hasClaim = false;
       try {
         final r = await portal.collection('records').doc(regKey).get();
         hasRecord = r.exists;
@@ -149,16 +147,8 @@ class FirestorePortalSource extends PortalSource {
         if (pf is Map) {
           prof = [(pf['title'] ?? '').toString().trim(), (pf['name'] ?? '').toString().trim()].where((e) => e.isNotEmpty).join(' ');
         }
-        if (!hasRecord) {
-          final (s2, why) = await _requestInfo(portal, uid);
-          request = s2;
-          reason = why;
-        }
       } on FirebaseException catch (ex) {
         if (ex.code != 'permission-denied') rethrow;
-        final (s2, why) = await _requestInfo(portal, uid);
-        request = s2;
-        reason = why;
       }
       final st = cardStateOf(hasRecord: hasRecord);
       final fits = fitsProfile(e, a);
@@ -171,7 +161,14 @@ class FirestorePortalSource extends PortalSource {
   }
 
   /// Same specialty, and the same year when both sides have one.
-  bool fitsProfile(CatalogEntry e, Account a) {
+  bool fitsProfile(CatalogEntry e, Account a) => moduleFitsProfile(e, a);
+}
+
+/// Whether a published module belongs to this student: the teacher published it
+/// for his specialty, a year that fits, and one of his groups. A student with no
+/// group on his account still sees his specialty's modules, so a missing group
+/// never leaves him with an empty list.
+bool moduleFitsProfile(CatalogEntry e, Account a) {
     final sp = Student.matchKey(a.specialty);
     if (sp.isEmpty || Student.matchKey(e.specialty) != sp) return false;
     if (!Student.yearFits(a.year, e.year)) return false;
@@ -775,10 +772,6 @@ class _StudentHomeState extends State<StudentHome> {
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
             child: Column(children: [
               tile(Icons.library_books_outlined, 'مقاييسي', () => Navigator.pop(context)),
-              tile(Icons.vpn_key_outlined, 'الانضمام برمز المقياس', () {
-                Navigator.pop(context);
-                _joinByCode();
-              }),
               tile(Icons.refresh, 'تحديث', () {
                 Navigator.pop(context);
                 _reload();
@@ -964,7 +957,7 @@ class _StudentHomeState extends State<StudentHome> {
                     width: double.infinity,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                      icon: Icon(open ? Icons.insights_rounded : Icons.vpn_key_outlined, size: 17),
+                      icon: const Icon(Icons.insights_rounded, size: 17),
                       onPressed: busy
                           ? null
                           : () {
