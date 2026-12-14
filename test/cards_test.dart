@@ -23,6 +23,12 @@ class _Source extends PortalSource {
   Future<PortalData?> fetch(String code, String regNo) async => null;
   @override
   Future<List<ModuleCard>> cards(Account a) async => list;
+
+  @override
+  Future requestJoin(String code, String bac, String name,
+      {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async {
+    requested.add('$code/$bac/$group');
+  }
 }
 
 const _acct = Account(role: 'student', first: 'سارة', last: 'حداد', bac: '2024001', specialty: 'علم الاجتماع', year: 'ليسانس 2', group: 'فوج 1');
@@ -31,7 +37,7 @@ CatalogEntry _e(String id, String m) => CatalogEntry(id: id, module: m, specialt
 void main() {
   newStudentApprovalTest();
   groupMismatchApprovalTest();
-  testWidgets('student home: one card per module, the code is the only way in', (t) async {
+  testWidgets('student home: one card per module, a tap sends a join request', (t) async {
     t.view.physicalSize = const Size(1080, 2200);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
@@ -46,14 +52,13 @@ void main() {
     expect(find.text('منهجية البحث العلمي'), findsOneWidget);
     expect(find.text('في انتظار موافقة الأستاذ'), findsOneWidget);
     expect(find.text('تمت الموافقة'), findsOneWidget);
-    expect(find.text('الانضمام برمز المقياس'), findsOneWidget); // the card he is not in
-    expect(find.text('طلب الانضمام'), findsNothing); // no request flow left
-    expect(find.text('عرض نتائجي'), findsOneWidget); // approved only
-    // Nothing is joined from a card by itself any more.
+    expect(find.text('طلب الانضمام'), findsOneWidget); // the card he is not in
+    expect(find.text('عرض المقياس'), findsOneWidget); // approved only
+    // Nothing is joined from a card by itself: the tap sends a request.
     expect(src.requested, isEmpty);
-    await t.tap(find.text('الانضمام برمز المقياس'));
+    await t.tap(find.text('طلب الانضمام'));
     await t.pumpAndSettle();
-    expect(find.text('رمز المقياس'), findsOneWidget); // the code screen
+    expect(src.requested, ['code1/2024001/فوج 1']);
   });
 
   testWidgets('student home: assigned research badge shows, then dims once the module is opened', (t) async {
@@ -70,7 +75,7 @@ void main() {
     await t.pump();
     expect(find.text('عنوان بحثك وصل: المنهج التجريبي'), findsOneWidget);
     expect(find.byKey(const ValueKey('research-badge-code4')), findsNothing);
-    await t.tap(find.text('عرض نتائجي').first);
+    await t.tap(find.text('عرض المقياس').first);
     await t.pump();
     await t.pump(const Duration(milliseconds: 600));
     Navigator.of(t.element(find.byType(Scaffold).first)).pop();
@@ -79,7 +84,7 @@ void main() {
     expect(find.textContaining('عنوان بحثك وصل'), findsNothing);
   });
 
-  testWidgets('student home: a module that does not match still joins by code', (t) async {
+  testWidgets('student home: a module that does not match stays out of his list', (t) async {
     t.view.physicalSize = const Size(1080, 2200);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
@@ -88,14 +93,9 @@ void main() {
     await t.pump();
     await t.pump();
     expect(src.requested, isEmpty);
-    expect(find.textContaining('لا يوجد مقياس يطابق تخصصك وسنتك'), findsOneWidget);
-    await t.tap(find.text('الانضمام برمز المقياس'));
-    await t.pumpAndSettle();
-    await t.enterText(find.byType(TextField), 'abc123');
-    await t.pump();
-    await t.tap(find.text('انضم إلى المقياس'));
-    await t.pumpAndSettle();
-    expect(src.requested, ['abc123/2024001/فوج 1']);
+    expect(find.text('منهجية البحث العلمي'), findsNothing);
+    expect(find.text('طلب الانضمام'), findsNothing);
+    expect(find.textContaining('لا توجد مقاييس لتخصصك وفوجك'), findsOneWidget);
   });
 
   test('one module published under two codes is one card', () {
@@ -178,7 +178,7 @@ void main() {
     await t.pumpWidget(_host(StudentHome(source: _Source(const []), account: _acct)));
     await t.pump();
     await t.pump();
-    expect(find.textContaining('لا توجد مقاييس لتخصصك وسنتك'), findsOneWidget);
+    expect(find.textContaining('لا توجد مقاييس لتخصصك وفوجك'), findsOneWidget);
   });
 
   testWidgets('teacher approves, rejects; unknown registration cannot be approved', (t) async {
