@@ -616,6 +616,12 @@ class PendingVerification {
   const PendingVerification({required this.uid, required this.name, this.specialty = '', this.year = '', this.group = '', this.imageB64 = ''});
 }
 
+/// One teacher sign-up waiting for the manager's approval.
+class PendingTeacher {
+  final String uid, name, email;
+  const PendingTeacher({required this.uid, this.name = '', this.email = ''});
+}
+
 /// One module a teacher runs. Counts are filled when the list is loaded.
 class ModuleInfo {
   final String id, name, specialty, level, code;
