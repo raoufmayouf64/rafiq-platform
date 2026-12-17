@@ -1,6 +1,6 @@
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'node:fs';
-import { doc, getDoc, setDoc, getDocs, collection, deleteDoc, updateDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, getDocs, collection, deleteDoc, updateDoc, writeBatch, serverTimestamp, query, where } from 'firebase/firestore';
 import test from 'node:test';
 
 const env = await initializeTestEnvironment({
@@ -654,4 +654,31 @@ test('student: no email link; the card is the proof and the admin opens the acco
   b.update(doc(d, 'accounts/nv5'), { verified: true, verifiedBy: 'adm1', verifiedAt: serverTimestamp() });
   await assertSucceeds(b.commit());
   await assertSucceeds(setDoc(doc(u, 'portals/code1/requests/nv5'), REQ('nv5', 'r1')));
+});
+
+// ---- the manager queue inside the Rafiq app: the two reads and the two
+// writes it makes, refused for anyone without the admin role.
+test('manager queue: only an admin reads the two queues and decides', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, 'accounts/mq1'), { role: 'teacher', first: 'mq', last: 'one', approved: false, email: 'mq1@univ-oran1.dz' });
+    await setDoc(doc(d, 'verifications/mq2'), { img: 'A'.repeat(200), name: 'x y', specialty: 'S', year: 'Y', group: '1', status: 'pending', reason: '', submittedAt: new Date() });
+    await setDoc(doc(d, 'accounts/mq2'), { role: 'student', first: 'x', last: 'y', bac: 'rq2', gk: '1', specialty: 'S', year: 'Y', group: '1' });
+  });
+  const pendingTeachers = (db) => getDocs(query(collection(db, 'accounts'), where('approved', '==', false)));
+  const pendingCards = (db) => getDocs(collection(db, 'verifications'));
+  // reads: a student and a teacher are refused both queues
+  await assertFails(pendingTeachers(S('mq3')));
+  await assertFails(pendingCards(S('mq3')));
+  await assertFails(pendingTeachers(T('t1')));
+  await assertFails(pendingCards(T('t1')));
+  // writes: a student and a teacher cannot approve a teacher or attest a card
+  await assertFails(updateDoc(doc(S('mq3'), 'accounts/mq1'), { approved: true, approvedBy: 'mq3', approvedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(T('t1'), 'accounts/mq1'), { approved: true, approvedBy: 't1', approvedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(S('mq3'), 'accounts/mq2'), { verified: true, verifiedBy: 'mq3', verifiedAt: serverTimestamp() }));
+  // the admin does exactly what the screen sends
+  await assertSucceeds(pendingTeachers(A('adm1')));
+  await assertSucceeds(pendingCards(A('adm1')));
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'accounts/mq1'), { approved: true, approvedBy: 'adm1', approvedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(A('adm1'), 'accounts/mq2'), { verified: true, verifiedBy: 'adm1', verifiedAt: serverTimestamp() }));
 });
