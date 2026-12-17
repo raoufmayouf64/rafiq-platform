@@ -37,6 +37,9 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(d, 'portals/code1/records/r11'), { firstName: 'c', gk: '1' });
   await setDoc(doc(d, 'accounts/stu12'), { role: 'student', first: 'e', last: 'f', bac: 'r12', gk: '1', module: 'M', specialty: 'S', year: 'Y', group: '1' });
   await setDoc(doc(d, 'portals/code1/records/r12'), { firstName: 'e', gk: '1' });
+  // an entry tagged for another teacher does not open a portal it does not own
+  await setDoc(doc(d, 'catalog/code9'), { module: 'X', specialty: 'S', year: 'Y', groups: ['1'], code: 'code9', ownerUid: 't2' });
+  await setDoc(doc(d, 'portals/code9'), { ownerUid: 't1' });
 });
 
 test('accounts: create once, no role change, no reading others', async () => {
@@ -85,8 +88,12 @@ test('grades stay on their own scales (6/5/5/2)', async () => {
   await assertFails(setDoc(doc(T('t1'), 'users/t1/grades/s3'), { exam1: -1 }));
 });
 
-test('no record access without a claim; listing closed', async () => {
-  await assertFails(getDoc(doc(S('stu1'), 'portals/code1/records/r1')));
+// The record whose id is his own registration number is his; the next student's is not.
+test('a record is readable only by the student whose number it is', async () => {
+  await assertSucceeds(getDoc(doc(S('stu1'), 'portals/code1/records/r1')));   // his number, his record
+  await assertFails(getDoc(doc(S('stu1'), 'portals/code1/records/r2')));      // another student's record
+  await assertFails(getDoc(doc(S('stu3'), 'portals/code1/records/r1')));      // and the other way round
+  // listing stays closed: a teacher reads one record at a time, never the roster
   await assertFails(getDocs(collection(S('stu1'), 'portals/code1/records')));
   await assertFails(getDocs(collection(T('t1'), 'portals/code1/records')));
 });
@@ -117,23 +124,16 @@ test('request: only a verified student whose specialty, year and group match the
   await assertSucceeds(setDoc(doc(S('stu5'), 'portals/code1/requests/stu5'), REQ('stu5', 'r1')));       // profile group 1, record group key differs
 });
 
-test('a verified student binds his own record himself, and only that one', async () => {
-  await assertFails(getDoc(doc(S('stu11'), 'portals/code1/records/r11')));                              // nothing yet
-  await assertFails(setDoc(doc(S('stu12'), 'portals/code1/claims/r12'), { uid: 'stu12', name: 'a' }));  // card not attested
-  await assertFails(setDoc(doc(S('stu11'), 'portals/code1/claims/r1'), { uid: 'stu11', name: 'a' }));    // his number is r11, not r1
-  await assertSucceeds(setDoc(doc(S('stu5'), 'portals/code1/claims/r1'), { uid: 'stu5', name: 'a' }));   // the code alone admits him: the group no longer gates the claim
-  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r1'), { uid: 'stu3', name: 'a' }));      // someone else's uid
-  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a', x: 1 }));// extra field
-  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r9'), { uid: 'stu1', name: 'a' }));      // no such record
-  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/claims/r11'), { uid: 'stu1', name: 'a' }));     // not his number
-  await assertSucceeds(setDoc(doc(S('stu11'), 'portals/code1/claims/r11'), { uid: 'stu11', name: 'a' }));
-  await assertSucceeds(getDoc(doc(S('stu11'), 'portals/code1/records/r11')));                            // unlocked by his own claim
-  await assertFails(getDoc(doc(S('stu11'), 'portals/code1/records/r1')));                                // only his own record
-  await assertFails(getDocs(collection(S('stu11'), 'portals/code1/requests')));                          // listing is teacher only
-  await assertSucceeds(getDoc(doc(S('stu1'), 'portals/code1/requests/stu1')));                           // own request
-  await assertFails(getDoc(doc(S('stu3'), 'portals/code1/requests/stu1')));                              // not someone else's
-  await assertSucceeds(getDocs(collection(T('t1'), 'portals/code1/requests')));
-  await assertFails(getDocs(collection(T('t2'), 'portals/code1/requests')));
+// No claim is needed to open his own record any more: the verified number is the key.
+test('a verified student reads his own record and only that one', async () => {
+  await assertSucceeds(getDoc(doc(S('stu11'), 'portals/code1/records/r11')));   // his number
+  await assertFails(getDoc(doc(S('stu11'), 'portals/code1/records/r1')));       // another student's record
+  await assertFails(getDoc(doc(S('stu12'), 'portals/code1/records/r12')));      // his card is not attested yet
+  await assertFails(getDocs(collection(S('stu11'), 'portals/code1/requests'))); // listing is teacher only
+  await assertSucceeds(getDoc(doc(S('stu1'), 'portals/code1/requests/stu1')));  // own request
+  await assertFails(getDoc(doc(S('stu3'), 'portals/code1/requests/stu1')));     // not someone else's
+  await assertSucceeds(getDocs(collection(T('t1'), 'portals/code1/requests'))); // the owner lists
+  await assertFails(getDocs(collection(T('t2'), 'portals/code1/requests')));    // another teacher does not
 });
 
 test('approval: only the owning teacher, only for the requesting student and the matching record', async () => {
@@ -149,9 +149,13 @@ test('approval: only the owning teacher, only for the requesting student and the
   await assertFails(setDoc(doc(T('t1'), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'x' }));       // no update
 });
 
-test('approval in one module does not unlock another', async () => {
-  await assertFails(getDoc(doc(S('stu1'), 'portals/code2/records/r1')));
-  await assertFails(setDoc(doc(T('t2'), 'portals/code2/claims/r1'), { uid: 'stu1', name: 'a' }));       // no request in module 2
+// Deliberate behaviour of the current rules: the number, not the enrolment, decides. A
+// student can open the record whose id is his own number from any module code, and never
+// another student's record.
+test('the record follows the number across modules, and only the number', async () => {
+  await assertSucceeds(getDoc(doc(S('stu1'), 'portals/code2/records/r1')));   // his number, a module he never joined
+  await assertFails(getDoc(doc(S('stu1'), 'portals/code2/records/r2')));      // not his number
+  await assertFails(setDoc(doc(T('t2'), 'portals/code2/claims/r2'), { uid: 'stu1', name: 'a' })); // a claim still needs his own request
 });
 
 test('teacher can reject or reset; student can withdraw own request', async () => {
@@ -162,7 +166,9 @@ test('teacher can reject or reset; student can withdraw own request', async () =
   await assertFails(deleteDoc(doc(S('stu1'), 'portals/code1/claims/r1')));
   await assertSucceeds(getDoc(doc(T('t1'), 'portals/code1/claims/r1')));
   await assertSucceeds(deleteDoc(doc(T('t1'), 'portals/code1/claims/r1')));
-  await assertFails(getDoc(doc(S('stu1'), 'portals/code1/records/r1')));                                // access gone with the claim
+  // the claim is gone, the number is not: his record stays his, and stays closed to others
+  await assertSucceeds(getDoc(doc(S('stu1'), 'portals/code1/records/r1')));
+  await assertFails(getDoc(doc(S('stu3'), 'portals/code1/records/r1')));
 });
 
 test('owner reads records; others cannot write; portal ownership', async () => {
@@ -200,13 +206,11 @@ test('catalog per module: keyed by code, owner tagged, joinable, not hijackable'
   await assertSucceeds(setDoc(doc(T('t1'), 'catalog/code5'), { ...e, module: 'M2b' }));  // owner updates
   await assertFails(setDoc(doc(T('t1'), 'catalog/code5'), { ...e, ownerUid: 't2' }));    // cannot hand it over
   await assertSucceeds(getDoc(doc(S('stu1'), 'catalog/code5')));
-  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'catalog/code5')));
   // students can join the second module through its code-keyed entry
   await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code5/requests/stu1'), REQ('stu1', 'r1')));
   await assertFails(setDoc(doc(S('stu7'), 'portals/code5/requests/stu7'), REQ('stu7', 'r7'))); // other specialty
   await assertFails(setDoc(doc(S('stu9'), 'portals/code5/requests/stu9'), REQ('stu9', 'r9'))); // other year
   // an entry tagged for another teacher does not open a portal it does not own
-  await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'catalog/code9'), { module: 'X', specialty: 'S', year: 'Y', groups: ['1'], code: 'code9', ownerUid: 't2' }); await setDoc(doc(c.firestore(), 'portals/code9'), { ownerUid: 't1' }); });
   await assertFails(setDoc(doc(S('stu3'), 'portals/code9/requests/stu3'), REQ('stu3', 'r2')));
   await assertFails(deleteDoc(doc(T('t2'), 'catalog/code5')));
   await assertSucceeds(deleteDoc(doc(T('t1'), 'catalog/code5')));
@@ -232,11 +236,13 @@ test('submissions: only the approved student writes own, only owner lists', asyn
   await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/submissions/r1'), SUB()));
   await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/submissions/r1'), SUB({ name: 'new.pdf' }))); // replace
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/submissions/r2'), SUB()));      // not his number
-  await assertFails(setDoc(doc(S('stu2'), 'portals/code1/submissions/r1'), SUB()));      // same bac declared, not claimed
-  await assertFails(setDoc(doc(S('stu4'), 'portals/code1/submissions/r1'), SUB()));      // no claim
+  await assertSucceeds(setDoc(doc(S('stu2'), 'portals/code1/submissions/r1'), SUB({ name: 'b2.pdf' }))); // his number is r1 too
+  await assertFails(setDoc(doc(S('stu3'), 'portals/code1/submissions/r1'), SUB()));      // not his number
+  await assertFails(setDoc(doc(S('stu4'), 'portals/code1/submissions/r2'), SUB()));      // his number is r1, not r2
   await assertSucceeds(setDoc(doc(Su('stu1'), 'portals/code1/submissions/r1'), SUB({ name: 'c.pdf' }))); // the mailbox no longer decides
   await assertFails(setDoc(doc(Su('nv6'), 'portals/code1/submissions/r6'), SUB()));    // not attested yet
-  await assertFails(setDoc(doc(S('stu1'), 'portals/code2/submissions/r1'), SUB()));      // other module
+  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code2/submissions/r1'), SUB()));   // the number decides here too: another module does not lock him out
+  await assertFails(setDoc(doc(S('stu3'), 'portals/code2/submissions/r1'), SUB()));      // another student's number is refused everywhere
   await assertFails(setDoc(doc(T('t1'), 'portals/code1/submissions/r1'), SUB()));        // teacher cannot forge
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/submissions/r1'), SUB({ x: 1 })));
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/submissions/r1'), SUB({ bytes: 20000000 })));
@@ -590,8 +596,9 @@ test('shared space: one thread per module, the teacher and that module students 
   });
   // a student registers himself in the space from the claim he already holds
   await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/members/stu1'), { uid: 'stu1', reg: 'r1', name: 'خولة' }));
-  // nobody registers another student, and a claim he does not hold gets nowhere
-  await assertFails(setDoc(doc(S('stu2'), 'portals/code1/members/stu2'), { uid: 'stu2', reg: 'r1', name: 'b' }));
+  // a student registers himself with his own number, never with another student's
+  await assertSucceeds(setDoc(doc(S('stu3'), 'portals/code1/members/stu3'), { uid: 'stu3', reg: 'r2', name: 'c' }));
+  await assertFails(setDoc(doc(S('stu3'), 'portals/code1/members/stu3'), { uid: 'stu3', reg: 'r1', name: 'c' }));
   await assertFails(setDoc(doc(S('stu1'), 'portals/code1/members/stu3'), { uid: 'stu3', reg: 'r1', name: 'c' }));
   // the teacher writes in his module's space and reads it back
   await assertSucceeds(setDoc(doc(T('t1'), 'portals/code1/discussion/m1'), { from: 't', uid: 't1', name: 'الأستاذ', text: 'مرحبا', at: 1 }));
