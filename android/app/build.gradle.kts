@@ -29,17 +29,12 @@ android {
         versionName = flutter.versionName
     }
 
-    // Two apps, one backend: the teacher/student app and the manager app.
-    // Separate applicationIds so both install side by side.
+    // One app: the teacher and student app.
     flavorDimensions += "app"
     productFlavors {
         create("user") {
             dimension = "app"
             applicationId = "com.rafiq.platform"
-        }
-        create("admin") {
-            dimension = "app"
-            applicationId = "dz.rafiq.admin"
         }
     }
 
