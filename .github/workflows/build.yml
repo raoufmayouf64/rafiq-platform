@@ -59,7 +59,7 @@ jobs:
     needs: build
     # The user app is what ships: a flake in the admin flavor must not hold the
     # link back, and the artifact download below fails loudly if it is missing.
-    if: always()
+    if: false # temporarily off: rendering screenshots only
     runs-on: ubuntu-latest
     permissions:
       contents: write
