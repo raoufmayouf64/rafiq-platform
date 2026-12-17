@@ -1,10 +1,11 @@
-name: Preview shots
-# Renders the manager (admin) screens to PNG files and uploads them as an
-# artifact. Manual only: it never builds or publishes an APK.
+name: Verify Rafiq app
+# Proof only: analyze, run the widget tests (which also render screenshots when
+# SHOTS is set) and build a debug APK. It never signs, publishes or uploads a
+# release.
 on:
   workflow_dispatch:
 jobs:
-  shots:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,12 +20,16 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
       - run: mkdir -p shots
-      - name: Render manager screens
-        run: flutter test test/admin_preview_test.dart
+      - name: Widget tests and screenshots
+        run: flutter test
         env:
           SHOTS: shots
+      - run: flutter build apk --debug --flavor user -t lib/main.dart
       - uses: actions/upload-artifact@v4
         with:
-          name: admin-shots
-          path: shots
+          name: verify
+          path: |
+            shots
+            build/app/outputs/flutter-apk/app-user-debug.apk
