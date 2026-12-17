@@ -26,11 +26,12 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '25'
-      - name: Install firebase-tools and the rules test library
-        run: |
-          npm i -g firebase-tools
-          npm i --prefix rules_test @firebase/rules-unit-testing firebase
+          java-version: '17'
+      # Pinned in rules_test/package.json: the emulator, the client and the test
+      # library all move together, so the suite cannot drift away from the rules
+      # on its own again.
+      - name: Install the pinned rules test toolchain
+        run: npm install --prefix rules_test
       - name: Run the rules tests
         run: |
           set +e
