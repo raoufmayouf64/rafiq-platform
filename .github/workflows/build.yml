@@ -31,6 +31,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+        env:
+          SHOTS: shots
       - run: flutter build apk --release --flavor ${{ matrix.flavor }} -t ${{ matrix.target }}
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -40,6 +42,12 @@ jobs:
           cp build/app/outputs/flutter-apk/app-${{ matrix.flavor }}-release.apk ${{ matrix.apk }}
           md5sum ${{ matrix.apk }} | tee ${{ matrix.apk }}.md5
           ls -l ${{ matrix.apk }}
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.flavor }}-apk
@@ -51,7 +59,7 @@ jobs:
     needs: build
     # The user app is what ships: a flake in the admin flavor must not hold the
     # link back, and the artifact download below fails loudly if it is missing.
-    if: always()
+    if: false # temporarily off: rendering screenshots only
     runs-on: ubuntu-latest
     permissions:
       contents: write
