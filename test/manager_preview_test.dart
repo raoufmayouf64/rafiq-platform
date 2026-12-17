@@ -3,30 +3,28 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rafiq_app/models.dart';
 import 'package:rafiq_app/screens/manager.dart';
+import 'package:rafiq_app/store.dart';
 import 'screens_test.dart' show host, shot, loadFonts, shotsDir;
 
 void main() {
   testWidgets('manager queue preview', (t) async {
-    t.view.physicalSize = const Size(1080, 2200);
+    t.view.physicalSize = const Size(1080, 3300);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
     await t.runAsync(loadFonts);
-    await t.pumpWidget(host(ManagerQueueScreen(
-      cards: const [
-        CardQueueItem(uid: 's4', name: 'يوسف بلحاج', regNo: '2024004', specialty: 'علوم الإعلام والاتصال', year: 'ليسانس 3', group: 'فوج 3'),
-        CardQueueItem(uid: 's7', name: 'نور الهدى عمراني', regNo: '2024007', specialty: 'علم المكتبات', year: 'ماستر 1', group: 'فوج 4'),
-        CardQueueItem(uid: 's8', name: 'عبد الرحمان صافي', regNo: '2024008', specialty: 'علم الاجتماع', year: 'ليسانس 2', group: 'فوج 2'),
-      ],
-      teachers: const [
-        TeacherQueueItem(uid: 't4', name: 'أ. سعاد بلقاسم', email: 's.belkacem@univ-tlemcen.dz', institution: 'جامعة تلمسان'),
-        TeacherQueueItem(uid: 't5', name: 'أ. محمد الأمين شريف', email: 'm.cherif@univ-oran1.dz', institution: 'جامعة وهران 1'),
-      ],
-      onApproveCard: (_) {},
-      onRejectCard: (_) {},
-      onApproveTeacher: (_) {},
-      onRejectTeacher: (_) {},
-    )));
+    final store = MemoryStore();
+    store.verifications.addAll(const [
+      PendingVerification(uid: '2024004', name: 'يوسف بلحاج', specialty: 'علوم الإعلام والاتصال', year: 'ليسانس 3', group: 'فوج 3'),
+      PendingVerification(uid: '2024007', name: 'نور الهدى عمراني', specialty: 'علم المكتبات', year: 'ماستر 1', group: 'فوج 4'),
+      PendingVerification(uid: '2024008', name: 'عبد الرحمان صافي', specialty: 'علم الاجتماع', year: 'ليسانس 2', group: 'فوج 2'),
+    ]);
+    store.pendingTeachers.addAll(const [
+      PendingTeacher(uid: 't4', name: 'أ. سعاد بلقاسم', email: 's.belkacem@univ-tlemcen.dz'),
+      PendingTeacher(uid: 't5', name: 'أ. محمد الأمين شريف', email: 'm.cherif@univ-oran1.dz'),
+    ]);
+    await t.pumpWidget(host(ManagerScreen(store: store)));
     await t.pump();
     await t.pump(const Duration(milliseconds: 60));
     await shot(t, 'manager_01_queue');
@@ -42,5 +40,26 @@ void main() {
         }
       }
     }
+  });
+
+  testWidgets('manager queue: a decision writes and the row leaves', (t) async {
+    t.view.physicalSize = const Size(1080, 3300);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    await t.runAsync(loadFonts);
+    final store = MemoryStore();
+    store.verifications.addAll(const [
+      PendingVerification(uid: '2024004', name: 'يوسف بلحاج', specialty: 'علوم الإعلام والاتصال', year: 'ليسانس 3', group: 'فوج 3'),
+      PendingVerification(uid: '2024007', name: 'نور الهدى عمراني', specialty: 'علم المكتبات', year: 'ماستر 1', group: 'فوج 4'),
+    ]);
+    store.pendingTeachers.add(const PendingTeacher(uid: 't4', name: 'أ. سعاد بلقاسم', email: 's.belkacem@univ-tlemcen.dz'));
+    await t.pumpWidget(host(ManagerScreen(store: store)));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 60));
+    await t.tap(find.widgetWithText(FilledButton, 'قبول').first);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(store.reviewed, contains('2024004:ok:'));
+    await shot(t, 'manager_02_after_accept');
   });
 }
