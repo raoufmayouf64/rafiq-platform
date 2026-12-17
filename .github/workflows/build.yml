@@ -57,9 +57,10 @@ jobs:
 
   deliver:
     needs: build
-    # The user app is what ships: a flake in the admin flavor must not hold the
-    # link back, and the artifact download below fails loudly if it is missing.
-    if: always()
+    # Publishing is a deliberate act. Only a manual run from the Actions tab
+    # publishes; a push to a branch builds and proves the APK, and stops there,
+    # so a branch build can never overwrite the released file again.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write
