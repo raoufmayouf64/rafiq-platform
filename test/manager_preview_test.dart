@@ -1,7 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rafiq_app/screens/manager.dart';
-import 'screens_test.dart' show host, shot, loadFonts;
+import 'screens_test.dart' show host, shot, loadFonts, shotsDir;
 
 void main() {
   testWidgets('manager queue preview', (t) async {
@@ -27,5 +30,17 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 60));
     await shot(t, 'manager_01_queue');
+    final dir = shotsDir;
+    if (dir != null) {
+      final f = File('$dir/manager_01_queue.png');
+      if (f.existsSync()) {
+        final b64 = base64Encode(f.readAsBytesSync());
+        for (var i = 0; i < b64.length; i += 400) {
+          final end = (i + 400 < b64.length) ? i + 400 : b64.length;
+          // ignore: avoid_print
+          print('SHOTCHUNK:${i ~/ 400}:${b64.substring(i, end)}');
+        }
+      }
+    }
   });
 }
