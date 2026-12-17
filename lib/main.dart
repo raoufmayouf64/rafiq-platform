@@ -132,7 +132,18 @@ class _AuthGateState extends State<AuthGate> {
             // 'admin'. Such an account opens on the queue it decides; nobody
             // else's screen changes.
             if (a.isAdmin) {
-              return ManagerScreen(store: FirestoreStore(user.uid), onSignOut: service.signOut);
+              return ManagerScreen(
+                store: FirestoreStore(user.uid),
+                onSignOut: service.signOut,
+                // The manager keeps his teaching space: the queue opens first,
+                // and one button takes him to his modules, marks and attendance.
+                onTeach: () => Navigator.of(c).push(MaterialPageRoute<void>(
+                  builder: (_) => ChangeNotifierProvider(
+                    create: (_) => AppState(FirestoreStore(user.uid)),
+                    child: TeacherShell(onSignOut: service.signOut, email: user.email),
+                  ),
+                )),
+              );
             }
             if (a.isTeacher && !a.approved) {
               return PendingApprovalScreen(service: service, account: a);
