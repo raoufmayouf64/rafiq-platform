@@ -138,6 +138,14 @@ abstract class DataStore {
   /// photo is deleted either way. [reason] is shown to the student on reject.
   Future<void> reviewVerification(String uid, {required bool approve, String reason = ''});
 
+  /// Teacher sign-ups waiting for the manager's approval.
+  Future<List<PendingTeacher>> listPendingTeachers();
+
+  /// Decides a teacher sign-up. Approving opens his teacher area; rejecting
+  /// removes his profile, so the mailbox carries no role and cannot reach the
+  /// teacher area again.
+  Future<void> decideTeacher(String uid, {required bool approve});
+
   /// Modules this teacher runs (first one is the original, id "main").
   String get activeModule;
   Future<List<ModuleInfo>> listModules();
@@ -381,6 +389,16 @@ class MemoryStore implements DataStore {
   Future<void> reviewVerification(String uid, {required bool approve, String reason = ''}) async {
     reviewed.add('$uid:${approve ? 'ok' : 'no'}:$reason');
     verifications.removeWhere((e) => e.uid == uid);
+  }
+
+  final List<PendingTeacher> pendingTeachers = [];
+  final List<String> teacherDecisions = [];
+  @override
+  Future<List<PendingTeacher>> listPendingTeachers() async => List.of(pendingTeachers);
+  @override
+  Future<void> decideTeacher(String teacherUid, {required bool approve}) async {
+    teacherDecisions.add('$teacherUid:${approve ? 'ok' : 'no'}');
+    pendingTeachers.removeWhere((e) => e.uid == teacherUid);
   }
 
   final List<String> claimResets = [];
@@ -845,6 +863,36 @@ class FirestoreStore implements DataStore {
       b.update(db.collection('accounts').doc(studentUid), {'verified': true, 'verifiedBy': uid, 'verifiedAt': at});
     }
     await b.commit();
+  }
+
+  /// Teacher sign-ups: a teacher profile is written with approved:false, and
+  /// nothing else in the platform carries that field, so one query finds them.
+  @override
+  Future<List<PendingTeacher>> listPendingTeachers() async {
+    final q = await db.collection('accounts').where('approved', isEqualTo: false).get();
+    final out = <PendingTeacher>[];
+    for (final d in q.docs) {
+      final m = d.data();
+      if ((m['role'] ?? '').toString() != 'teacher') continue;
+      final name = '${m['first'] ?? ''} ${m['last'] ?? ''}'.trim();
+      out.add(PendingTeacher(uid: d.id, name: name, email: (m['email'] ?? '').toString()));
+    }
+    out.sort((a, b) => a.name.compareTo(b.name));
+    return out;
+  }
+
+  @override
+  Future<void> decideTeacher(String teacherUid, {required bool approve}) async {
+    final ref = db.collection('accounts').doc(teacherUid);
+    if (!approve) {
+      await ref.delete();
+      return;
+    }
+    await ref.update({
+      'approved': true,
+      'approvedBy': uid,
+      'approvedAt': FieldValue.serverTimestamp(),
+    });
   }
 
   @override
