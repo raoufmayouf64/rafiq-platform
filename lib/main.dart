@@ -8,6 +8,7 @@ import 'auth_service.dart';
 import 'firebase_options.dart';
 import 'screens/account_state.dart';
 import 'screens/login.dart';
+import 'screens/manager.dart';
 import 'screens/verify_card.dart';
 import 'screens/onboarding.dart';
 import 'screens/portal.dart';
@@ -126,6 +127,12 @@ class _AuthGateState extends State<AuthGate> {
             }
             if (a.suspended) {
               return SuspendedScreen(service: service, account: a);
+            }
+            // The manager role is the server's: the account document says
+            // 'admin'. Such an account opens on the queue it decides; nobody
+            // else's screen changes.
+            if (a.isAdmin) {
+              return ManagerScreen(store: FirestoreStore(user.uid), onSignOut: service.signOut);
             }
             if (a.isTeacher && !a.approved) {
               return PendingApprovalScreen(service: service, account: a);
