@@ -127,10 +127,6 @@ class _AuthGateState extends State<AuthGate> {
             if (a.suspended) {
               return SuspendedScreen(service: service, account: a);
             }
-            if (a.isAdmin) {
-              // The admin area lives in the manager app, not here.
-              return ManagerAccountNotice(service: service);
-            }
             if (a.isTeacher && !a.approved) {
               return PendingApprovalScreen(service: service, account: a);
             }
