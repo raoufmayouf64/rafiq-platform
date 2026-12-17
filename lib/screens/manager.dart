@@ -1,12 +1,25 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../models.dart';
+import '../store.dart';
 import '../theme.dart';
 import 'research_mgmt.dart' show softCard;
 
 /// One student card waiting for the manager's attestation.
 class CardQueueItem {
-  final String uid, name, regNo, specialty, year, group;
-  const CardQueueItem({required this.uid, required this.name, this.regNo = '', this.specialty = '', this.year = '', this.group = ''});
+  final String uid, name, regNo, specialty, year, group, photo;
+  const CardQueueItem({
+    required this.uid,
+    required this.name,
+    this.regNo = '',
+    this.specialty = '',
+    this.year = '',
+    this.group = '',
+    this.photo = '',
+  });
 }
 
 /// One teacher sign-up waiting for the manager's approval.
@@ -15,17 +28,21 @@ class TeacherQueueItem {
   const TeacherQueueItem({required this.uid, required this.name, this.email = '', this.institution = ''});
 }
 
-/// The manager's queue inside the Rafiq app: the two decisions only a manager
-/// can make, on one screen, in the app's own look. Shown only to accounts with
-/// the manager role; teachers and students never see it.
+/// The manager's queue as pixels: the two decisions only a manager can make,
+/// on one screen, in the app's own look. Shown only to accounts with the
+/// manager role; teachers and students never see it.
 class ManagerQueueScreen extends StatelessWidget {
-  final List cards;
-  final List teachers;
+  final List<CardQueueItem> cards;
+  final List<TeacherQueueItem> teachers;
   final void Function(CardQueueItem)? onApproveCard;
   final void Function(CardQueueItem)? onRejectCard;
   final void Function(TeacherQueueItem)? onApproveTeacher;
   final void Function(TeacherQueueItem)? onRejectTeacher;
   final bool busy;
+  final String? error;
+  final bool loading;
+  final Future<void> Function()? onRefresh;
+  final Future<void> Function()? onSignOut;
 
   const ManagerQueueScreen({
     super.key,
@@ -36,37 +53,75 @@ class ManagerQueueScreen extends StatelessWidget {
     this.onApproveTeacher,
     this.onRejectTeacher,
     this.busy = false,
+    this.error,
+    this.loading = false,
+    this.onRefresh,
+    this.onSignOut,
   });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(title: const Text('إدارة المنصة')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 26),
-        children: [
-          Row(children: [
-            Expanded(child: _tally('${cards.length}', 'بطاقة طالب', Icons.badge_outlined, AppColors.warn)),
-            const SizedBox(width: 10),
-            Expanded(child: _tally('${teachers.length}', 'أستاذ جديد', Icons.groups_outlined, AppColors.primary)),
-          ]),
-          const SizedBox(height: 18),
-          _section('بطاقات الطلبة', 'تأكيد بطاقة الطالب يفتح له التطبيق', cards.length),
-          if (cards.isEmpty)
-            _empty('لا توجد بطاقة في الانتظار.')
-          else
-            for (final c in cards) _cardRow(context, c),
-          const SizedBox(height: 20),
-          _section('الأساتذة في الانتظار', 'الموافقة تفتح للأستاذ مساحة التدريس', teachers.length),
-          if (teachers.isEmpty)
-            _empty('لا يوجد أستاذ في الانتظار.')
-          else
-            for (final t in teachers) _teacherRow(context, t),
+      appBar: AppBar(
+        title: const Text('إدارة المنصة'),
+        actions: [
+          if (onRefresh != null)
+            IconButton(
+              tooltip: 'تحديث',
+              icon: const Icon(Icons.refresh),
+              onPressed: busy ? null : () => onRefresh!(),
+            ),
+          if (onSignOut != null)
+            IconButton(
+              tooltip: 'تسجيل الخروج',
+              icon: const Icon(Icons.logout),
+              onPressed: busy ? null : () => onSignOut!(),
+            ),
         ],
       ),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 26),
+              children: [
+                if (error != null) _errorBox(error!),
+                Row(children: [
+                  Expanded(child: _tally('${cards.length}', 'بطاقة طالب', Icons.badge_outlined, AppColors.warn)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _tally('${teachers.length}', 'أستاذ جديد', Icons.groups_outlined, AppColors.primary)),
+                ]),
+                const SizedBox(height: 18),
+                _section('بطاقات الطلبة', 'تأكيد بطاقة الطالب يفتح له التطبيق', cards.length),
+                if (cards.isEmpty)
+                  _empty('لا توجد بطاقة في الانتظار.')
+                else
+                  for (final c in cards) _cardRow(context, c),
+                const SizedBox(height: 20),
+                _section('الأساتذة في الانتظار', 'الموافقة تفتح للأستاذ مساحة التدريس', teachers.length),
+                if (teachers.isEmpty)
+                  _empty('لا يوجد أستاذ في الانتظار.')
+                else
+                  for (final t in teachers) _teacherRow(context, t),
+              ],
+            ),
     );
   }
+
+  Widget _errorBox(String text) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.bad.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.bad.withValues(alpha: 0.3)),
+        ),
+        child: Row(children: [
+          Icon(Icons.error_outline, size: 19, color: AppColors.bad),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: TextStyle(fontSize: 12.5, color: AppColors.bad))),
+        ]),
+      );
 
   Widget _tally(String value, String label, IconData icon, Color color) => Container(
         padding: const EdgeInsets.all(14),
@@ -126,7 +181,11 @@ class ManagerQueueScreen extends StatelessWidget {
         const SizedBox(width: 8),
         OutlinedButton(
           onPressed: busy ? null : onNo,
-          style: OutlinedButton.styleFrom(foregroundColor: AppColors.bad, side: BorderSide(color: AppColors.bad.withValues(alpha: 0.4)), padding: const EdgeInsets.symmetric(vertical: 10)),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.bad,
+            side: BorderSide(color: AppColors.bad.withValues(alpha: 0.4)),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+          ),
           child: const Text('رفض'),
         ),
       ]);
@@ -142,6 +201,34 @@ class ManagerQueueScreen extends StatelessWidget {
         ),
       );
 
+  /// The card photo the manager must look at before attesting. Tap to enlarge.
+  Widget _photo(BuildContext context, CardQueueItem c) {
+    Uint8List? bytes;
+    if (c.photo.isNotEmpty) {
+      try {
+        bytes = base64Decode(c.photo);
+      } catch (_) {
+        bytes = null;
+      }
+    }
+    if (bytes == null || bytes.isEmpty) return _avatar(c.name);
+    return GestureDetector(
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (d) => Dialog(
+          backgroundColor: Colors.transparent,
+          child: InteractiveViewer(
+            child: Image.memory(bytes!, fit: BoxFit.contain),
+          ),
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(13),
+        child: Image.memory(bytes, width: 42, height: 42, fit: BoxFit.cover),
+      ),
+    );
+  }
+
   Widget _cardRow(BuildContext context, CardQueueItem c) {
     final bits = [
       if (c.regNo.isNotEmpty) 'رقم التسجيل ${c.regNo}',
@@ -155,7 +242,7 @@ class ManagerQueueScreen extends StatelessWidget {
       decoration: softCard(radius: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          _avatar(c.name),
+          _photo(context, c),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -171,12 +258,18 @@ class ManagerQueueScreen extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 11),
-        _actions(onYes: onApproveCard == null ? null : () => onApproveCard!(c), onNo: onRejectCard == null ? null : () => onRejectCard!(c)),
+        _actions(
+          onYes: onApproveCard == null ? null : () => onApproveCard!(c),
+          onNo: onRejectCard == null ? null : () => onRejectCard!(c),
+        ),
       ]),
     );
   }
 
   Widget _teacherRow(BuildContext context, TeacherQueueItem t) {
+    // The mailbox already carries the university, so an empty institution adds
+    // nothing; a real one is shown next to the address.
+    final inst = t.institution.trim();
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(13),
@@ -187,9 +280,9 @@ class ManagerQueueScreen extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              Text(t.name.isEmpty ? 'أستاذ بلا اسم' : t.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
               const SizedBox(height: 2),
-              _meta([t.email, t.institution].where((e) => e.trim().isNotEmpty).join(' · ')),
+              _meta([t.email, inst].where((e) => e.trim().isNotEmpty).join(' · ')),
             ]),
           ),
           Container(
@@ -199,8 +292,205 @@ class ManagerQueueScreen extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 11),
-        _actions(onYes: onApproveTeacher == null ? null : () => onApproveTeacher!(t), onNo: onRejectTeacher == null ? null : () => onRejectTeacher!(t)),
+        _actions(
+          onYes: onApproveTeacher == null ? null : () => onApproveTeacher!(t),
+          onNo: onRejectTeacher == null ? null : () => onRejectTeacher!(t),
+        ),
       ]),
     );
   }
+}
+
+/// The live screen behind «إدارة المنصة»: reads the two real queues from the
+/// store and writes the manager's decision back, so the rules on the server
+/// are the only thing that decides who may attest or approve.
+class ManagerScreen extends StatefulWidget {
+  final DataStore store;
+  final Future<void> Function()? onSignOut;
+  const ManagerScreen({super.key, required this.store, this.onSignOut});
+
+  @override
+  State<ManagerScreen> createState() => _ManagerScreenState();
+}
+
+class _ManagerScreenState extends State<ManagerScreen> {
+  List<PendingVerification> _cards = const [];
+  List<PendingTeacher> _teachers = const [];
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final cards = await widget.store.listVerifications();
+      final teachers = await widget.store.listPendingTeachers();
+      if (!mounted) return;
+      setState(() {
+        _cards = cards;
+        _teachers = teachers;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'تعذر تحميل القوائم. تحقق من الاتصال ثم أعد المحاولة.';
+        _loading = false;
+      });
+    }
+  }
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _reviewCard(PendingVerification v, bool approve, {String reason = ''}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.store.reviewVerification(v.uid, approve: approve, reason: reason);
+      if (!mounted) return;
+      setState(() {
+        _cards = [
+          for (final c in _cards)
+            if (c.uid != v.uid) c
+        ];
+        _busy = false;
+      });
+      _say(approve ? 'تم تأكيد بطاقة ${v.name}' : 'تم رفض بطاقة ${v.name}');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _say('لم يتم الحفظ. تحقق من الاتصال ثم أعد المحاولة.');
+    }
+  }
+
+  Future<void> _decideTeacher(PendingTeacher t, bool approve) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.store.decideTeacher(t.uid, approve: approve);
+      if (!mounted) return;
+      setState(() {
+        _teachers = [
+          for (final x in _teachers)
+            if (x.uid != t.uid) x
+        ];
+        _busy = false;
+      });
+      _say(approve ? 'تم قبول ${t.name}' : 'تم رفض طلب ${t.name}');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _say('لم يتم الحفظ. تحقق من الاتصال ثم أعد المحاولة.');
+    }
+  }
+
+  Future<String?> _askReason(String name) async {
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('رفض البطاقة'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('سيُغلق حساب $name حتى يصحح بطاقته. اكتب سبباً يظهر له (اختياري).',
+              style: TextStyle(fontSize: 13, color: AppColors.muted)),
+          const SizedBox(height: 10),
+          TextField(
+            controller: c,
+            maxLength: 140,
+            decoration: const InputDecoration(hintText: 'سبب الرفض'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.bad),
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('رفض'),
+          ),
+        ],
+      ),
+    );
+    final text = c.text.trim();
+    if (ok != true) return null;
+    return text;
+  }
+
+  Future<bool> _confirmTeacherReject(String name) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('رفض طلب أستاذ'),
+        content: Text('سيُحذف ملف $name من المنصة، ولن يستطيع الدخول بصفته أستاذاً. يمكنه التسجيل من جديد.',
+            style: const TextStyle(fontSize: 13)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.bad),
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('رفض الطلب'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ManagerQueueScreen(
+      cards: [
+        for (final v in _cards)
+          CardQueueItem(
+            uid: v.uid,
+            name: v.name,
+            regNo: v.uid,
+            specialty: v.specialty,
+            year: v.year,
+            group: v.group,
+            photo: v.imageB64,
+          )
+      ],
+      teachers: [
+        for (final t in _teachers) TeacherQueueItem(uid: t.uid, name: t.name, email: t.email)
+      ],
+      loading: _loading,
+      busy: _busy,
+      error: _error,
+      onRefresh: _load,
+      onSignOut: widget.onSignOut,
+      onApproveCard: (c) => _reviewCard(_byUid(c.uid), true),
+      onRejectCard: (c) async {
+        final reason = await _askReason(c.name);
+        if (reason == null) return;
+        await _reviewCard(_byUid(c.uid), false, reason: reason);
+      },
+      onApproveTeacher: (t) => _decideTeacher(_teacherByUid(t.uid), true),
+      onRejectTeacher: (t) async {
+        if (!await _confirmTeacherReject(t.name)) return;
+        await _decideTeacher(_teacherByUid(t.uid), false);
+      },
+    );
+  }
+
+  PendingVerification _byUid(String uid) => _cards.firstWhere(
+        (c) => c.uid == uid,
+        orElse: () => PendingVerification(uid: uid, name: ''),
+      );
+
+  PendingTeacher _teacherByUid(String uid) => _teachers.firstWhere(
+        (t) => t.uid == uid,
+        orElse: () => PendingTeacher(uid: uid),
+      );
 }
