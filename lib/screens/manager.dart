@@ -43,6 +43,7 @@ class ManagerQueueScreen extends StatelessWidget {
   final bool loading;
   final Future<void> Function()? onRefresh;
   final Future<void> Function()? onSignOut;
+  final VoidCallback? onTeach;
 
   const ManagerQueueScreen({
     super.key,
@@ -57,6 +58,7 @@ class ManagerQueueScreen extends StatelessWidget {
     this.loading = false,
     this.onRefresh,
     this.onSignOut,
+    this.onTeach,
   });
 
   @override
@@ -66,6 +68,12 @@ class ManagerQueueScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('إدارة المنصة'),
         actions: [
+          if (onTeach != null)
+            IconButton(
+              tooltip: 'مساحة التدريس',
+              icon: const Icon(Icons.school_outlined),
+              onPressed: busy ? null : onTeach,
+            ),
           if (onRefresh != null)
             IconButton(
               tooltip: 'تحديث',
@@ -307,7 +315,10 @@ class ManagerQueueScreen extends StatelessWidget {
 class ManagerScreen extends StatefulWidget {
   final DataStore store;
   final Future<void> Function()? onSignOut;
-  const ManagerScreen({super.key, required this.store, this.onSignOut});
+  /// His teaching side: a manager is a teacher too, and the queue must not be
+  /// a door that closes behind him.
+  final VoidCallback? onTeach;
+  const ManagerScreen({super.key, required this.store, this.onSignOut, this.onTeach});
 
   @override
   State<ManagerScreen> createState() => _ManagerScreenState();
@@ -470,6 +481,7 @@ class _ManagerScreenState extends State<ManagerScreen> {
       error: _error,
       onRefresh: _load,
       onSignOut: widget.onSignOut,
+      onTeach: widget.onTeach,
       onApproveCard: (c) => _reviewCard(_byUid(c.uid), true),
       onRejectCard: (c) async {
         final reason = await _askReason(c.name);
