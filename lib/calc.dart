@@ -14,18 +14,42 @@ class Calc {
   static AttStatus statusOf(Snapshot s, String studentId, String sessionId) =>
       s.attendance[studentId]?[sessionId] ?? AttStatus.present;
 
-  static int count(Snapshot s, String studentId, AttStatus st) => s.sessions
+  /// A session counts for a student only when it belongs to his group: a
+  /// session held for فوج 2 is not his class, so his absence from it is not
+  /// an absence and his presence there is not a presence. Sessions recorded
+  /// before groups existed carry no group and still count for everyone, and
+  /// a student with no group on his row cannot be scoped, so everything
+  /// counts for him.
+  static bool sessionCounts(Snapshot s, String studentId, Session x) {
+    if (x.groups.isEmpty) return true;
+    String key = '';
+    for (final st in s.students) {
+      if (st.id == studentId) {
+        key = Student.groupKey(st.group);
+        break;
+      }
+    }
+    if (key.isEmpty) return true;
+    return x.inGroup(key);
+  }
+
+  /// The sessions that are this student's own class.
+  static List<Session> sessionsOf(Snapshot s, String studentId) =>
+      [for (final x in s.sessions) if (sessionCounts(s, studentId, x)) x];
+
+  static int count(Snapshot s, String studentId, AttStatus st) => sessionsOf(s, studentId)
       .where((x) => statusOf(s, studentId, x.id) == st)
       .length;
 
-  /// Attendance rate 0..1, or null when there are no sessions.
+  /// Attendance rate 0..1, or null when there are no sessions for him.
   static double? attendanceRate(Snapshot s, String studentId) {
-    if (s.sessions.isEmpty) return null;
+    final mine = sessionsOf(s, studentId);
+    if (mine.isEmpty) return null;
     var sum = 0.0;
-    for (final x in s.sessions) {
+    for (final x in mine) {
       sum += weight(statusOf(s, studentId, x.id));
     }
-    return sum / s.sessions.length;
+    return sum / mine.length;
   }
 
   /// Attendance points out of 2, from the records: 2 x the ratio of

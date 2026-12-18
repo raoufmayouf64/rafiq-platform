@@ -356,7 +356,9 @@ Uint8List attendanceXlsx(Snapshot s) {
     sheet.appendRow([
       TextCellValue(st.regNo),
       TextCellValue(st.fullName),
-      for (final x in s.sessions) TextCellValue(Calc.statusOf(s, st.id, x.id).label),
+      // A cell is filled only where the session was this student's class.
+      for (final x in s.sessions)
+        TextCellValue(Calc.sessionCounts(s, st.id, x) ? Calc.statusOf(s, st.id, x.id).label : ''),
       DoubleCellValue(double.parse((Calc.attendancePoints(s, st.id) ?? 0).toStringAsFixed(2))),
     ]);
   }

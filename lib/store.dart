@@ -10,8 +10,10 @@ import 'models.dart';
 /// Public, PII-free projection of one student for the student portal.
 Map<String, dynamic> portalRecord(Snapshot s, Student st) {
   final g = s.grades[st.id] ?? const ManualGrades();
+  // Only his own group's sessions: his record must not list another group's
+  // classes, and it must agree with the rate the teacher sees.
   final sessions = <String, String>{};
-  for (final x in s.sessions) {
+  for (final x in Calc.sessionsOf(s, st.id)) {
     sessions['${x.number}'] = Calc.statusOf(s, st.id, x.id).name;
   }
   return {
