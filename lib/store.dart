@@ -844,8 +844,20 @@ class FirestoreStore implements DataStore {
           year: (d.data()['year'] ?? '').toString(),
           group: (d.data()['group'] ?? '').toString(),
           imageB64: (d.data()['img'] ?? '').toString(),
+          regNo: await _regNoOf(d.id),
         )
     ];
+  }
+
+  /// The card document has no registration number; the student's account does.
+  /// One read per pending card, and an empty string if it cannot be read.
+  Future<String> _regNoOf(String studentUid) async {
+    try {
+      final a = await db.collection('accounts').doc(studentUid).get();
+      return (a.data()?['bac'] ?? '').toString();
+    } on FirebaseException {
+      return '';
+    }
   }
 
   @override
