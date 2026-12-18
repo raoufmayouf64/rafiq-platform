@@ -59,3 +59,5 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
 # retry trigger: the previous run of this workflow lost its build step
+
+# trigger for build 45: re-run the link job on the bumped commit
