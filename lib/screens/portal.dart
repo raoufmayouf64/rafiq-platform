@@ -505,17 +505,20 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
     final keys = sessions.keys.toList()..sort((a, b) => int.parse(a).compareTo(int.parse(b)));
     // Each criterion shows its own scale, so «1.00» reads as 1 out of 6 and
     // not as a bare number.
-    Widget gradeRow(String k, double? v, double max) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+    Widget gradeRow(String k, double? v, double max) => Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.border.withValues(alpha: 0.7))),
+          ),
           child: Row(children: [
-            Expanded(child: Text(k)),
+            Expanded(child: Text(k, style: TextStyle(fontSize: 13.5, color: AppColors.text))),
             // One text, so the reading order is unambiguous in Arabic:
             // «1.00 من 6.00».
             Text('${Calc.fmt(v)} من ${Calc.fmt(max)}',
                 style: numStyle(size: 14.5, weight: FontWeight.w700)),
           ]),
         );
-    return ListView(padding: const EdgeInsets.all(14), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
       Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(

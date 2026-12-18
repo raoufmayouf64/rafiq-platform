@@ -82,7 +82,7 @@ void main() {
     // The app flips dark mode through this same pair: the notifier, then a
     // rebuild of every element, so nothing keeps a colour from the other mode.
     darkMode.value = true;
-    rebuildAll();
+    await t.pumpWidget(host(sheet()));
     await t.pump(const Duration(milliseconds: 300));
     await t.pump(const Duration(milliseconds: 300));
     await shot(t, 'ds2_dark');

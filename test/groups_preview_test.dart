@@ -35,7 +35,13 @@ void main() {
 
     // The same card in dark mode.
     darkMode.value = true;
-    rebuildAll();
+    await t.pumpWidget(host(GroupsScreen(
+      moduleName: 'مدخل الى علم المكتبات',
+      options: const ['01', '02', '03', '04', '05'],
+      initial: const ['01', '02'],
+      loadTaken: () async => const [TakenGroup('4', 'أ. حمادي')],
+      save: (g) async => GroupClaim(mine: g),
+    )));
     await t.pump(const Duration(milliseconds: 300));
     await t.pump(const Duration(milliseconds: 300));
     await shot(t, 'g5_groups_dark');
