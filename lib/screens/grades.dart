@@ -9,6 +9,9 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'students.dart' show GroupBucket, GroupHeading, groupBuckets;
 
+/// The scale of each criterion, so a cell can say «1.00 من 6» on its own.
+const criterionMax = {'بحوث': 6.0, 'امتحان 1': 5.0, 'امتحان 2': 5.0, 'المشاركة': 2.0, 'حضور': 2.0};
+
 class GradesScreen extends StatefulWidget {
   final Widget? drawer;
   const GradesScreen({super.key, this.drawer});
@@ -26,6 +29,8 @@ class _GradesScreenState extends State<GradesScreen> {
         .map((v) => TextEditingController(text: f(v)))
         .toList();
     const labels = ['البحوث', 'الامتحان 1', 'الامتحان 2', 'المشاركة'];
+/// The scale of each criterion, so a cell can say «1.00 من 6» on its own.
+const criterionMax = {'بحوث': 6.0, 'امتحان 1': 5.0, 'امتحان 2': 5.0, 'المشاركة': 2.0, 'حضور': 2.0};
     const maxima = [6, 5, 5, 2];
     final key = GlobalKey<FormState>();
     String? validate(int i, String? v) {
@@ -247,6 +252,10 @@ class _GradesScreenState extends State<GradesScreen> {
                                       style: TextStyle(fontSize: 10, height: 1.15, color: AppColors.muted)),
                                   const SizedBox(height: 2),
                                   Text(Calc.fmt(m.$2), style: numStyle(size: 12.5, weight: FontWeight.w600)),
+                                  // The scale, so a cell reads as «1.00 من 6» like the
+                                  // student's own card does.
+                                  Text('من ${Calc.fmt(criterionMax[m.$1] ?? 0)}',
+                                      style: TextStyle(fontSize: 9.5, height: 1.2, color: AppColors.muted)),
                                 ]),
                               ),
                           ]),

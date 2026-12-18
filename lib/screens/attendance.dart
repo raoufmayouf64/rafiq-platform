@@ -457,7 +457,7 @@ class _SessionHeader extends StatelessWidget {
     Widget chip(String t, int n, Color c) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-          child: Text('$t $n', style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 12.5)),
+          child: Text('$n $t', style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 12.5)),
         );
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 2, 16, 12),
