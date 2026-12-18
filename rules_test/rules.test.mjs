@@ -689,3 +689,54 @@ test('manager queue: only an admin reads the two queues and decides', async () =
   await assertSucceeds(updateDoc(doc(A('adm1'), 'accounts/mq1'), { approved: true, approvedBy: 'adm1', approvedAt: serverTimestamp() }));
   await assertSucceeds(updateDoc(doc(A('adm1'), 'accounts/mq2'), { verified: true, verifiedBy: 'adm1', verifiedAt: serverTimestamp() }));
 });
+
+// ---- teaching assignments: teacher + module + groups, one year ------------
+const MOD = (by) => ({ name: 'مدخل الى علم المكتبات', code: 'M1', specialty: 'S', year: 'Y', coefficient: '2', createdBy: by, createdAt: serverTimestamp() });
+const ASG = (moduleId, yearKey, groups, portalCode = 'code1') => ({ moduleId, teacherUid: 't1', yearKey, groups, portalCode, createdAt: serverTimestamp() });
+const LOCK = (moduleId, yearKey, groupKey, assignmentId, by) => ({ moduleId, yearKey, groupKey, assignmentId, teacherUid: by, createdAt: serverTimestamp() });
+
+test('module: a teacher writes the department record, a student cannot', async () => {
+  await assertSucceeds(setDoc(doc(T('t1'), 'modules/m1'), MOD('t1')));
+  await assertFails(setDoc(doc(S('stu1'), 'modules/m2'), MOD('stu1')));
+  await assertFails(setDoc(doc(T('t2'), 'modules/m1'), MOD('t2')));         // no overwrite
+  await assertFails(setDoc(doc(T('t1'), 'modules/m3'), { ...MOD('t1'), createdBy: 't2' })); // not someone else's
+});
+
+test('assignment: one per teacher per module per year, and nobody else writes it', async () => {
+  await assertSucceeds(setDoc(doc(T('t1'), 'assignments/m1__Y__t1'), ASG('m1', 'Y', ['1', '7'])));
+  await assertFails(setDoc(doc(T('t1'), 'assignments/m1__Y__t1'), ASG('m1', 'Y', ['1'])));  // create only
+  await assertFails(setDoc(doc(T('t1'), 'assignments/wrong__Y__t1'), ASG('m1', 'Y', ['1']))); // id must be built
+  await assertFails(setDoc(doc(T('t1'), 'assignments/m1__Y__t1x'), { ...ASG('m1', 'Y', ['1']), teacherUid: 't2' }));
+  await assertFails(setDoc(doc(S('stu1'), 'assignments/m1__Y__stu1'), { ...ASG('m1', 'Y', ['1']), teacherUid: 'stu1' }));
+  await assertSucceeds(updateDoc(doc(T('t1'), 'assignments/m1__Y__t1'), { groups: ['1', '7', '9'] }));
+  await assertFails(updateDoc(doc(T('t1'), 'assignments/m1__Y__t1'), { teacherUid: 't2' }));
+});
+
+test('group lock: the same group of the same module and year cannot be taken twice', async () => {
+  await assertSucceeds(setDoc(doc(T('t1'), 'groupLocks/m1__Y__1'), LOCK('m1', 'Y', '1', 'm1__Y__t1', 't1')));
+  // the second teacher's claim is an update of an existing document, and updates are refused
+  await assertFails(setDoc(doc(T('t2'), 'groupLocks/m1__Y__1'), LOCK('m1', 'Y', '1', 'm1__Y__t1', 't2')));
+  await assertSucceeds(setDoc(doc(T('t2'), 'assignments/m1__Y__t2'), { ...ASG('m1', 'Y', ['2']), teacherUid: 't2' }));
+  await assertSucceeds(setDoc(doc(T('t2'), 'groupLocks/m1__Y__2'), LOCK('m1', 'Y', '2', 'm1__Y__t2', 't2')));
+  await assertFails(setDoc(doc(T('t2'), 'groupLocks/m1__Y__3'), LOCK('m1', 'Y', '3', 'm1__Y__t1', 't2'))); // not his assignment
+  await assertFails(deleteDoc(doc(T('t1'), 'groupLocks/m1__Y__1')));                                       // locks are permanent
+});
+
+test('space per group: only that group, only while he is on the roster', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    // a student whose stored group key is padded, and one who is not on the roster
+    await setDoc(doc(d, 'accounts/g07'), { role: 'student', verified: true, first: 'p', last: 'q', bac: 'r1', gk: '07', specialty: 'S', year: 'Y', group: '07' });
+  });
+  const MSG = (uid, text = 'مرحبا') => ({ from: 's', uid, name: 'a', text, at: serverTimestamp() });
+  await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code1/spaces/1/messages/m1'), MSG('stu1')));
+  await assertSucceeds(setDoc(doc(S('g07'), 'portals/code1/spaces/7/messages/m2'), MSG('g07')));   // "07" is group 7
+  await assertFails(setDoc(doc(S('stu5'), 'portals/code1/spaces/1/messages/m3'), MSG('stu5')));    // another group
+  await assertFails(setDoc(doc(S('stu7'), 'portals/code1/spaces/1/messages/m4'), MSG('stu7')));    // not on the roster
+  await assertFails(setDoc(doc(S('stu1'), 'portals/code1/spaces/1/messages/m5'), { ...MSG('stu1'), uid: 'stu3' })); // not as someone else
+  await assertSucceeds(setDoc(doc(T('t1'), 'portals/code1/spaces/1/messages/m6'), { from: 't', uid: 't1', name: 'الأستاذ', text: 'أهلا', at: serverTimestamp() }));
+  await assertSucceeds(getDocs(collection(S('stu1'), 'portals/code1/spaces/1/messages')));
+  await assertFails(getDocs(collection(S('stu5'), 'portals/code1/spaces/1/messages')));
+  await assertSucceeds(getDocs(collection(S('stu5'), 'portals/code1/spaces/2/messages')));         // his own room, empty
+  await assertFails(deleteDoc(doc(T('t1'), 'portals/code1/spaces/1/messages/m1')));                // nobody edits history
+});
