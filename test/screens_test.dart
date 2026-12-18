@@ -204,6 +204,9 @@ void main() {
     await pumpShell(t, app, 0);
     expect(find.text('الطلبة المسجلون'), findsOneWidget);
     expect(find.text('12'), findsWidgets);
+    // The dashboard is taller now, so the alerts card sits below the fold and
+    // is not built until the list scrolls to it.
+    await t.scrollUntilVisible(find.text('تنبيهات'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('تنبيهات'), findsOneWidget);
     await shot(t, '02_dashboard');
   });

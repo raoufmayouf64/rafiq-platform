@@ -45,16 +45,26 @@ class _GradesScreenState extends State<GradesScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+        padding: EdgeInsets.fromLTRB(18, 12, 18, 18 + MediaQuery.of(ctx).viewInsets.bottom),
         child: Form(
           key: key,
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(st.fullName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+              Text(st.fullName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
               Text('نقاط الحضور: ${Calc.fmt(Calc.attendancePoints(app.snap, st.id))} من 2 (تلقائية)',
-                  style: TextStyle(color: AppColors.muted)),
-              const SizedBox(height: 12),
+                  style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              const SizedBox(height: 16),
               for (var i = 0; i < 4; i++) ...[
                 TextFormField(
                   controller: c[i],
@@ -64,25 +74,41 @@ class _GradesScreenState extends State<GradesScreen> {
                 ),
                 const SizedBox(height: 10),
               ],
-              const SizedBox(height: 6),
-              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: () async {
-                    if (!key.currentState!.validate()) return;
-                    await app.store.saveGrades(
-                      st.id,
-                      ManualGrades(
-                        research: parse(c[0].text),
-                        exam1: parse(c[1].text),
-                        exam2: parse(c[2].text),
-                        participation: parse(c[3].text),
-                      ),
-                    );
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
-                  child: const Text('حفظ'),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      side: BorderSide(color: AppColors.border),
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('إلغاء'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: () async {
+                      if (!key.currentState!.validate()) return;
+                      await app.store.saveGrades(
+                        st.id,
+                        ManualGrades(
+                          research: parse(c[0].text),
+                          exam1: parse(c[1].text),
+                          exam2: parse(c[2].text),
+                          participation: parse(c[3].text),
+                        ),
+                      );
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    child: const Text('حفظ'),
+                  ),
                 ),
               ]),
             ]),
@@ -122,25 +148,86 @@ class _GradesScreenState extends State<GradesScreen> {
           : s.students.isEmpty
               ? const EmptyState(icon: Icons.grade_outlined, text: 'أضف الطلبة أولاً من تبويب «الطلبة».')
               : ListView.separated(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const Divider(),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
+                  itemCount: list.length + 1,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (c, i) {
-                    final st = list[i];
+                    if (i == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(children: [
+                          Text('الدفعة', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                          const SizedBox(width: 6),
+                          Text('${list.length}', style: numStyle(size: 12.5, weight: FontWeight.w700)),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              byAverage ? 'مرتّب بالمعدل' : 'مرتّب برقم التسجيل',
+                              style: TextStyle(fontSize: 11.5, color: AppColors.primary, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ]),
+                      );
+                    }
+                    final st = list[i - 1];
                     final g = s.grades[st.id] ?? const ManualGrades();
                     final avg = Calc.average(s, st.id);
                     final label = Calc.statusLabel(avg);
-                    return ListTile(
+                    final tone = statusColor(label);
+                    final marks = [
+                      ('بحوث', g.research),
+                      ('ا1', g.exam1),
+                      ('ا2', g.exam2),
+                      ('مشاركة', g.participation),
+                      ('حضور', Calc.attendancePoints(s, st.id)),
+                    ];
+                    return InkWell(
                       onTap: () => _edit(context, app, st),
-                      title: Text(st.fullName, style: const TextStyle(fontWeight: FontWeight.w500)),
-                      subtitle: Text(
-                        '${[for (final v in [g.research, g.exam1, g.exam2, g.participation]) Calc.fmt(v)].join(' · ')} · ${Calc.fmt(Calc.attendancePoints(s, st.id))}',
-                        style: numStyle(size: 12, color: AppColors.muted),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            Expanded(
+                              child: Text(st.fullName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: tone.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(label, style: TextStyle(fontSize: 11, color: tone, fontWeight: FontWeight.w700)),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(Calc.fmt(avg), style: numStyle(size: 19, weight: FontWeight.w800)),
+                          ]),
+                          const SizedBox(height: 10),
+                          Row(children: [
+                            for (final m in marks)
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text(m.$1, style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                                  const SizedBox(height: 2),
+                                  Text(Calc.fmt(m.$2), style: numStyle(size: 12.5, weight: FontWeight.w600)),
+                                ]),
+                              ),
+                          ]),
+                        ]),
                       ),
-                      trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        Text(Calc.fmt(avg), style: numStyle(size: 16, weight: FontWeight.w700)),
-                        Text(label, style: TextStyle(fontSize: 12, color: statusColor(label), fontWeight: FontWeight.w500)),
-                      ]),
                     );
                   },
                 ),

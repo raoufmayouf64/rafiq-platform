@@ -319,6 +319,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         onPressed: () => _edit(context, app, null),
         child: const Icon(Icons.add),
       ),
@@ -329,9 +331,17 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
                 child: TextField(
                   onChanged: (v) => setState(() => q = v.trim()),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'بحث بالاسم أو رقم التسجيل',
-                    prefixIcon: Icon(Icons.search),
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
                   ),
                 ),
               ),
@@ -378,31 +388,62 @@ class _StudentsScreenState extends State<StudentsScreen> {
                         text: 'لا يوجد طلبة بعد. أضف طالباً أو استورد ملف Excel.',
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.only(bottom: 90),
+                        padding: const EdgeInsets.fromLTRB(14, 4, 14, 96),
                         itemCount: list.length,
-                        separatorBuilder: (_, _) => const Divider(),
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (c, i) {
                           final s = list[i];
-                          return ListTile(
-                            title: Text(s.fullName, style: const TextStyle(fontWeight: FontWeight.w500)),
-                            subtitle: Text(
-                              [
-                                s.regNo,
-                                if (s.specialty.isNotEmpty) s.specialty,
-                                if (s.year.isNotEmpty) s.year,
-                                if (s.group.isNotEmpty) s.group,
-                              ].join(' · '),
-                              style: numStyle(size: 13, color: AppColors.muted),
-                            ),
-                            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                              Icon(Icons.edit_outlined, size: 18, color: AppColors.muted),
-                              IconButton(
-                                tooltip: 'حذف الطالب',
-                                icon: Icon(Icons.delete_outline, size: 22, color: AppColors.bad),
-                                onPressed: () => _confirmDelete(context, app, s),
-                              ),
-                            ]),
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(14),
                             onTap: () => _edit(context, app, s),
+                            child: Container(
+                              padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Row(children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primary.withValues(alpha: 0.10),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    s.firstName.trim().isEmpty ? '?' : s.firstName.trim().substring(0, 1),
+                                    style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: 15),
+                                  ),
+                                ),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Text(s.fullName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      [
+                                        s.regNo,
+                                        if (s.group.isNotEmpty) s.group,
+                                        if (s.year.isNotEmpty) s.year,
+                                      ].join(' · '),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: numStyle(size: 12, color: AppColors.muted),
+                                    ),
+                                  ]),
+                                ),
+                                IconButton(
+                                  tooltip: 'حذف الطالب',
+                                  icon: Icon(Icons.delete_outline, size: 21, color: AppColors.bad),
+                                  onPressed: () => _confirmDelete(context, app, s),
+                                ),
+                              ]),
+                            ),
                           );
                         },
                       ),
@@ -425,21 +466,32 @@ class _AllCard extends StatelessWidget {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AppColors.border),
             ),
             child: Row(children: [
-              Icon(Icons.groups_outlined, color: AppColors.primary),
-              const SizedBox(width: 10),
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.groups_2_outlined, size: 19, color: AppColors.primary),
+              ),
+              const SizedBox(width: 11),
               const Expanded(
                 child: Text('كل الطلبة', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
               ),
-              Text('$total', style: numStyle(size: 24, weight: FontWeight.w700)),
+              Text('$total', style: numStyle(size: 24, weight: FontWeight.w800)),
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_left, size: 20, color: AppColors.muted),
             ]),
           ),
         ),
@@ -455,31 +507,41 @@ class _GroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final empty = bucket.key.isEmpty;
+    final tone = empty ? AppColors.warn : AppColors.primary;
     return Material(
       color: AppColors.surface,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: empty ? AppColors.warn : AppColors.border),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: empty ? AppColors.warn.withValues(alpha: 0.45) : AppColors.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Icon(empty ? Icons.help_outline : Icons.folder_shared_outlined,
-                  color: empty ? AppColors.warn : AppColors.primary),
+              Row(children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: tone.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(9)),
+                  child: Icon(empty ? Icons.help_outline : Icons.folder_shared_outlined, size: 17, color: tone),
+                ),
+                const Spacer(),
+                Text('${bucket.count}', style: numStyle(size: 20, weight: FontWeight.w800, color: tone)),
+              ]),
               Text(
                 bucket.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
               ),
-              Text('${bucket.count} طالباً', style: numStyle(size: 13, color: AppColors.muted)),
+              Text('طالباً', style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
             ],
           ),
         ),

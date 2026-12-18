@@ -1,13 +1,18 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
+import '../assignments.dart';
 import '../calc.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
+/// The teacher's home: the module's headline numbers, the five criteria, what
+/// needs attention, and his announcements. Same numbers and same destinations
+/// as before; only the surface changed.
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
@@ -20,66 +25,314 @@ class DashboardScreen extends StatelessWidget {
     final avg = Calc.classAverage(s);
     final means = Calc.criteriaMeans(s);
     final alerts = Calc.alerts(s);
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        Text(s.course.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 2),
-        Text(
-          [s.course.level, s.course.semester].where((e) => e.isNotEmpty).join(' · '),
-          style: TextStyle(color: AppColors.muted),
-        ),
-        const SizedBox(height: 12),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.9,
-          children: [
-            Kpi(label: 'الطلبة المسجلون', value: '${s.students.length}', icon: Icons.groups_outlined),
-            Kpi(
+    return _Enter(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 22),
+        children: [
+          _Hero(
+            name: s.course.name,
+            line: [s.course.level, s.course.semester].where((e) => e.isNotEmpty).join(' · '),
+            stats: [
+              ('طالب مسجّل', '${s.students.length}'),
+              ('الحضور', att == null ? '—' : '${(att * 100).round()}%'),
+              ('المعدل', Calc.fmt(avg)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+              child: _Kpi(
+                label: 'الطلبة المسجلون',
+                value: '${s.students.length}',
+                icon: Icons.groups_2_outlined,
+                tint: AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _Kpi(
                 label: 'نسبة الحضور',
                 value: att == null ? '—' : '${(att * 100).round()}%',
-                icon: Icons.fact_check_outlined),
-            Kpi(label: 'معدل الدفعة', value: Calc.fmt(avg), icon: Icons.grade_outlined),
-            Kpi(label: 'الحصص المنجزة', value: '${s.sessions.length}', icon: Icons.event_available_outlined),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Panel(
-          title: 'المعايير الخمسة مرجّحة (مساهمة كل معيار في المعدل)',
-          child: SizedBox(
-            height: 190,
-            child: s.students.isEmpty
-                ? Center(child: Text('لا توجد بيانات بعد', style: TextStyle(color: AppColors.muted)))
-                : _Chart(means: means),
+                icon: Icons.fact_check_outlined,
+                tint: const Color(0xFF1AB5A0),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: _GroupsCount(
+                code: s.course.portalCode,
+                year: s.course.level,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _Kpi(
+                label: 'الحصص المنجزة',
+                value: '${s.sessions.length}',
+                icon: Icons.event_available_outlined,
+                tint: AppColors.warn,
+              ),
+            ),
+          ]),
+          const SizedBox(height: 14),
+          _Card(
+            title: 'المعايير الخمسة مرجّحة',
+            hint: 'مساهمة كل معيار في المعدل',
+            child: SizedBox(
+              height: 196,
+              child: s.students.isEmpty
+                  ? Center(child: Text('لا توجد بيانات بعد', style: TextStyle(color: AppColors.muted)))
+                  : _Chart(means: means),
+            ),
           ),
+          _Card(
+            title: 'تنبيهات',
+            badge: alerts.isEmpty ? null : '${alerts.length}',
+            accent: alerts.isEmpty ? null : AppColors.warn,
+            child: alerts.isEmpty
+                ? Text('لا توجد تنبيهات حالياً', style: TextStyle(color: AppColors.muted))
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final a in alerts.take(8))
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Container(
+                              margin: const EdgeInsets.only(top: 5),
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(color: AppColors.warn, shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text(a, style: const TextStyle(height: 1.5))),
+                          ]),
+                        ),
+                      if (alerts.length > 8)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text('و ${alerts.length - 8} أخرى', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                        ),
+                    ],
+                  ),
+          ),
+          _Announcements(app: app),
+        ],
+      ),
+    );
+  }
+}
+
+/// One short fade-and-rise when the screen first appears. Nothing loops, and
+/// nothing moves once the teacher starts reading.
+class _Enter extends StatelessWidget {
+  final Widget child;
+  const _Enter({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      builder: (c, t, w) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, (1 - t) * 10), child: w),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _Hero extends StatelessWidget {
+  final String name;
+  final String line;
+  final List<(String, String)> stats;
+  const _Hero({required this.name, required this.line, required this.stats});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFF06639E), Color(0xFF0A7BA6), Color(0xFF1AB5A0)],
         ),
-        Panel(
-          title: 'تنبيهات',
-          child: alerts.isEmpty
-              ? Text('لا توجد تنبيهات حالياً', style: TextStyle(color: AppColors.muted))
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final a in alerts.take(8))
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(children: [
-                          Icon(Icons.error_outline, size: 16, color: AppColors.warn),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(a)),
-                        ]),
-                      ),
-                    if (alerts.length > 8)
-                      Text('و ${alerts.length - 8} أخرى', style: TextStyle(color: AppColors.muted)),
-                  ],
-                ),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+          name.isEmpty ? 'اسم المقياس' : name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800, height: 1.3),
         ),
-        _Announcements(app: app),
-      ],
+        if (line.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(line, style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12.5)),
+        ],
+        const SizedBox(height: 16),
+        Row(children: [
+          for (var i = 0; i < stats.length; i++) ...[
+            if (i > 0)
+              Container(
+                width: 1,
+                height: 26,
+                margin: const EdgeInsets.symmetric(horizontal: 12),
+                color: Colors.white.withValues(alpha: 0.25),
+              ),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                stats[i].$2,
+                style: numStyle(size: 19, weight: FontWeight.w800, color: Colors.white),
+              ),
+              Text(stats[i].$1, style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11.5)),
+            ]),
+          ],
+        ]),
+      ]),
+    );
+  }
+}
+
+/// How many groups this teacher actually holds for this module and year. The
+/// number comes from his own assignment, the same document the أفواج screen
+/// reads; with no assignment it says «—» rather than a zero that would look
+/// like a real count.
+class _GroupsCount extends StatefulWidget {
+  final String code;
+  final String year;
+  const _GroupsCount({required this.code, required this.year});
+
+  @override
+  State<_GroupsCount> createState() => _GroupsCountState();
+}
+
+class _GroupsCountState extends State<_GroupsCount> {
+  int? _count;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (widget.code.isEmpty) return;
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      if (uid.isEmpty) return;
+      final g = await AssignmentService().myGroups(widget.code, yearKeyOf(widget.year), uid);
+      if (mounted) setState(() => _count = g.length);
+    } catch (_) {
+      // No assignment, no session, or no network: the card stays at «—».
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _Kpi(
+      label: 'عدد الأفواج',
+      value: _count == null ? "—" : "$_count",
+      icon: Icons.workspaces_outline,
+      tint: const Color(0xFF06639E),
+    );
+  }
+}
+
+class _Kpi extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color tint;
+  const _Kpi({required this.label, required this.value, required this.icon, required this.tint});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: tint.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(9)),
+            child: Icon(icon, size: 17, color: tint),
+          ),
+          const Spacer(),
+          Text(
+            value,
+            style: numStyle(size: 22, weight: FontWeight.w800),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Text(label, style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+      ]),
+    );
+  }
+}
+
+/// A surface card with a title row. Same white, thin border and 14 radius as
+/// the rest of the app, with the spacing the premium screens used.
+class _Card extends StatelessWidget {
+  final String title;
+  final String? hint;
+  final String? badge;
+  final Color? accent;
+  final Widget? trailing;
+  final Widget child;
+  const _Card({required this.title, required this.child, this.hint, this.badge, this.accent, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          if (accent != null)
+            Container(
+              width: 4,
+              height: 16,
+              margin: const EdgeInsets.only(left: 8),
+              decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(2)),
+            ),
+          Expanded(
+            child: Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+          ),
+          if (badge != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: (accent ?? AppColors.primary).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(badge!, style: numStyle(size: 11.5, weight: FontWeight.w700, color: accent ?? AppColors.primary)),
+            ),
+          ?trailing,
+        ]),
+        if (hint != null) ...[
+          const SizedBox(height: 3),
+          Text(hint!, style: TextStyle(color: AppColors.muted, fontSize: 11.5)),
+        ],
+        const SizedBox(height: 12),
+        child,
+      ]),
     );
   }
 }
@@ -96,7 +349,13 @@ class _Chart extends StatelessWidget {
       BarChartData(
         maxY: 6,
         minY: 0,
-        gridData: const FlGridData(show: true, drawVerticalLine: false),
+        alignment: BarChartAlignment.spaceAround,
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          horizontalInterval: 2,
+          getDrawingHorizontalLine: (v) => FlLine(color: AppColors.border.withValues(alpha: 0.7), strokeWidth: 1),
+        ),
         borderData: FlBorderData(show: false),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
@@ -104,18 +363,31 @@ class _Chart extends StatelessWidget {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 28,
+              reservedSize: 26,
               interval: 2,
-              getTitlesWidget: (v, m) => Text(v.toInt().toString(), style: numStyle(size: 11, color: AppColors.muted)),
+              getTitlesWidget: (v, m) => Text(v.toInt().toString(), style: numStyle(size: 10.5, color: AppColors.muted)),
             ),
           ),
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
+              reservedSize: 34,
               getTitlesWidget: (v, m) => Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(labels[v.toInt()], style: TextStyle(fontSize: 10, color: AppColors.muted)),
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  labels[v.toInt()],
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 9.5, color: AppColors.muted, height: 1.25),
+                ),
               ),
+            ),
+          ),
+        ),
+        barTouchData: BarTouchData(
+          touchTooltipData: BarTouchTooltipData(
+            getTooltipItem: (g, gi, rod, ri) => BarTooltipItem(
+              Calc.fmt(rod.toY),
+              numStyle(size: 12, weight: FontWeight.w700, color: Colors.white),
             ),
           ),
         ),
@@ -124,13 +396,24 @@ class _Chart extends StatelessWidget {
             BarChartGroupData(x: i, barRods: [
               BarChartRodData(
                 toY: means[i],
-                color: AppColors.primary,
-                width: 22,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                width: 20,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(7)),
+                gradient: const LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [Color(0xFF06639E), Color(0xFF1AB5A0)],
+                ),
+                backDrawRodData: BackgroundBarChartRodData(
+                  show: true,
+                  toY: 6,
+                  color: AppColors.soft,
+                ),
               ),
             ]),
         ],
       ),
+      duration: const Duration(milliseconds: 450),
+      curve: Curves.easeOutCubic,
     );
   }
 }
@@ -164,24 +447,38 @@ class _Announcements extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final list = app.course.announcements;
-    return Panel(
+    return _Card(
       title: 'الإعلانات',
-      trailing: IconButton(icon: const Icon(Icons.add), onPressed: () => _add(context)),
+      badge: list.isEmpty ? null : '${list.length}',
+      trailing: IconButton(
+        icon: const Icon(Icons.add_circle_outline, size: 22),
+        color: AppColors.primary,
+        onPressed: () => _add(context),
+      ),
       child: list.isEmpty
           ? Text('لا توجد إعلانات', style: TextStyle(color: AppColors.muted))
           : Column(children: [
               for (var i = 0; i < list.length && i < 5; i++)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(list[i].text),
-                        Text(list[i].date, style: numStyle(size: 12, color: AppColors.muted)),
+                        Text(list[i].text, style: const TextStyle(height: 1.5)),
+                        const SizedBox(height: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.soft,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(list[i].date, style: numStyle(size: 11, color: AppColors.muted)),
+                        ),
                       ]),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close, size: 18),
+                      color: AppColors.muted,
                       onPressed: () async {
                         if (!await confirmDialog(context, 'حذف هذا الإعلان؟', ok: 'حذف', danger: true)) return;
                         final copy = [...list]..removeAt(i);
