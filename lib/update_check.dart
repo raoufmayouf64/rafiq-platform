@@ -164,9 +164,10 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       canPop: !busy,
       child: AlertDialog(
         backgroundColor: AppColors.surface,
-        title: Text('إصدار جديد ${u.version}'),
+        icon: Icon(Icons.system_update_alt_rounded, size: 34, color: AppColors.primary),
+        title: Text('إصدار جديد ${u.version}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (u.notes.isNotEmpty) Text(u.notes, style: const TextStyle(fontSize: 14.5)),
+          if (u.notes.isNotEmpty) Text(u.notes, style: const TextStyle(fontSize: 14.5, height: 1.6)),
           if (busy) ...[
             const SizedBox(height: 16),
             LinearProgressIndicator(key: const ValueKey('update-progress'), value: progress > 0 ? progress : null),
@@ -176,7 +177,15 @@ class _UpdateDialogState extends State<_UpdateDialog> {
           ],
           if (error != null) ...[
             const SizedBox(height: 12),
-            Text(error!, style: TextStyle(color: AppColors.bad, fontSize: 13)),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(color: AppColors.bad.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.error_outline, size: 18, color: AppColors.bad),
+                const SizedBox(width: 8),
+                Expanded(child: Text(error!, style: TextStyle(color: AppColors.bad, fontSize: 12.5, height: 1.5))),
+              ]),
+            ),
           ],
         ]),
         actions: [

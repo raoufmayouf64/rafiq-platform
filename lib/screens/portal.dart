@@ -979,7 +979,13 @@ class _StudentHomeState extends State<StudentHome> {
       clipBehavior: Clip.antiAlias,
       child: IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(width: 5, color: color),
+          // The state mark, inset so it never pokes past the card's rounded
+          // corner.
+          Container(
+            width: 5,
+            margin: const EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(99)),
+          ),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(12),
