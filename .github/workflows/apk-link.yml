@@ -57,3 +57,5 @@ jobs:
             echo "md5: $MD5"
             echo "build run: $RID"
           } >> "$GITHUB_STEP_SUMMARY"
+
+# retry trigger: the previous run of this workflow lost its build step
