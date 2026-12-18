@@ -35,7 +35,7 @@ class DashboardScreen extends StatelessWidget {
             stats: [
               ('طالب مسجّل', '${s.students.length}'),
               ('الحضور', att == null ? '—' : '${(att * 100).round()}%'),
-              ('معدل الدفعة', Calc.fmt(avg)),
+              ('نقاط الأعمال الموجهة', Calc.fmt(avg)),
             ],
           ),
           const SizedBox(height: 12),
@@ -185,13 +185,20 @@ class _Hero extends StatelessWidget {
                 margin: const EdgeInsets.symmetric(horizontal: 12),
                 color: Colors.white.withValues(alpha: 0.25),
               ),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(
-                stats[i].$2,
-                style: numStyle(size: 19, weight: FontWeight.w800, color: Colors.white),
-              ),
-              Text(stats[i].$1, style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11.5)),
-            ]),
+            // Flexible so a longer label («معدل الدفعة») shrinks instead of
+            // overflowing the hero on a narrow screen.
+            Flexible(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(
+                  stats[i].$2,
+                  style: numStyle(size: 19, weight: FontWeight.w800, color: Colors.white),
+                ),
+                Text(stats[i].$1,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11.5)),
+              ]),
+            ),
           ],
         ]),
       ]),

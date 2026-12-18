@@ -66,7 +66,7 @@ class _GradesScreenState extends State<GradesScreen> {
               Text('نقاط الحضور: ${Calc.fmt(Calc.attendancePoints(app.snap, st.id))} من 2 (تلقائية)',
                   style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
               const SizedBox(height: 2),
-              Text('نقطة الأعمال الموجهة: ${Calc.fmt(Calc.average(app.snap, st.id))} من 20',
+              Text('نقاط الأعمال الموجهة: ${Calc.fmt(Calc.average(app.snap, st.id))} من 20',
                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
               const SizedBox(height: 16),
               for (var i = 0; i < 4; i++) ...[
@@ -144,7 +144,7 @@ class _GradesScreenState extends State<GradesScreen> {
         title: const Text('النقاط والمعدلات'),
         actions: [
           IconButton(
-            tooltip: byAverage ? 'ترتيب برقم التسجيل' : 'ترتيب بالنقطة',
+            tooltip: byAverage ? 'ترتيب برقم التسجيل' : 'ترتيب بالنقاط',
             icon: Icon(byAverage ? Icons.format_list_numbered : Icons.leaderboard_outlined),
             onPressed: () => setState(() => byAverage = !byAverage),
           ),
@@ -175,7 +175,7 @@ class _GradesScreenState extends State<GradesScreen> {
                               Text('${list.length}', style: numStyle(size: 12.5, weight: FontWeight.w700)),
                             ]),
                             const SizedBox(height: 2),
-                            Text('الرقم الكبير: نقطة الأعمال الموجهة من 20',
+                            Text('الرقم الكبير: نقاط الأعمال الموجهة من 20',
                                 style: TextStyle(color: AppColors.muted, fontSize: 11)),
                           ]),
                           const Spacer(),
@@ -186,7 +186,7 @@ class _GradesScreenState extends State<GradesScreen> {
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
-                              byAverage ? 'مرتّب بالنقطة' : 'مرتّب برقم التسجيل',
+                              byAverage ? 'مرتّب بالنقاط' : 'مرتّب برقم التسجيل',
                               style: TextStyle(fontSize: 11.5, color: AppColors.primary, fontWeight: FontWeight.w600),
                             ),
                           ),
