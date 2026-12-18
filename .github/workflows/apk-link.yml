@@ -61,3 +61,5 @@ jobs:
 # retry trigger: the previous run of this workflow lost its build step
 
 # trigger for build 45: re-run the link job on the bumped commit
+
+# re-run for build 45 after the runner failed the apk build step (run 219)
