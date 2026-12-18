@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'calc.dart';
+import 'assignments.dart';
 import 'models.dart';
 
 /// Public, PII-free projection of one student for the student portal.
@@ -778,7 +779,21 @@ class FirestoreStore implements DataStore {
     // specialty and year is listed at once (its internal key is created on the
     // first publish), and students of that specialty and year join it
     // themselves; the groups are only a hint, so an empty list is fine.
-    final groups = {for (final st in s.students) if (st.group.trim().isNotEmpty) st.group.trim()}.toList()..sort();
+    // The groups he picked for this module win. The roster is only a fallback
+    // for a module that has no assignment yet, so a build from before the
+    // assignment existed keeps publishing exactly as it did.
+    var picked = <String>[];
+    try {
+      final d = await db
+          .collection('assignments')
+          .doc(Assignment.idOf(code, yearKeyOf(s.course.level), uid))
+          .get();
+      picked = ((d.data()?['groups'] as List?) ?? const []).map((e) => e.toString()).toList();
+    } catch (_) {}
+    final groups = catalogGroupsFor(
+      picked: picked,
+      rosterGroups: s.students.map((st) => st.group),
+    );
     if (s.course.name != 'اسم المقياس' && s.course.specialty.isNotEmpty && s.course.level.isNotEmpty) {
       await db.collection('catalog').doc(code).set({
         'module': s.course.name,
