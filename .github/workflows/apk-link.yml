@@ -1,0 +1,59 @@
+# Puts the APK the build already made on the public guest host the user chose,
+# and prints the link. It never publishes a GitHub release and never touches the
+# deliver job: it only reads the artifact of the Build APKs run for this same
+# commit and uploads that one file.
+name: APK link
+on:
+  push:
+    paths:
+      - '.github/workflows/apk-link.yml'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for this commit's Build APKs run, then upload its APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          RUN=""
+          for i in $(seq 1 60); do
+            RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?per_page=20" \
+              --jq "[.workflow_runs[] | select(.head_sha==\"$SHA\") | select(.status==\"completed\")] | .[0] // empty | \"\\(.id) \\(.conclusion)\"")
+            if [ -n "$RUN" ]; then
+              echo "build run: $RUN"
+              case "$RUN" in
+                *success) break ;;
+                *) echo "ABORT: the build for this commit did not succeed"; exit 1 ;;
+              esac
+            fi
+            echo "waiting for the build of $SHA ($i)"
+            sleep 20
+          done
+          [ -n "$RUN" ] || { echo "ABORT: no build run found"; exit 1; }
+          RID=${RUN%% *}
+          AID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RID/artifacts" \
+            --jq '.artifacts[] | select(.name=="user-apk") | .id')
+          echo "artifact: $AID"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip" > /tmp/user-apk.zip
+          mkdir -p /tmp/apk && unzip -o /tmp/user-apk.zip -d /tmp/apk
+          APK=$(find /tmp/apk -name '*.apk' | head -1)
+          ls -l "$APK"
+          md5sum "$APK" | tee /tmp/apk.md5
+          RESP=$(curl -sS --retry 2 --retry-delay 5 -F "file=@$APK" https://upload.gofile.io/uploadfile)
+          echo "$RESP"
+          STATUS=$(printf '%s' "$RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))')
+          LINK=$(printf '%s' "$RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("data",{}).get("downloadPage",""))')
+          MD5=$(cut -d' ' -f1 /tmp/apk.md5)
+          [ "$STATUS" = "ok" ] || { echo "ABORT: upload status '$STATUS'"; exit 1; }
+          {
+            echo "### APK"
+            echo "link: $LINK"
+            echo "md5: $MD5"
+            echo "build run: $RID"
+          } >> "$GITHUB_STEP_SUMMARY"
