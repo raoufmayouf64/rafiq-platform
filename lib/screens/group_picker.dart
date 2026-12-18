@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../assignments.dart';
-import '../theme.dart';
-import '../widgets.dart';
+import '../design_system.dart';
 
 /// Picks the groups a teacher takes in one module for one academic year.
 ///
@@ -99,15 +98,15 @@ class _GroupPickerState extends State<GroupPicker> {
       });
       widget.onSaved?.call(r.mine);
       if (r.taken.isEmpty) {
-        toast(context, r.mine.isEmpty ? 'لم تختر أي فوج' : 'حُفظت أفواجك: ${r.mine.join('، ')}');
+        DsSnack.show(context, r.mine.isEmpty ? 'لم تختر أي فوج' : 'حُفظت أفواجك: ${r.mine.join('، ')}');
       } else {
         final t = r.taken.first;
-        toast(context, 'الفوج ${t.groupKey} مأخوذ في هذا المقياس من أستاذ آخر${t.teacherName.isEmpty ? '' : ' (${t.teacherName})'}.');
+        DsSnack.show(context, 'الفوج ${t.groupKey} مأخوذ في هذا المقياس من أستاذ آخر${t.teacherName.isEmpty ? '' : ' (${t.teacherName})'}.', error: true);
       }
     } catch (_) {
       if (mounted) {
         setState(() => busy = false);
-        toast(context, 'تعذّر الحفظ. تأكد من الاتصال وحاول مجدداً.');
+        DsSnack.show(context, 'تعذّر الحفظ. تأكد من الاتصال وحاول مجدداً.', error: true);
       }
     }
   }
@@ -121,57 +120,48 @@ class _GroupPickerState extends State<GroupPicker> {
     for (final t in taken) {
       if (!all.any((e) => canonicalGroup(e) == t.groupKey)) all.add(t.groupKey);
     }
+    final compact = widget.compact;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('الأفواج التي تدرّسها في هذا المقياس', style: TextStyle(fontWeight: FontWeight.w800, fontSize: widget.compact ? 14 : 15)),
-      const SizedBox(height: 4),
-      Text('اختر أفواجك. الفوج الواحد لا يكون لأستاذين في نفس المقياس والسنة.',
-          style: TextStyle(color: AppColors.muted, fontSize: 12)),
-      const SizedBox(height: 10),
-      if (loading)
-        const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2.2)))
-      else
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final g in all)
-            _chip(g),
-        ]),
-      const SizedBox(height: 10),
-      Row(children: [
-        Expanded(
-          child: TextField(
-            controller: add,
-            decoration: const InputDecoration(labelText: 'فوج آخر', hintText: 'مثال: 4'),
-            onSubmitted: (_) => _addTyped(),
-          ),
-        ),
-        const SizedBox(width: 8),
-        OutlinedButton(onPressed: _addTyped, child: const Text('إضافة')),
-      ]),
-      const SizedBox(height: 10),
-      if (taken.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            'مأخوذ من أستاذ آخر: ${taken.map((t) => 'الفوج ${t.groupKey}${t.teacherName.isEmpty ? '' : ' (${t.teacherName})'}').join('، ')}',
-            style: TextStyle(color: AppColors.bad, fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-        ),
-      FilledButton(
-        onPressed: busy ? null : _save,
-        style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 13), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
-        child: Text(busy ? 'جارٍ الحفظ...' : 'حفظ الأفواج'),
+      DsHead(
+        icon: Icons.groups_2_outlined,
+        title: 'الأفواج التي تدرّسها في هذا المقياس',
+        subtitle: 'اختر أفواجك. الفوج الواحد لا يكون لأستاذين في نفس المقياس والسنة.',
+        pill: 'مختارة ${picked.length}',
       ),
+      SizedBox(height: compact ? Ds.s3 : Ds.s4),
+      if (loading)
+        const DsLoading(lines: 2)
+      else
+        Wrap(spacing: 9, runSpacing: 9, children: [
+          for (final g in all) _chip(g, compact),
+        ]),
+      SizedBox(height: compact ? Ds.s3 : Ds.s4),
+      DsAddRow(controller: add, hint: 'فوج آخر', onSubmit: _addTyped),
+      if (taken.isNotEmpty) ...[
+        SizedBox(height: compact ? 10 : 14),
+        DsInfoRow('مأخوذ من أستاذ آخر: ${taken.map((t) => 'الفوج ${t.groupKey}${t.teacherName.isEmpty ? '' : ' (${t.teacherName})'}').join('، ')}'),
+      ],
+      SizedBox(height: compact ? Ds.s3 : 18),
+      DsPrimary(label: 'حفظ الأفواج', busy: busy, onPressed: busy ? null : _save, icon: Icons.check),
     ]);
   }
 
-  Widget _chip(String g) {
+  Widget _chip(String g, bool compact) {
     final t = _takenOf(g);
     final on = picked.any((e) => canonicalGroup(e) == canonicalGroup(g));
-    final label = t != null ? 'الفوج ${t.groupKey} · مأخوذ' : 'الفوج ${g.trim()}';
-    return FilterChip(
+    if (t != null) {
+      return DsChoiceChip(
+        label: 'الفوج ${t.groupKey}',
+        note: t.teacherName.isEmpty ? 'غير متاح' : 'مع ${t.teacherName}',
+        locked: true,
+        compact: compact,
+      );
+    }
+    return DsChoiceChip(
+      label: 'الفوج ${g.trim()}',
       selected: on,
-      label: Text(label, style: TextStyle(fontSize: 12.5, color: t != null ? AppColors.muted : null)),
-      onSelected: t != null ? null : (_) => _toggle(g),
-      showCheckmark: false,
+      compact: compact,
+      onTap: () => _toggle(g),
     );
   }
 }
@@ -180,17 +170,13 @@ class _GroupPickerState extends State<GroupPicker> {
 /// year sees the module. That is a real choice, so it is asked out loud instead
 /// of happening quietly. True means go ahead.
 Future<bool> confirmPublishToEveryone(BuildContext context) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: const Text('ستنشر للجميع'),
-      content: const Text(
-          'لم تختر أي فوج لهذا المقياس. سيظهر لكل طلبة هذا التخصص وهذه السنة، لا لأفواج بعينها. اختر أفواجك أولاً إن كنت تريد قصره عليهم.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('نشر للجميع')),
-      ],
-    ),
+  final ok = await DsDialog.show(
+    context,
+    icon: Icons.campaign_outlined,
+    tint: const Color(0xFFD98324),
+    title: 'ستنشر للجميع',
+    body: 'لم تختر أي فوج لهذا المقياس. سيظهر لكل طلبة هذا التخصص وهذه السنة، لا لأفواج بعينها. اختر أفواجك أولاً إن كنت تريد قصره عليهم.',
+    confirm: 'نشر للجميع',
   );
-  return ok ?? false;
+  return ok;
 }

@@ -790,7 +790,7 @@ void main() {
     await t.tap(find.text('عرض نتائجي'));
     await t.pumpAndSettle();
     expect(find.text('المنهج التجريبي في التعليم'), findsOneWidget);
-    expect(find.textContaining('من 6'), findsOneWidget);
+    expect(find.textContaining('4.50 من 6'), findsOneWidget);
     expect(find.text('أدخل لك الأستاذ علامة بحثك'), findsOneWidget);
     await shot(t, '11c_portal_research');
   });

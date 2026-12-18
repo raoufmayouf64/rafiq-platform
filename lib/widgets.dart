@@ -6,6 +6,7 @@ import 'app_state.dart';
 
 import 'models.dart';
 
+import 'design_system.dart';
 import 'theme.dart';
 
 class Panel extends StatelessWidget {
@@ -398,4 +399,39 @@ class DrawerSection extends StatelessWidget {
             style: TextStyle(
                 fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.muted, letterSpacing: 0.3)),
       );
+}
+
+/// The reference components now live in the design system; these names stay so
+/// older call sites keep working and cannot drift from it.
+class RefCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+  const RefCard({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(16, 16, 16, 18)});
+  @override
+  Widget build(BuildContext context) => DsCard(padding: padding, child: child);
+}
+
+class RefPill extends StatelessWidget {
+  final String text;
+  const RefPill(this.text, {super.key});
+  @override
+  Widget build(BuildContext context) => DsPill(text);
+}
+
+class RefIconTile extends StatelessWidget {
+  final IconData icon;
+  final Color tint;
+  final double size;
+  const RefIconTile(this.icon, {super.key, this.tint = kRefTeal, this.size = 46});
+  @override
+  Widget build(BuildContext context) => DsIconTile(icon, tint: tint, size: size);
+}
+
+class RefPrimaryButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final bool busy;
+  const RefPrimaryButton({super.key, required this.label, required this.onPressed, this.busy = false});
+  @override
+  Widget build(BuildContext context) => DsPrimary(label: label, onPressed: onPressed, busy: busy);
 }

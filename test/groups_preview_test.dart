@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rafiq_app/assignments.dart';
 import 'package:rafiq_app/screens/groups_screen.dart';
 import 'package:rafiq_app/screens/shell.dart';
+import 'package:rafiq_app/theme.dart' show darkMode, rebuildAll;
 import 'screens_test.dart' show host, shot, loadFonts, seeded;
 
 /// Frames for the أفواج destination: the screen itself, and the drawer with its
@@ -25,6 +26,22 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
     await t.pump(const Duration(milliseconds: 400));
     await shot(t, 'g1_groups_screen');
+
+    // The save, so the frame carries the snackbar of the same language.
+    await t.tap(find.text('حفظ الأفواج'));
+    await t.pump(const Duration(milliseconds: 60));
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, 'g4_groups_saved');
+
+    // The same card in dark mode.
+    darkMode.value = true;
+    rebuildAll();
+    await t.pump(const Duration(milliseconds: 300));
+    await t.pump(const Duration(milliseconds: 300));
+    await shot(t, 'g5_groups_dark');
+    darkMode.value = false;
+    rebuildAll();
+    await t.pump(const Duration(milliseconds: 200));
 
     await t.pumpWidget(const SizedBox());
     final app = (await t.runAsync(seeded))!;

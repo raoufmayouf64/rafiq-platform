@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../assignments.dart';
 import '../auth_service.dart' show loadPlatformLists;
-import '../theme.dart';
+import '../design_system.dart';
 import '../widgets.dart';
 import 'group_picker.dart';
 
@@ -124,42 +124,41 @@ class _GroupsScreenState extends State<GroupsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('أفواج')),
-      body: ListView(padding: const EdgeInsets.all(14), children: [
+    return DsPage(
+      title: 'أفواج',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (_moduleName.trim().isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(_moduleName, style: TextStyle(color: AppColors.muted, fontSize: 13, fontWeight: FontWeight.w600)),
+            padding: const EdgeInsets.only(bottom: 12, right: 6),
+            child: Text(_moduleName, style: Ds.sub.copyWith(fontWeight: FontWeight.w600)),
           ),
-        Panel(
-          child: _loading
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 22),
-                  child: Center(child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2.2))),
-                )
-              : _noModule
-                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Text('لم تحدّد مقياسك بعد', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                      const SizedBox(height: 6),
-                      Text(
-                        'اكتب اسم المقياس والتخصص والسنة في «الإعدادات»، ثم انشر المقياس مرة واحدة. بعدها تظهر أفواجك هنا وتختارها.',
-                        style: TextStyle(color: AppColors.muted, fontSize: 12.5, height: 1.5),
-                      ),
-                    ])
-                  : _failed
-                      ? Text(
-                          'تعذّر قراءة أفواجك. تأكد من الاتصال، وأنك داخل بحساب الأستاذ، ثم أعد المحاولة.',
-                          style: TextStyle(color: AppColors.muted),
-                        )
-                  : GroupPicker(
-                      options: _options,
-                      initial: _mine,
-                      loadTaken: _loadTaken,
-                      save: _save,
-                      onSaved: (g) => setState(() => _mine = g),
-                    ),
-        ),
+        if (_loading)
+          DsCard(child: DsLoading(lines: 3))
+        else if (_noModule)
+          DsEmpty(
+            icon: Icons.groups_2_outlined,
+            title: 'لم تحدّد مقياسك بعد',
+            body: 'اكتب اسم المقياس والتخصص والسنة في «الإعدادات»، ثم انشر المقياس مرة واحدة. بعدها تظهر أفواجك هنا وتختارها.',
+          )
+        else if (_failed)
+          DsError(
+            title: 'تعذّر قراءة أفواجك',
+            body: 'تأكد من الاتصال، وأنك داخل بحساب الأستاذ، ثم أعد المحاولة.',
+            onRetry: () {
+              setState(() { _loading = true; _failed = false; });
+              _load();
+            },
+          )
+        else
+          DsCard(
+            child: GroupPicker(
+              options: _options,
+              initial: _mine,
+              loadTaken: _loadTaken,
+              save: _save,
+              onSaved: (g) => setState(() => _mine = g),
+            ),
+          ),
       ]),
     );
   }

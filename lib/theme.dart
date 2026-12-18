@@ -115,3 +115,16 @@ TextStyle numStyle({double size = 14, FontWeight? weight, Color? color}) => Text
       color: color ?? AppColors.text,
       fontFeatures: _tabular,
     );
+
+/// The reference language the teacher asked for: a pale page, a white card
+/// with a generous radius and a soft shadow, deep teal for what is chosen and
+/// for the one action that matters, and pale blue for quiet marks.
+const kRefPage = Color(0xFFF1F3F6);
+const kRefCard = Color(0xFFFFFFFF);
+const kRefTeal = Color(0xFF0E6E96);
+const kRefTealDeep = Color(0xFF0A5C7D);
+const kRefPale = Color(0xFFDDEBF4);
+const kRefSoft = Color(0xFFF3F5F7);
+const kRefInk = Color(0xFF14202B);
+const kRefMuted = Color(0xFF7A8794);
+const kRefLine = Color(0xFFE3E8ED);

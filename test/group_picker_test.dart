@@ -57,10 +57,11 @@ void main() {
       },
     )));
     await t.pumpAndSettle();
-    expect(find.text('الفوج 2 · مأخوذ'), findsOneWidget);
+    expect(find.text('الفوج 2'), findsOneWidget);
+    expect(find.text('مع أ. بلقاسم'), findsOneWidget);
     expect(find.textContaining('مأخوذ من أستاذ آخر'), findsOneWidget);
     // Tapping the taken group does nothing.
-    await t.tap(find.text('الفوج 2 · مأخوذ'));
+    await t.tap(find.text('الفوج 2'));
     await t.pumpAndSettle();
     await t.tap(find.text('حفظ الأفواج'));
     await t.pumpAndSettle();
