@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +13,9 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'research_mgmt.dart' show publishProfileToAll;
+import '../assignments.dart';
+import '../auth_service.dart' show loadPlatformLists;
+import 'group_picker.dart';
 
 typedef SignOut = Future<void> Function();
 
@@ -245,6 +251,41 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool busy = false;
+  AssignmentService? _svc;
+  List<String> _myGroups = const [];
+  CatalogLists _lists = const CatalogLists();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMine();
+  }
+
+  Future<void> _loadMine() async {
+    // No Firebase (widget tests, screenshot renders) means no assignments to
+    // read; the rest of the screen behaves exactly as before.
+    if (Firebase.apps.isEmpty) return;
+    final app = context.read<AppState>();
+    final code = app.course.portalCode;
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (uid.isEmpty || code.isEmpty) return;
+    try {
+      _svc = AssignmentService();
+      final g = await _svc!.myGroups(code, yearKeyOf(app.course.level), uid);
+      List<String> opts = const [];
+      try {
+        opts = (await loadPlatformLists()).groups;
+      } catch (_) {}
+      if (mounted) {
+        setState(() {
+          _myGroups = g;
+          _lists = CatalogLists(specialties: _lists.specialties, years: _lists.years, groups: opts);
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _svc = null);
+    }
+  }
 
   Future<void> _run(String okMsg, Future<void> Function() f) async {
     setState(() => busy = true);
@@ -271,12 +312,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Text('حين تكتمل الشروط يظهر المقياس في تطبيق الطلبة من نفس التخصص والسنة، ويطلبون الانضمام إليه بأنفسهم، ثم تقبل طلباتهم من «طلبات الطلبة».',
                 style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 10),
+            if (_svc != null)
+              GroupPicker(
+              options: _lists.groups,
+              initial: _myGroups,
+              loadTaken: () => _svc!.takenGroups(code, yearKeyOf(app.course.level)),
+              save: (g) async {
+                final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+                final r = await _svc!.claimGroups(
+                  moduleId: code,
+                  moduleName: app.course.name,
+                  specialty: app.course.specialty,
+                  year: app.course.level,
+                  portalCode: code,
+                  teacherUid: uid,
+                  groups: g,
+                );
+                if (mounted) setState(() => _myGroups = r.mine);
+                return r;
+              },
+              onSaved: (g) => setState(() => _myGroups = g),
+            ),
+            if (_svc != null) const SizedBox(height: 14),
             _PublishChecklist(app: app),
             const SizedBox(height: 10),
             FilledButton(
               onPressed: busy
                   ? null
                   : () async {
+                      if (_svc != null && _myGroups.isEmpty) {
+                        final ok = await confirmPublishToEveryone(context);
+                        if (!ok) return;
+                      }
                       var n = 0;
                       await _run('تم نشر المقياس', () async {
                         n = await app.store.syncPortal(app.snap);
