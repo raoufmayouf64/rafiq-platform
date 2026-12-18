@@ -30,8 +30,8 @@ class Ds {
   static Color get soft => _d ? const Color(0xFF1A2C3A) : const Color(0xFFF3F5F7);
   static Color get line => _d ? const Color(0xFF254053) : const Color(0xFFE3E8ED);
   static Color get ink => _d ? const Color(0xFFE8F0F5) : const Color(0xFF14202B);
-  static Color get muted => _d ? const Color(0xFF9DB0BF) : const Color(0xFF7A8794);
-  static Color get body => _d ? const Color(0xFFC3D2DC) : const Color(0xFF55636F);
+  static Color get muted => _d ? const Color(0xFFA8BAC6) : const Color(0xFF6B7885);
+  static Color get body => _d ? const Color(0xFFCBD9E2) : const Color(0xFF4E5C68);
   static Color get good => _d ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
   static Color get warn => _d ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
   static Color get bad => _d ? const Color(0xFFF87171) : const Color(0xFFB91C1C);
@@ -64,10 +64,10 @@ class Ds {
       ];
 
   // ---- type ---------------------------------------------------------------
-  static TextStyle get h1 => TextStyle(fontFamily: fontFamily, fontSize: 21, fontWeight: FontWeight.w800, color: ink, height: 1.3);
+  static TextStyle get h1 => TextStyle(fontFamily: fontFamily, fontSize: 22, fontWeight: FontWeight.w800, color: ink, height: 1.3);
   static TextStyle get h2 => TextStyle(fontFamily: fontFamily, fontSize: 18, fontWeight: FontWeight.w800, color: ink, height: 1.3);
-  static TextStyle get h3 => TextStyle(fontFamily: fontFamily, fontSize: 15, fontWeight: FontWeight.w800, color: ink, height: 1.35);
-  static TextStyle get sub => TextStyle(fontFamily: fontFamily, fontSize: 12.5, color: muted, height: 1.5);
+  static TextStyle get h3 => TextStyle(fontFamily: fontFamily, fontSize: 15.5, fontWeight: FontWeight.w800, color: ink, height: 1.35);
+  static TextStyle get sub => TextStyle(fontFamily: fontFamily, fontSize: 12.5, fontWeight: FontWeight.w500, color: _d ? const Color(0xFFAEC0CC) : const Color(0xFF5F6D79), height: 1.5);
   static TextStyle get text => TextStyle(fontFamily: fontFamily, fontSize: 13.5, color: body, height: 1.6);
   static TextStyle get label => TextStyle(fontFamily: fontFamily, fontSize: 12, fontWeight: FontWeight.w800, color: teal);
   static TextStyle get stat => TextStyle(fontFamily: fontFamily, fontSize: 26, fontWeight: FontWeight.w800, color: ink, height: 1.1);
@@ -155,10 +155,10 @@ class DsHead extends StatelessWidget {
           const SizedBox(width: Ds.s3),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: Ds.h2),
+              Text(title, style: Ds.h2, textAlign: TextAlign.start),
               if (subtitle != null) ...[
                 const SizedBox(height: 3),
-                Text(subtitle!, style: Ds.sub),
+                Text(subtitle!, style: Ds.sub, textAlign: TextAlign.start),
               ],
             ]),
           ),
@@ -379,34 +379,12 @@ class DsAddRow extends StatelessWidget {
     required this.hint,
     required this.onSubmit,
     this.leading = Icons.add,
-    this.submitIcon = Icons.arrow_back,
+    this.submitIcon = Icons.arrow_forward,
   });
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        Expanded(
-          child: Container(
-            decoration: BoxDecoration(color: Ds.card, borderRadius: const BorderRadius.all(Ds.rField), border: Border.all(color: Ds.line)),
-            child: TextField(
-              controller: controller,
-              textInputAction: TextInputAction.done,
-              style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 14, color: Ds.ink),
-              decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: Ds.card,
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                prefixIcon: Icon(leading, size: 20, color: Ds.muted),
-                prefixIconConstraints: const BoxConstraints(minWidth: 38),
-                hintText: hint,
-                hintStyle: TextStyle(fontFamily: Ds.fontFamily, color: Ds.muted, fontSize: 13.5),
-              ),
-              onSubmitted: (_) => onSubmit(),
-            ),
-          ),
-        ),
-        const SizedBox(width: 9),
+        // The square submit sits on the right, the field's plus on its left.
         Material(
           color: Ds.pale,
           borderRadius: const BorderRadius.all(Ds.rField),
@@ -414,6 +392,30 @@ class DsAddRow extends StatelessWidget {
             borderRadius: const BorderRadius.all(Ds.rField),
             onTap: onSubmit,
             child: SizedBox(width: 52, height: 50, child: Icon(submitIcon, size: 22, color: Ds.teal)),
+          ),
+        ),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(color: Ds.card, borderRadius: const BorderRadius.all(Ds.rField), border: Border.all(color: Ds.line)),
+            child: TextField(
+              controller: controller,
+              textInputAction: TextInputAction.done,
+              textAlign: TextAlign.right,
+              style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 14, color: Ds.ink),
+              decoration: InputDecoration(
+                isDense: true,
+                filled: true,
+                fillColor: Ds.card,
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                suffixIcon: Icon(leading, size: 20, color: Ds.muted),
+                suffixIconConstraints: const BoxConstraints(minWidth: 38),
+                hintText: hint,
+                hintStyle: TextStyle(fontFamily: Ds.fontFamily, color: Ds.muted, fontSize: 13.5),
+              ),
+              onSubmitted: (_) => onSubmit(),
+            ),
           ),
         ),
       ]);

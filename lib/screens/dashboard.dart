@@ -27,7 +27,7 @@ class DashboardScreen extends StatelessWidget {
     final alerts = Calc.alerts(s);
     return _Enter(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 22),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 96),
         children: [
           _Hero(
             name: s.course.name,
@@ -269,8 +269,8 @@ class _Kpi extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: AppColors.cardShadow,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -309,11 +309,11 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: AppColors.cardShadow,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -325,7 +325,7 @@ class _Card extends StatelessWidget {
               decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(2)),
             ),
           Expanded(
-            child: Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+            child: Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
           ),
           if (badge != null)
             Container(

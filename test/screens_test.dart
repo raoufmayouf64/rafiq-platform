@@ -594,6 +594,10 @@ void main() {
 
     // Out-of-range mark is rejected.
     await t.enterText(find.byKey(const ValueKey('mark-r2')), '7');
+    // The taller field and button of the design system push the row's save
+    // button down; scroll it into view before tapping, as a thumb would.
+    await t.ensureVisible(find.byKey(const ValueKey('save-mark-r2')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('save-mark-r2')));
     await t.pumpAndSettle();
     expect(find.text('العلامة بين 0 و 6'), findsOneWidget);

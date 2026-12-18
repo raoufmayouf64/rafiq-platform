@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../auth_service.dart';
 import '../brand.dart';
 import '../models.dart';
+import '../design_system.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -157,10 +158,10 @@ class _AuthScreenState extends State<AuthScreen> {
         }
       },
       child: Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: Ds.page,
       appBar: signup
           ? AppBar(
-              backgroundColor: AppColors.surface,
+              backgroundColor: Ds.page,
               elevation: 0,
               leading: IconButton(
                 tooltip: 'رجوع',
@@ -178,20 +179,26 @@ class _AuthScreenState extends State<AuthScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: const BoxConstraints(maxWidth: 440),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Center(child: Image.asset('assets/logo.png', height: 170)),
-                const SizedBox(height: 4),
+                Center(child: Image.asset('assets/logo.png', height: 120)),
+                const SizedBox(height: 2),
                 Text('نظام المتابعة البيداغوجية وإدارة الحضور والتقييمات',
-                    textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
-                const SizedBox(height: 22),
-                // The teacher/student choice is shown first, as a clear way in
-                // for new people. It only picks the sign-up form; at login the
-                // account itself decides where the user lands, and any mailbox
-                // is accepted.
+                    textAlign: TextAlign.center, style: Ds.sub),
+                const SizedBox(height: 18),
+                // The teacher/student choice picks the sign-up form only: at
+                // login the account itself decides where the user lands.
                 SegmentedButton<bool>(
+                  style: SegmentedButton.styleFrom(
+                    backgroundColor: Ds.card,
+                    foregroundColor: Ds.ink,
+                    selectedBackgroundColor: Ds.teal,
+                    selectedForegroundColor: Ds.onTeal,
+                    side: BorderSide(color: Ds.line),
+                    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Ds.rField)),
+                  ),
                   segments: const [
                     ButtonSegment(value: true, label: Text('أستاذ'), icon: Icon(Icons.badge_outlined)),
                     ButtonSegment(value: false, label: Text('طالب'), icon: Icon(Icons.person_outline)),
@@ -203,58 +210,69 @@ class _AuthScreenState extends State<AuthScreen> {
                     info = null;
                   }),
                 ),
-                const SizedBox(height: 18),
-                Text(signup ? 'إنشاء حساب ${teacher ? 'أستاذ' : 'طالب'}' : 'تسجيل الدخول',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 12),
-                if (signup && !teacher) _field(bac, 'رقم التسجيل', ltr: true),
-                if (signup) ...[
-                  _field(first, 'الاسم'),
-                  _field(last, 'اللقب'),
-                ],
-                _field(email, 'البريد الإلكتروني', type: TextInputType.emailAddress, ltr: true),
-                if (signup && !teacher) _catalogPickers(),
-                _field(pass, 'كلمة السر',
-                    ltr: true,
-                    obscure: hide,
-                    suffix: IconButton(
-                      icon: Icon(hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                      onPressed: () => setState(() => hide = !hide),
-                    )),
-                if (signup && teacher)
-                  Padding(
-                    padding: EdgeInsets.only(bottom: 10),
-                    child: Text('سنرسل رابط تأكيد إلى بريدك الجامعي. لا يمكن استعمال الحساب قبل التأكيد.',
-                        style: TextStyle(color: AppColors.muted, fontSize: 13)),
-                  ),
-                if (signup && !teacher)
-                  Padding(
-                    padding: EdgeInsets.only(bottom: 10),
-                    child: Text('بعد إنشاء الحساب نصوّر بطاقة الطالب. رقم التسجيل يربط حسابك بنتائجك، والإدارة توثّق حسابك قبل فتحه.',
-                        style: TextStyle(color: AppColors.muted, fontSize: 13)),
-                  ),
-                if (error != null)
-                  Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(error!, style: TextStyle(color: AppColors.bad))),
-                if (info != null)
-                  Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(info!, style: TextStyle(color: AppColors.good))),
-                FilledButton(
-                  onPressed: busy ? null : _submit,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(busy ? '...' : (signup ? 'إنشاء الحساب' : 'دخول')),
-                  ),
-                ),
-                if (!signup)
-                  TextButton(onPressed: busy ? null : _forgot, child: const Text('نسيت كلمة السر؟')),
-                TextButton(
-                  onPressed: busy
-                      ? null
-                      : () => setState(() {
-                            signup = !signup;
-                            error = null;
-                            info = null;
-                          }),
-                  child: Text(signup ? 'لدي حساب بالفعل' : 'إنشاء حساب جديد'),
+                const SizedBox(height: 16),
+                DsCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    DsHead(
+                      icon: signup ? Icons.person_add_alt_1_outlined : Icons.login_outlined,
+                      title: signup ? 'إنشاء حساب ${teacher ? 'أستاذ' : 'طالب'}' : 'تسجيل الدخول',
+                      subtitle: signup
+                          ? 'املأ بياناتك، ثم نرسل رابط التأكيد إلى بريدك.'
+                          : 'بالبريد وكلمة السر اللذين سجّلت بهما.',
+                    ),
+                    const SizedBox(height: 18),
+                    if (signup && !teacher) _field(bac, 'رقم التسجيل', ltr: true),
+                    if (signup) ...[
+                      _field(first, 'الاسم'),
+                      _field(last, 'اللقب'),
+                    ],
+                    _field(email, 'البريد الإلكتروني', type: TextInputType.emailAddress, ltr: true),
+                    if (signup && !teacher) _catalogPickers(),
+                    _field(pass, 'كلمة السر',
+                        ltr: true,
+                        obscure: hide,
+                        suffix: IconButton(
+                          icon: Icon(hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                          onPressed: () => setState(() => hide = !hide),
+                        )),
+                    if (signup && teacher)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text('سنرسل رابط تأكيد إلى بريدك الجامعي. لا يمكن استعمال الحساب قبل التأكيد.', style: Ds.sub),
+                      ),
+                    if (signup && !teacher)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text('بعد إنشاء الحساب نصوّر بطاقة الطالب. رقم التسجيل يربط حسابك بنتائجك، والإدارة توثّق حسابك قبل فتحه.', style: Ds.sub),
+                      ),
+                    if (error != null) ...[
+                      DsInfoRow(error!, icon: Icons.error_outline),
+                      const SizedBox(height: 12),
+                    ],
+                    if (info != null) ...[
+                      DsInfoRow(info!, icon: Icons.mark_email_read_outlined),
+                      const SizedBox(height: 12),
+                    ],
+                    DsPrimary(
+                      label: signup ? 'إنشاء الحساب' : 'دخول',
+                      busy: busy,
+                      onPressed: busy ? null : _submit,
+                      icon: signup ? Icons.person_add_alt_1_outlined : Icons.login_outlined,
+                    ),
+                    const SizedBox(height: 4),
+                    if (!signup)
+                      DsGhost(label: 'نسيت كلمة السر؟', onPressed: busy ? null : _forgot),
+                    DsGhost(
+                      label: signup ? 'لدي حساب بالفعل' : 'إنشاء حساب جديد',
+                      onPressed: busy
+                          ? null
+                          : () => setState(() {
+                                signup = !signup;
+                                error = null;
+                                info = null;
+                              }),
+                    ),
+                  ]),
                 ),
               ]),
             ),
