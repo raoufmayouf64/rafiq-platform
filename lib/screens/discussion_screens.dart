@@ -171,7 +171,7 @@ class _SpaceScreenState extends State<SpaceScreen> {
                                 fontWeight: FontWeight.w800,
                                 color: m.byTeacher ? AppColors.primary : AppColors.muted)),
                         const SizedBox(height: 2),
-                        Text(m.text, textAlign: TextAlign.right, style: const TextStyle(fontSize: 15, height: 1.4)),
+                        Text(m.text, textAlign: TextAlign.start, style: const TextStyle(fontSize: 15, height: 1.4)),
                         const SizedBox(height: 3),
                         Text(_hhmm(m.at), textAlign: TextAlign.start, style: TextStyle(fontSize: 11, color: AppColors.muted)),
                       ]),
