@@ -182,7 +182,7 @@ class _Hero extends StatelessWidget {
               Container(
                 width: 1,
                 height: 26,
-                margin: const EdgeInsets.symmetric(horizontal: 12),
+                margin: const EdgeInsets.symmetric(horizontal: 9),
                 color: Colors.white.withValues(alpha: 0.25),
               ),
             // Flexible so a longer label («معدل الدفعة») shrinks instead of
@@ -193,10 +193,15 @@ class _Hero extends StatelessWidget {
                   stats[i].$2,
                   style: numStyle(size: 19, weight: FontWeight.w800, color: Colors.white),
                 ),
+                // Two lines: «نقاط الأعمال الموجهة» is a long name for a
+                // third of the hero, and cutting it to «نقاط الأعمال المو…»
+                // would hide the number's own name.
                 Text(stats[i].$1,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11.5)),
+                    maxLines: 2,
+                    style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 10.5,
+                        height: 1.2)),
               ]),
             ),
           ],
