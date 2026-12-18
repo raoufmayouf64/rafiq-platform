@@ -613,7 +613,10 @@ class JoinRequest {
 /// A student's card photo waiting for a reviewer. The photo is a base64 JPEG.
 class PendingVerification {
   final String uid, name, specialty, year, group, imageB64;
-  const PendingVerification({required this.uid, required this.name, this.specialty = '', this.year = '', this.group = '', this.imageB64 = ''});
+  /// The student's registration number, read from his account document: the
+  /// card itself carries no number, and his uid is not one.
+  final String regNo;
+  const PendingVerification({required this.uid, required this.name, this.specialty = '', this.year = '', this.group = '', this.imageB64 = '', this.regNo = ''});
 }
 
 /// One teacher sign-up waiting for the manager's approval.
