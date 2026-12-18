@@ -517,7 +517,7 @@ class DsDialog {
     BuildContext context, {
     required IconData icon,
     Color? tint,
-    required String title,
+    String? title,
     required String body,
     String confirm = 'موافق',
     String cancel = 'إلغاء',
@@ -533,8 +533,10 @@ class DsDialog {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Align(alignment: AlignmentDirectional.centerStart, child: DsIconTile(icon, tint: destructive ? Ds.bad : (tint ?? Ds.teal), size: 48)),
             const SizedBox(height: 14),
-            Text(title, style: Ds.h2),
-            const SizedBox(height: 8),
+            if (title != null) ...[
+              Text(title, style: Ds.h2),
+              const SizedBox(height: 8),
+            ],
             Text(body, style: Ds.text),
             const SizedBox(height: 18),
             Row(children: [

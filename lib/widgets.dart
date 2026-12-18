@@ -156,7 +156,6 @@ Future<bool> confirmDialog(BuildContext context, String message,
   return DsDialog.show(
     context,
     icon: danger ? Icons.delete_outline : Icons.help_outline,
-    title: ok,
     body: message,
     confirm: ok,
     destructive: danger,
