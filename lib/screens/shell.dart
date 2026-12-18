@@ -7,6 +7,7 @@ import 'attendance.dart';
 import 'dashboard.dart';
 import 'notice_banner.dart';
 import 'grades.dart';
+import 'groups_screen.dart';
 import 'modules.dart';
 import 'discussion_screens.dart';
 import 'more.dart';
@@ -150,6 +151,14 @@ class TeacherDrawer extends StatelessWidget {
             ]),
           ),
           const Divider(),
+          ListTile(
+            leading: Icon(Icons.groups_2_outlined, color: AppColors.primary),
+            title: const Text('أفواج'),
+            onTap: () {
+              Navigator.pop(context);
+              pushApp(context, const GroupsScreen());
+            },
+          ),
           ListTile(
             leading: Icon(Icons.assignment_outlined, color: AppColors.primary),
             title: const Text('إدارة البحوث'),
