@@ -4,7 +4,9 @@ import 'package:rafiq_app/auth_service.dart';
 import 'package:rafiq_app/models.dart';
 import 'package:rafiq_app/screens/portal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'screens_test.dart' show host, shot, loadFonts;
+import 'package:provider/provider.dart';
+import 'package:rafiq_app/screens/shell.dart';
+import 'screens_test.dart' show host, shot, loadFonts, seeded;
 
 class _S extends PortalSource {
   PortalData? d;
@@ -22,6 +24,24 @@ class _S extends PortalSource {
 }
 
 void main() {
+  testWidgets('teacher drawer preview, whole drawer', (t) async {
+    t.view.physicalSize = const Size(1080, 3200);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    await t.runAsync(loadFonts);
+    final app = (await t.runAsync(seeded))!;
+    await t.runAsync(() => app.store.saveCourse(app.course.copyWith(profName: 'عبد الرزاق غزال', profTitle: 'أستاذ محاضر')));
+    await t.pumpWidget(host(ChangeNotifierProvider.value(
+      value: app,
+      child: TeacherShell(email: 'abderrazzek.ghezal@univ-msila.dz', onSignOut: () async {}),
+    )));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.byIcon(Icons.menu).first);
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, 'g3_drawer_full');
+  });
+
   testWidgets('student drawer preview', (t) async {
     t.view.physicalSize = const Size(1080, 2200);
     t.view.devicePixelRatio = 2.75;

@@ -503,11 +503,16 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
     final avg = n('average');
     final sessions = Map<String, dynamic>.from(r['sessions'] ?? {});
     final keys = sessions.keys.toList()..sort((a, b) => int.parse(a).compareTo(int.parse(b)));
-    Widget gradeRow(String k, double? v) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
+    // Each criterion shows its own scale, so «1.00» reads as 1 out of 6 and
+    // not as a bare number.
+    Widget gradeRow(String k, double? v, double max) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
             Expanded(child: Text(k)),
-            Text(Calc.fmt(v), style: numStyle(size: 15, weight: FontWeight.w700)),
+            // One text, so the reading order is unambiguous in Arabic:
+            // «1.00 من 6.00».
+            Text('${Calc.fmt(v)} من ${Calc.fmt(max)}',
+                style: numStyle(size: 14.5, weight: FontWeight.w700)),
           ]),
         );
     return ListView(padding: const EdgeInsets.all(14), children: [
@@ -628,11 +633,11 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       Panel(
         title: 'النقاط',
         child: Column(children: [
-          gradeRow('البحوث', n('research')),
-          gradeRow('الامتحان 1', n('exam1')),
-          gradeRow('الامتحان 2', n('exam2')),
-          gradeRow('المشاركة', n('participation')),
-          gradeRow('الحضور', n('attendancePoints')),
+          gradeRow('البحوث', n('research'), 6),
+          gradeRow('الامتحان 1', n('exam1'), 5),
+          gradeRow('الامتحان 2', n('exam2'), 5),
+          gradeRow('المشاركة', n('participation'), 2),
+          gradeRow('الحضور', n('attendancePoints'), 2),
         ]),
       ),
       Panel(
@@ -644,8 +649,8 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  border: Border.all(color: AppColors.border),
-                  borderRadius: BorderRadius.circular(8),
+                  color: statusColor(st.label).withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text('ح$k ${st.label}',
                     style: TextStyle(color: statusColor(st.label), fontSize: 13)),

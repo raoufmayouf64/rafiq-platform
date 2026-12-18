@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 
+import '../app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'attendance.dart';
@@ -88,7 +90,18 @@ class TeacherDrawer extends StatelessWidget {
   });
 
   Widget _header(BuildContext context) {
-    final initial = (email ?? '').trim().isEmpty ? '?' : email!.trim().substring(0, 1).toUpperCase();
+    // His name first, the way the student's head leads with his name and
+    // keeps the registration number under it. The name he set on the module
+    // is the one the app knows; without it, the address's own first part.
+    var name = '';
+    try {
+      name = context.watch<AppState>().course.profName.trim();
+    } catch (_) {
+      name = '';
+    }
+    final mail = (email ?? '').trim();
+    if (name.isEmpty && mail.isNotEmpty) name = mail.split('@').first;
+    final initial = name.isEmpty ? '?' : name.substring(0, 1).toUpperCase();
     return Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
@@ -112,9 +125,17 @@ class TeacherDrawer extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: email != null
-                  ? Text(email!, maxLines: 1, overflow: TextOverflow.ellipsis, style: numStyle(size: 13.5, color: AppColors.text))
-                  : const SizedBox.shrink(),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name.isEmpty ? 'أستاذ' : name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                if (mail.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(mail, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: numStyle(size: 12.5, color: AppColors.muted)),
+                ],
+              ]),
             ),
           ]),
           const SizedBox(height: 12),
