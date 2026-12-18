@@ -58,15 +58,17 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
         child: GestureDetector(
           key: k,
           onTap: f,
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            padding: const EdgeInsets.symmetric(vertical: 11),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: on ? AppColors.primary : AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(999),
               border: Border.all(color: on ? AppColors.primary : AppColors.border),
+              boxShadow: on ? AppColors.actionShadow : null,
             ),
-            child: Text(t, style: TextStyle(color: on ? Colors.white : AppColors.muted, fontWeight: FontWeight.w700)),
+            child: Text(t, style: TextStyle(color: on ? Colors.white : AppColors.muted, fontWeight: FontWeight.w800, fontSize: 13)),
           ),
         ),
       );
@@ -82,7 +84,7 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
       appBar: AppBar(title: const Text('تسليمات البحوث')),
       body: RefreshIndicator(
         onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(14), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
           Container(
             padding: const EdgeInsets.all(14),
             decoration: softCard(),

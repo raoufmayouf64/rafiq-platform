@@ -262,7 +262,7 @@ class _TeacherInboxState extends State<TeacherInbox> {
                               elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(20),
-                                side: BorderSide(color: unread ? AppColors.primary : AppColors.border),
+                                side: unread ? BorderSide(color: AppColors.primary) : BorderSide.none,
                               ),
                               clipBehavior: Clip.antiAlias,
                               child: ListTile(

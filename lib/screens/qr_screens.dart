@@ -258,8 +258,13 @@ class _ScanScreenState extends State<ScanScreen> {
               Expanded(child: ClipRect(child: scannerBuilder(_onCode))),
               Container(
                 width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
                 padding: const EdgeInsets.all(16),
-                color: AppColors.surface,
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: AppColors.cardShadow,
+                ),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   if (busy) const LinearProgressIndicator(),
                   Text(error ?? 'وجّه الكاميرا نحو الرمز على شاشة الأستاذ.',

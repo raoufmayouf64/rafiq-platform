@@ -159,9 +159,9 @@ class _SpaceScreenState extends State<SpaceScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       constraints: BoxConstraints(maxWidth: MediaQuery.of(c).size.width * 0.78),
                       decoration: BoxDecoration(
-                        color: mine ? AppColors.primary.withValues(alpha: 0.14) : AppColors.surface,
-                        border: Border.all(color: mine ? AppColors.primary.withValues(alpha: 0.3) : AppColors.border),
-                        borderRadius: BorderRadius.circular(14),
+                        color: mine ? AppColors.primary.withValues(alpha: 0.12) : AppColors.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: mine ? null : AppColors.cardShadow,
                       ),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(who,
@@ -287,10 +287,8 @@ class _SpaceModulesScreenState extends State<SpaceModulesScreen> {
                         final m = list![i];
                         return Material(
                           color: AppColors.surface,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            side: BorderSide(color: AppColors.border),
-                          ),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                           clipBehavior: Clip.antiAlias,
                           child: ListTile(
                             key: ValueKey('space-module-${m.code}'),
