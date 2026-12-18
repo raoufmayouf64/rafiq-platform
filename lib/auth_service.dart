@@ -179,10 +179,9 @@ class AuthService {
         'gk': Student.groupKey(group),
       },
     });
-    // No email link for a student: his card photo is the proof of identity and
-    // the admin's attestation is what opens the account. A teacher still
-    // confirms his .dz mailbox before the rules let him in.
-    if (role != 'student') await u.sendEmailVerification();
+    // No email link for anyone: a student's card photo and the admin's
+    // attestation open his account, and a teacher waits for the admin's
+    // approval. The rules no longer ask for a confirmed mailbox.
   }
 
   Future<void> signIn(String email, String password) =>
