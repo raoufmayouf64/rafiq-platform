@@ -6,7 +6,6 @@ import '../app_state.dart';
 import '../assignments.dart';
 import '../auth_service.dart' show loadPlatformLists;
 import '../design_system.dart';
-import '../widgets.dart';
 import 'group_picker.dart';
 
 /// The teacher's groups for the module he has open, as a destination of its own.

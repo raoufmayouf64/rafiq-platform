@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rafiq_app/app_state.dart';
 import 'package:rafiq_app/auth_service.dart';
 import 'package:rafiq_app/models.dart';
 import 'package:rafiq_app/screens/portal.dart';
