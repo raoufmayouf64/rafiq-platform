@@ -316,3 +316,86 @@ class _PickOrTypeState extends State<PickOrType> {
     );
   }
 }
+
+/// One entry in a side drawer: a tinted icon tile, the label, an optional
+/// second line, and a filled pill when it is where the reader already is.
+/// The same tile is used by the teacher's drawer and the student's, so the
+/// two sides cannot drift apart.
+class DrawerTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String? hint;
+  final bool selected;
+  final Color? tone;
+  final VoidCallback onTap;
+  const DrawerTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.hint,
+    this.selected = false,
+    this.tone,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tone ?? AppColors.primary;
+    final c = tone ?? (selected ? AppColors.primary : AppColors.text);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      child: Material(
+        color: selected ? AppColors.primary.withValues(alpha: 0.10) : Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: t.withValues(alpha: selected ? 0.18 : 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 19, color: t),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(label,
+                      style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                          color: c)),
+                  if (hint != null) ...[
+                    const SizedBox(height: 1),
+                    Text(hint!, maxLines: 2, style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                  ],
+                ]),
+              ),
+              if (selected) Icon(Icons.chevron_left, size: 18, color: AppColors.primary),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A quiet heading inside a drawer: «المقياس», «الحساب».
+class DrawerSection extends StatelessWidget {
+  final String label;
+  const DrawerSection(this.label, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 14, 24, 6),
+        child: Text(label,
+            style: TextStyle(
+                fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.muted, letterSpacing: 0.3)),
+      );
+}

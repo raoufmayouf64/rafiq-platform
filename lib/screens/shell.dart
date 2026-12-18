@@ -91,8 +91,13 @@ class TeacherDrawer extends StatelessWidget {
     final initial = (email ?? '').trim().isEmpty ? '?' : email!.trim().substring(0, 1).toUpperCase();
     return Container(
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
-        decoration: BoxDecoration(color: AppColors.surface, border: Border(bottom: BorderSide(color: AppColors.border))),
+        padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
+        // A soft tinted panel instead of a hairline: the identity block reads
+        // as the head of the drawer rather than as another list row.
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.06),
+          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
+        ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Container(
@@ -120,108 +125,86 @@ class TeacherDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget tabTile(int i, IconData icon, String label) => ListTile(
-          leading: Icon(icon, color: current == i ? AppColors.primary : AppColors.muted),
-          title: Text(label,
-              style: TextStyle(
-                  fontWeight: current == i ? FontWeight.w700 : FontWeight.w500,
-                  color: current == i ? AppColors.primary : AppColors.text)),
-          selected: current == i,
-          selectedTileColor: AppColors.primary.withValues(alpha: 0.08),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          onTap: () {
-            Navigator.pop(context);
-            onSelectTab(i);
-          },
-        );
+    void go(VoidCallback f) {
+      Navigator.pop(context);
+      f();
+    }
+
     return Drawer(
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(left: Radius.circular(24))),
       child: SafeArea(
         child: Column(children: [
           _header(context),
           Expanded(
             child: SingleChildScrollView(
-              child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-            child: Column(children: [
-              tabTile(0, Icons.dashboard_outlined, 'الرئيسية'),
-              tabTile(1, Icons.groups_outlined, 'الطلبة'),
-              tabTile(2, Icons.fact_check_outlined, 'الحضور'),
-              tabTile(3, Icons.grade_outlined, 'النقاط'),
-            ]),
-          ),
-          const Divider(),
-          ListTile(
-            leading: Icon(Icons.groups_2_outlined, color: AppColors.primary),
-            title: const Text('أفواج'),
-            onTap: () {
-              Navigator.pop(context);
-              pushApp(context, const GroupsScreen());
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.assignment_outlined, color: AppColors.primary),
-            title: const Text('إدارة البحوث'),
-            onTap: () {
-              Navigator.pop(context);
-              pushApp(context, const ResearchMgmtScreen());
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.how_to_reg_outlined, color: AppColors.primary),
-            title: const Text('طلبات الطلبة'),
-            onTap: () {
-              Navigator.pop(context);
-              pushApp(context, const RequestsScreen());
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.forum_outlined, color: AppColors.primary),
-            title: const Text('فضاء النقاش'),
-            subtitle: const Text('نقاش مشترك مع طلبة كل مقياس', style: TextStyle(fontSize: 11.5)),
-            onTap: () {
-              Navigator.pop(context);
-              pushApp(context, const SpaceModulesScreen());
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.menu_book_outlined, color: AppColors.primary),
-            title: const Text('التعريف بالمقياس'),
-            onTap: () {
-              Navigator.pop(context);
-              pushApp(context, const CourseScreen());
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.library_books_outlined, color: AppColors.primary),
-            title: const Text('مقاييسي'),
-            onTap: () {
-              Navigator.pop(context);
-              pushApp(context, const ModulesScreen());
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.settings_outlined, color: AppColors.primary),
-            title: const Text('الإعدادات'),
-            onTap: () {
-              Navigator.pop(context);
-              pushApp(context, SettingsScreen(onSignOut: onSignOut));
-            },
-          ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const DrawerSection('الأقسام'),
+                for (var i = 0; i < 4; i++)
+                  DrawerTile(
+                    icon: const [
+                      Icons.dashboard_outlined,
+                      Icons.groups_outlined,
+                      Icons.fact_check_outlined,
+                      Icons.grade_outlined,
+                    ][i],
+                    label: const ['الرئيسية', 'الطلبة', 'الحضور', 'النقاط'][i],
+                    selected: current == i,
+                    onTap: () => go(() => onSelectTab(i)),
+                  ),
+                const DrawerSection('المقياس'),
+                DrawerTile(
+                  icon: Icons.groups_2_outlined,
+                  label: 'أفواج',
+                  onTap: () => go(() => pushApp(context, const GroupsScreen())),
+                ),
+                DrawerTile(
+                  icon: Icons.assignment_outlined,
+                  label: 'إدارة البحوث',
+                  onTap: () => go(() => pushApp(context, const ResearchMgmtScreen())),
+                ),
+                DrawerTile(
+                  icon: Icons.how_to_reg_outlined,
+                  label: 'طلبات الطلبة',
+                  onTap: () => go(() => pushApp(context, const RequestsScreen())),
+                ),
+                DrawerTile(
+                  icon: Icons.forum_outlined,
+                  label: 'فضاء النقاش',
+                  hint: 'نقاش مشترك مع طلبة كل مقياس',
+                  onTap: () => go(() => pushApp(context, const SpaceModulesScreen())),
+                ),
+                DrawerTile(
+                  icon: Icons.menu_book_outlined,
+                  label: 'التعريف بالمقياس',
+                  onTap: () => go(() => pushApp(context, const CourseScreen())),
+                ),
+                const DrawerSection('الحساب'),
+                DrawerTile(
+                  icon: Icons.library_books_outlined,
+                  label: 'مقاييسي',
+                  onTap: () => go(() => pushApp(context, const ModulesScreen())),
+                ),
+                DrawerTile(
+                  icon: Icons.settings_outlined,
+                  label: 'الإعدادات',
+                  onTap: () => go(() => pushApp(context, SettingsScreen(onSignOut: onSignOut))),
+                ),
+                const SizedBox(height: 8),
               ]),
             ),
           ),
-          const Divider(),
-          if (onSignOut != null)
-            ListTile(
-              leading: Icon(Icons.logout, color: AppColors.bad),
-              title: Text('تسجيل الخروج', style: TextStyle(color: AppColors.bad)),
-              onTap: () async {
-                Navigator.pop(context);
-                await onSignOut!();
-              },
+          if (onSignOut != null) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+              child: DrawerTile(
+                icon: Icons.logout,
+                label: 'تسجيل الخروج',
+                tone: AppColors.bad,
+                onTap: () => go(() => onSignOut!()),
+              ),
             ),
-          const SizedBox(height: 6),
+          ],
         ]),
       ),
     );

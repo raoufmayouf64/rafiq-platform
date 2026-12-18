@@ -780,70 +780,87 @@ class _StudentHomeState extends State<StudentHome> {
   }
 
   Widget _drawer(Account a) {
-    final initial = a.first.trim().isEmpty ? '؟' : a.first.trim().substring(0, 1);
-    Widget tile(IconData icon, String label, VoidCallback onTap, {Color? color}) => ListTile(
-          leading: Icon(icon, color: color ?? AppColors.primary),
-          title: Text(label, style: TextStyle(color: color ?? AppColors.text, fontWeight: FontWeight.w500)),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          onTap: onTap,
-        );
+    void go(VoidCallback f) {
+      Navigator.pop(context);
+      f();
+    }
+
     return Drawer(
       backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(left: Radius.circular(24))),
       child: SafeArea(
         child: Column(children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
-            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.border))),
-            child: Row(children: [
-              Container(
-                width: 56,
-                height: 56,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF06639E), Color(0xFF1AB5A0)]),
+          _drawerHead(a),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const DrawerSection('الأقسام'),
+                DrawerTile(icon: Icons.library_books_outlined, label: 'مقاييسي', selected: true, onTap: () => go(() {})),
+                DrawerTile(icon: Icons.refresh, label: 'تحديث', onTap: () => go(_reload)),
+                const DrawerSection('الحساب'),
+                DrawerTile(
+                  icon: Icons.settings_outlined,
+                  label: 'الإعدادات',
+                  onTap: () => go(() => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => StudentSettingsScreen(onSignOut: widget.onSignOut)))),
                 ),
-                child: Text(initial, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
-                  Text('رقم التسجيل ${a.bac}', style: numStyle(size: 12.5, color: AppColors.muted)),
-                ]),
-              ),
-            ]),
+                const SizedBox(height: 8),
+              ]),
+            ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-            child: Column(children: [
-              tile(Icons.library_books_outlined, 'مقاييسي', () => Navigator.pop(context)),
-              tile(Icons.refresh, 'تحديث', () {
-                Navigator.pop(context);
-                _reload();
-              }),
-              tile(Icons.settings_outlined, 'الإعدادات', () {
-                Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (_) => StudentSettingsScreen(onSignOut: widget.onSignOut)));
-              }),
-            ]),
-          ),
-          const Spacer(),
-          const Divider(),
           if (widget.onSignOut != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-              child: tile(Icons.logout, 'تسجيل الخروج', () {
-                Navigator.pop(context);
-                widget.onSignOut!();
-              }, color: AppColors.bad),
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+              child: DrawerTile(
+                icon: Icons.logout,
+                label: 'تسجيل الخروج',
+                tone: AppColors.bad,
+                onTap: () => go(() => widget.onSignOut!()),
+              ),
             ),
         ]),
       ),
     );
   }
+
+  /// The student's identity block: same tinted panel and gradient initial as
+  /// the teacher's drawer, with his registration number under his name.
+  Widget _drawerHead(Account a) {
+    final initial = a.first.trim().isEmpty ? '؟' : a.first.trim().substring(0, 1);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.06),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
+      ),
+      child: Row(children: [
+        Container(
+          width: 56,
+          height: 56,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [Color(0xFF06639E), Color(0xFF1AB5A0)]),
+          ),
+          child: Text(initial, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 3),
+            Text('رقم التسجيل ${a.bac}', style: numStyle(size: 12.5, color: AppColors.muted)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
 
   Widget _header(Account a) {
     final initial = a.first.trim().isEmpty ? '؟' : a.first.trim().substring(0, 1);
