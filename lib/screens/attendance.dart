@@ -365,8 +365,14 @@ class _SessionHeader extends StatelessWidget {
           decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
           child: Text('$t $n', style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 12.5)),
         );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 2, 8, 8),
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 2, 14, 10),
+      padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
        Row(children: [
         Expanded(
@@ -471,32 +477,47 @@ class _StudentList extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = app.snap;
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 26),
       itemCount: s.students.length,
-      separatorBuilder: (_, _) => Divider(height: 1, color: AppColors.border),
+      separatorBuilder: (_, _) => const SizedBox(height: 9),
       itemBuilder: (_, i) {
         final st = s.students[i];
         final cur = Calc.statusOf(s, st.id, session.id);
         final abs = Calc.count(s, st.id, AttStatus.absent);
-        return ListTile(
+        return Container(
           key: ValueKey('stu-${st.id}'),
-          title: Text(st.fullName, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
-          subtitle: abs > 0 ? Text('غيابات: $abs', style: TextStyle(fontSize: 12, color: AppColors.muted)) : null,
-          trailing: InkWell(
-            key: ValueKey('status-${st.id}'),
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => _pick(context, st, cur),
-            child: Container(
-              width: 96,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: _bg(cur), borderRadius: BorderRadius.circular(10)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(_name(cur), style: TextStyle(color: _fg(cur), fontWeight: FontWeight.w800, fontSize: 13.5)),
-                Icon(Icons.expand_more, size: 18, color: _fg(cur)),
+          padding: const EdgeInsets.fromLTRB(13, 9, 9, 9),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(st.fullName, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+                if (abs > 0) ...[
+                  const SizedBox(height: 2),
+                  Text('غيابات: $abs', style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                ],
               ]),
             ),
-          ),
+            InkWell(
+              key: ValueKey('status-${st.id}'),
+              borderRadius: BorderRadius.circular(11),
+              onTap: () => _pick(context, st, cur),
+              child: Container(
+                width: 96,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: _bg(cur), borderRadius: BorderRadius.circular(11)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(_name(cur), style: TextStyle(color: _fg(cur), fontWeight: FontWeight.w800, fontSize: 13.5)),
+                  Icon(Icons.expand_more, size: 18, color: _fg(cur)),
+                ]),
+              ),
+            ),
+          ]),
         );
       },
     );
