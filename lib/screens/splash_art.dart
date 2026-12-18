@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../brand.dart';
+import '../design_system.dart';
 
 double _seg(double p, double a, double b) => ((p - a) / (b - a)).clamp(0.0, 1.0);
 
@@ -49,7 +50,7 @@ class SplashA extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         shape: BoxShape.circle,
-                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 40, offset: const Offset(0, 16))],
+                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 34, offset: const Offset(0, 14))],
                       ),
                       padding: const EdgeInsets.all(26),
                       child: Image.asset('assets/logo.png', fit: BoxFit.contain),
@@ -58,15 +59,44 @@ class SplashA extends StatelessWidget {
                 ),
               ]),
             ),
-            const SizedBox(height: 30),
+            const SizedBox(height: Ds.s6),
             SizedBox(
-              height: 44,
-              child: Text(shown, style: const TextStyle(fontFamily: 'Tajawal', fontSize: 32, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.5)),
+              height: 46,
+              child: Text(
+                shown,
+                style: TextStyle(
+                  fontFamily: Ds.fontFamily,
+                  fontSize: 32,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  height: 1.2,
+                ),
+              ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: Ds.s2),
             Opacity(
               opacity: _seg(p, 0.8, 1.0),
-              child: const Text('متابعة الحضور والنقاط والبحوث', style: TextStyle(fontFamily: 'Tajawal', fontSize: 14, color: Color(0xCCFFFFFF))),
+              child: Text('متابعة الحضور والنقاط والبحوث',
+                  style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 14.5, height: 1.5, color: const Color(0xD9FFFFFF))),
+            ),
+            const SizedBox(height: Ds.s6),
+            // The loading state: a hairline track that fills with the same
+            // timeline the ring uses, so the wait reads as progress.
+            Opacity(
+              opacity: _seg(p, 0.15, 0.35),
+              child: SizedBox(
+                width: 96,
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.all(Ds.rPill),
+                  child: Stack(children: [
+                    Container(height: 3, color: Colors.white.withValues(alpha: 0.22)),
+                    FractionallySizedBox(
+                      widthFactor: p.clamp(0.0, 1.0),
+                      child: Container(height: 3, color: Colors.white),
+                    ),
+                  ]),
+                ),
+              ),
             ),
           ]),
         ]),

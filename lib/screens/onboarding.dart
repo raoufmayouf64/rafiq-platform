@@ -1,24 +1,43 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../design_system.dart';
+
 const _dark = Color(0xFF06639E), _mid = Color(0xFF0A7BA6), _teal = Color(0xFF1AB5A0);
 
-Widget _card({required Widget child, double r = 22, EdgeInsets? pad}) => Container(
-      padding: pad ?? const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(r), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 26, offset: const Offset(0, 12))]),
+Widget _card({required Widget child, double r = 24, EdgeInsets? pad}) => Container(
+      padding: pad ?? const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(r),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.09), blurRadius: 42, offset: const Offset(0, 20))],
+      ),
       child: child,
     );
 
 Widget _row(String n, bool ok) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(children: [
-        CircleAvatar(radius: 16, backgroundColor: const Color(0xFFE6F4F6), child: Text(n.substring(0, 1), style: const TextStyle(color: _mid, fontWeight: FontWeight.w800))),
+        CircleAvatar(
+            radius: 16,
+            backgroundColor: Ds.pale,
+            child: Text(n.substring(0, 1),
+                style: TextStyle(fontFamily: Ds.fontFamily, color: Ds.teal, fontWeight: FontWeight.w800))),
         const SizedBox(width: 10),
-        Expanded(child: Text(n, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+        Expanded(
+            child: Text(n,
+                style: TextStyle(fontFamily: Ds.fontFamily, fontWeight: FontWeight.w700, fontSize: 15, color: Ds.ink))),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          decoration: BoxDecoration(color: ok ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(20)),
-          child: Text(ok ? 'حاضر' : 'غائب', style: TextStyle(color: ok ? const Color(0xFF15803D) : const Color(0xFFB91C1C), fontWeight: FontWeight.w700, fontSize: 12.5)),
+          decoration: BoxDecoration(
+              color: ok ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+              borderRadius: const BorderRadius.all(Ds.rPill)),
+          child: Text(ok ? 'حاضر' : 'غائب',
+              style: TextStyle(
+                  fontFamily: Ds.fontFamily,
+                  color: ok ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5)),
         ),
       ]),
     );
@@ -94,20 +113,72 @@ Widget _page(int i, bool last, VoidCallback next, VoidCallback skip) {
         SafeArea(
           child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: Row(children: [
-              Text('${i + 1}/4', style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: const BorderRadius.all(Ds.rPill)),
+                child: Text('${i + 1}/4',
+                    style: TextStyle(
+                        fontFamily: Ds.fontFamily,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12)),
+              ),
               const Spacer(),
-              if (!last) TextButton(key: const ValueKey('onb-skip'), onPressed: skip, child: const Text('تخطي', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+              if (!last)
+                TextButton(
+                  key: const ValueKey('onb-skip'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Ds.rPill)),
+                  ),
+                  onPressed: skip,
+                  child: Text('تخطي',
+                      style: TextStyle(
+                          fontFamily: Ds.fontFamily, color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+                ),
             ])),
             Expanded(flex: 6, child: Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 26), child: FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: 330, child: Center(child: _art(i))))))),
             Expanded(flex: 4, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 28), child: Column(mainAxisAlignment: MainAxisAlignment.start, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(s[0] as String, style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900, height: 1.15)),
+              Text(s[0] as String,
+                  style: TextStyle(
+                      fontFamily: Ds.fontFamily,
+                      color: Colors.white,
+                      fontSize: 34,
+                      fontWeight: FontWeight.w800,
+                      height: 1.2)),
               const SizedBox(height: 10),
-              Text(s[1] as String, style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 17, height: 1.5)),
+              Text(s[1] as String,
+                  style: TextStyle(
+                      fontFamily: Ds.fontFamily, color: const Color(0xE6FFFFFF), fontSize: 16.5, height: 1.55)),
               const Spacer(),
               Row(children: [
-                for (var d = 0; d < 4; d++) Container(margin: const EdgeInsetsDirectional.only(end: 6), width: d == i ? 26 : 8, height: 8, decoration: BoxDecoration(color: d == i ? Colors.white : Colors.white38, borderRadius: BorderRadius.circular(4))),
+                for (var d = 0; d < 4; d++)
+                  AnimatedContainer(
+                    duration: Ds.base,
+                    curve: Ds.ease,
+                    margin: const EdgeInsetsDirectional.only(end: 6),
+                    width: d == i ? 24 : 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                        color: d == i ? Colors.white : Colors.white.withValues(alpha: 0.38),
+                        borderRadius: const BorderRadius.all(Ds.rPill)),
+                  ),
                 const Spacer(),
-                GestureDetector(key: const ValueKey('onb-next'), onTap: next, child: Container(width: 64, height: 64, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: Icon(last ? Icons.check_rounded : Icons.arrow_forward_rounded, color: _mid, size: 30))),
+                GestureDetector(
+                  key: const ValueKey('onb-next'),
+                  onTap: next,
+                  child: Container(
+                    width: 62,
+                    height: 62,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 22, offset: const Offset(0, 10))],
+                    ),
+                    child: Icon(last ? Icons.check_rounded : Icons.arrow_forward_rounded, color: Ds.teal, size: 28),
+                  ),
+                ),
               ]),
               const SizedBox(height: 24),
             ]))),

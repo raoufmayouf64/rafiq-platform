@@ -9,6 +9,7 @@ import '../calc.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../design_system.dart';
 
 /// The teacher's home: the module's headline numbers, the five criteria, what
 /// needs attention, and his announcements. Same numbers and same destinations
@@ -78,6 +79,7 @@ class DashboardScreen extends StatelessWidget {
           ]),
           const SizedBox(height: 14),
           _Card(
+            icon: Icons.bar_chart_rounded,
             title: 'المعايير الخمسة مرجّحة',
             hint: 'مساهمة كل معيار في المعدل',
             child: SizedBox(
@@ -88,6 +90,7 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
           _Card(
+            icon: Icons.notifications_none_rounded,
             title: 'تنبيهات',
             badge: alerts.isEmpty ? null : '${alerts.length}',
             accent: alerts.isEmpty ? null : AppColors.warn,
@@ -301,9 +304,10 @@ class _Card extends StatelessWidget {
   final String? hint;
   final String? badge;
   final Color? accent;
+  final IconData? icon;
   final Widget? trailing;
   final Widget child;
-  const _Card({required this.title, required this.child, this.hint, this.badge, this.accent, this.trailing});
+  const _Card({required this.title, required this.child, this.hint, this.badge, this.accent, this.icon, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -316,32 +320,25 @@ class _Card extends StatelessWidget {
         boxShadow: AppColors.cardShadow,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          if (accent != null)
-            Container(
-              width: 4,
-              height: 16,
-              margin: const EdgeInsets.only(left: 8),
-              decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(2)),
-            ),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          DsIconTile(icon ?? Icons.insights_outlined, tint: accent ?? Ds.teal, size: 42),
+          const SizedBox(width: 12),
           Expanded(
-            child: Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title,
+                  style: TextStyle(
+                      fontFamily: Ds.fontFamily, fontSize: 15.5, fontWeight: FontWeight.w800, color: Ds.ink)),
+              if (hint != null) ...[
+                const SizedBox(height: 3),
+                Text(hint!,
+                    style: TextStyle(fontFamily: Ds.fontFamily, color: Ds.muted, fontSize: 11.5)),
+              ],
+            ]),
           ),
           if (badge != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: (accent ?? AppColors.primary).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(badge!, style: numStyle(size: 11.5, weight: FontWeight.w700, color: accent ?? AppColors.primary)),
-            ),
+            DsPill(badge!, color: (accent ?? Ds.teal).withValues(alpha: 0.12)),
           ?trailing,
         ]),
-        if (hint != null) ...[
-          const SizedBox(height: 3),
-          Text(hint!, style: TextStyle(color: AppColors.muted, fontSize: 11.5)),
-        ],
         const SizedBox(height: 12),
         child,
       ]),
@@ -460,6 +457,7 @@ class _Announcements extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = app.course.announcements;
     return _Card(
+      icon: Icons.campaign_outlined,
       title: 'الإعلانات',
       badge: list.isEmpty ? null : '${list.length}',
       trailing: IconButton(
