@@ -191,7 +191,11 @@ class _SpaceScreenState extends State<SpaceScreen> {
         top: false,
         child: Container(
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-          decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: AppColors.border)),
+            boxShadow: AppColors.cardShadow,
+          ),
           child: Row(children: [
             Expanded(
               child: TextField(
@@ -284,7 +288,7 @@ class _SpaceModulesScreenState extends State<SpaceModulesScreen> {
                         return Material(
                           color: AppColors.surface,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(20),
                             side: BorderSide(color: AppColors.border),
                           ),
                           clipBehavior: Clip.antiAlias,

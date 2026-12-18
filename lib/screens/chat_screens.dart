@@ -145,8 +145,12 @@ class _ChatScreenState extends State<ChatScreen> {
         SafeArea(
           top: false,
           child: Container(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-            decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.border))),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              border: Border(top: BorderSide(color: AppColors.border)),
+              boxShadow: AppColors.cardShadow,
+            ),
             child: Row(children: [
               Expanded(
                 child: TextField(
@@ -255,8 +259,9 @@ class _TeacherInboxState extends State<TeacherInbox> {
                             final name = _nameOf(t);
                             return Material(
                               color: AppColors.surface,
+                              elevation: 0,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(20),
                                 side: BorderSide(color: unread ? AppColors.primary : AppColors.border),
                               ),
                               clipBehavior: Clip.antiAlias,

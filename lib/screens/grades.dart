@@ -10,7 +10,7 @@ import '../widgets.dart';
 import 'students.dart' show GroupBucket, GroupHeading, groupBuckets;
 
 /// The scale of each criterion, so a cell can say «1.00 من 6» on its own.
-const criterionMax = {'بحوث': 6.0, 'امتحان 1': 5.0, 'امتحان 2': 5.0, 'المشاركة': 2.0, 'حضور': 2.0};
+const criterionMax = {'بحوث': 6.0, 'امتحان 1': 5.0, 'امتحان 2': 5.0, 'مشاركة': 2.0, 'حضور': 2.0};
 
 class GradesScreen extends StatefulWidget {
   final Widget? drawer;
@@ -30,7 +30,7 @@ class _GradesScreenState extends State<GradesScreen> {
         .toList();
     const labels = ['البحوث', 'الامتحان 1', 'الامتحان 2', 'المشاركة'];
 /// The scale of each criterion, so a cell can say «1.00 من 6» on its own.
-const criterionMax = {'بحوث': 6.0, 'امتحان 1': 5.0, 'امتحان 2': 5.0, 'المشاركة': 2.0, 'حضور': 2.0};
+const criterionMax = {'بحوث': 6.0, 'امتحان 1': 5.0, 'امتحان 2': 5.0, 'مشاركة': 2.0, 'حضور': 2.0};
     const maxima = [6, 5, 5, 2];
     final key = GlobalKey<FormState>();
     String? validate(int i, String? v) {
