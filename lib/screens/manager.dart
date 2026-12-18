@@ -43,6 +43,7 @@ class ManagerQueueScreen extends StatelessWidget {
   final bool loading;
   final Future<void> Function()? onRefresh;
   final Future<void> Function()? onSignOut;
+  final bool signingOut;
   final VoidCallback? onTeach;
 
   const ManagerQueueScreen({
@@ -58,6 +59,7 @@ class ManagerQueueScreen extends StatelessWidget {
     this.loading = false,
     this.onRefresh,
     this.onSignOut,
+    this.signingOut = false,
     this.onTeach,
   });
 
@@ -83,8 +85,11 @@ class ManagerQueueScreen extends StatelessWidget {
           if (onSignOut != null)
             IconButton(
               tooltip: 'تسجيل الخروج',
-              icon: const Icon(Icons.logout),
-              onPressed: busy ? null : () => onSignOut!(),
+              icon: signingOut
+                  ? const SizedBox(
+                      width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.logout),
+              onPressed: (busy || signingOut) ? null : () => onSignOut!(),
             ),
         ],
       ),
@@ -329,6 +334,7 @@ class _ManagerScreenState extends State<ManagerScreen> {
   List<PendingTeacher> _teachers = const [];
   bool _loading = true;
   bool _busy = false;
+  bool _signingOut = false;
   String? _error;
 
   @override
@@ -363,6 +369,25 @@ class _ManagerScreenState extends State<ManagerScreen> {
   void _say(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Signing out is awaited and its failure is shown: fired without awaiting it
+  /// looks like a dead button whenever Firebase refuses or the network drops.
+  Future<void> _signOut() async {
+    final f = widget.onSignOut;
+    if (f == null || _signingOut) return;
+    setState(() => _signingOut = true);
+    try {
+      await f();
+      if (!mounted) return;
+      // The app root swaps to the sign-in screen on the auth change; anything
+      // pushed on top of the queue goes with the session.
+      Navigator.of(context).popUntil((r) => r.isFirst);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _signingOut = false);
+      _say('تعذر تسجيل الخروج. تحقق من الاتصال ثم أعد المحاولة.');
+    }
   }
 
   Future<void> _reviewCard(PendingVerification v, bool approve, {String reason = ''}) async {
@@ -480,7 +505,8 @@ class _ManagerScreenState extends State<ManagerScreen> {
       busy: _busy,
       error: _error,
       onRefresh: _load,
-      onSignOut: widget.onSignOut,
+      onSignOut: _signOut,
+      signingOut: _signingOut,
       onTeach: widget.onTeach,
       onApproveCard: (c) => _reviewCard(_byUid(c.uid), true),
       onRejectCard: (c) async {
