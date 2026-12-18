@@ -549,7 +549,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       Row(children: [
         Expanded(child: Kpi(label: 'نسبة حضورك', value: rate == null ? '—' : '${(rate * 100).round()}%', icon: Icons.fact_check_outlined)),
         const SizedBox(width: 10),
-        Expanded(child: Kpi(label: 'المعدل من 20', value: Calc.fmt(avg), icon: Icons.grade_outlined)),
+        Expanded(child: Kpi(label: 'نقاط الأعمال الموجهة /20', value: Calc.fmt(avg), icon: Icons.grade_outlined)),
       ]),
       const SizedBox(height: 8),
       if (r['researchInfo'] != null)
@@ -766,12 +766,10 @@ class _StudentHomeState extends State<StudentHome> {
                       child: Text('لا يوجد مقياس يطابق تخصصك وسنتك حالياً.',
                           style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                     ),
-                  for (var i = 0; i < snap.data!.length; i += 2)
-                    IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Expanded(child: _card(snap.data![i])),
-                      const SizedBox(width: 12),
-                      if (i + 1 < snap.data!.length) Expanded(child: _card(snap.data![i + 1])) else const Spacer(),
-                    ])),
+                  // One module per row, full width: on a phone the two-column
+                  // grid squeezed the module name and the professor's name
+                  // into two cramped lines each.
+                  for (final m in snap.data!) _card(m),
                 ],
               ]),
             ),

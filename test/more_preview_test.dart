@@ -30,6 +30,11 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
     await shot(t, 'm4_course');
 
+    await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const StudentSettingsScreen())));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, 'm5_student_settings');
+
     final d = MemoryDiscussion()
       ..seed('k7m2xq4p', [
         DiscussionMsg(from: 't', uid: 't', name: 'الأستاذ', text: 'السلام عليكم، غداً ننهي محور الفهرسة. جهّزوا أسئلتكم.', at: DateTime.now().millisecondsSinceEpoch - 7200000),
