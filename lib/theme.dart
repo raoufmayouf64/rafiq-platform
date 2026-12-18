@@ -93,6 +93,18 @@ ThemeData buildTheme() {
       ),
     ),
     dividerTheme: DividerThemeData(color: AppColors.border, space: 1),
+    // His chrome has no shadow ring under the floating buttons: the default
+    // Material elevation drew a heavy dark halo on every one of them.
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      elevation: 0,
+      focusElevation: 0,
+      hoverElevation: 0,
+      highlightElevation: 0,
+      backgroundColor: AppColors.primary,
+      foregroundColor: Colors.white,
+      extendedTextStyle: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700, fontSize: 14),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
   );
 }
 

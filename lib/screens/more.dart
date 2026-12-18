@@ -69,7 +69,23 @@ class CourseScreen extends StatelessWidget {
               ? Text('لم تُضف أهداف بعد', style: TextStyle(color: AppColors.muted))
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   for (final o in c.objectives)
-                    Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text('• $o')),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Container(
+                          width: 18,
+                          height: 18,
+                          margin: const EdgeInsets.only(top: 2, left: 8),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: AppColors.good.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Icon(Icons.check, size: 12, color: AppColors.good),
+                        ),
+                        Expanded(child: Text(o, style: const TextStyle(height: 1.45))),
+                      ]),
+                    ),
                 ]),
         ),
         Panel(
@@ -79,8 +95,22 @@ class CourseScreen extends StatelessWidget {
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   for (var i = 0; i < c.axes.length; i++)
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: Text('${i + 1}. ${c.axes[i]}'),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Container(
+                          width: 18,
+                          height: 18,
+                          margin: const EdgeInsets.only(top: 2, left: 8),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text('${i + 1}',
+                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                        ),
+                        Expanded(child: Text(c.axes[i], style: const TextStyle(height: 1.45))),
+                      ]),
                     ),
                 ]),
         ),

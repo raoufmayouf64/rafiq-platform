@@ -498,8 +498,8 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _editResearch(context, app, _groups(app)),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        elevation: 0,
+        highlightElevation: 0,
         icon: const Icon(Icons.add),
         label: const Text('بحث جديد'),
       ),
