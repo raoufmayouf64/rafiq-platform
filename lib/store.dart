@@ -311,7 +311,7 @@ class MemoryStore implements DataStore {
 
   @override
   Future<void> addSession(Session s) async {
-    final list = [..._s.sessions, Session(id: _id(), number: s.number, date: s.date)];
+    final list = [..._s.sessions, Session(id: _id(), number: s.number, date: s.date, groups: s.groups)];
     list.sort((a, b) => a.number.compareTo(b.number));
     _emit(_with(sessions: list));
   }

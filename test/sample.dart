@@ -21,8 +21,11 @@ extension SampleFixture on AppState {
     ];
     await store.replaceStudents(students, replace: true);
     final now = DateTime.now();
+    // Each group has its own days, as it does in the app: a session belongs
+    // to the group it was held for.
     for (var i = 0; i < 6; i++) {
-      await addSession(now.subtract(Duration(days: 7 * (5 - i))));
+      await addSession(now.subtract(Duration(days: 7 * (5 - i))),
+          groups: [i.isEven ? 'فوج 1' : 'فوج 2']);
     }
     await store.saveCourse(course.copyWith(
       name: course.name == 'اسم المقياس' ? 'منهجية البحث العلمي' : course.name,

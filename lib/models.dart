@@ -157,14 +157,27 @@ class Session {
   final int number;
   final String date; // yyyy-MM-dd
 
-  const Session({required this.id, required this.number, required this.date});
+  /// The group this session was held for, or the groups that sat together:
+  /// «فوج 1» and «فوج 2» on one session means one class, and its roster is
+  /// the students of both. Empty on a session recorded before groups
+  /// existed; it still reads, and shows as «بلا فوج».
+  final List<String> groups;
 
-  Map<String, dynamic> toMap() => {'number': number, 'date': date};
+  const Session({required this.id, required this.number, required this.date, this.groups = const []});
+
+  /// Whether this session belongs to [key], a group key from groupKeyOf.
+  bool inGroup(String key) => groups.isEmpty || groups.any((g) => Student.yearKey(g) == key);
+
+  /// «فوج 1» or «فوج 1 + فوج 2», or «بلا فوج» when none was recorded.
+  String get groupLabel => groups.isEmpty ? 'بلا فوج' : groups.join(' + ');
+
+  Map<String, dynamic> toMap() => {'number': number, 'date': date, 'groups': groups};
 
   factory Session.fromMap(String id, Map<String, dynamic> m) => Session(
         id: id,
         number: (m['number'] as num?)?.toInt() ?? 0,
         date: (m['date'] ?? '').toString(),
+        groups: [for (final g in (m['groups'] as List?) ?? const []) g.toString()],
       );
 }
 

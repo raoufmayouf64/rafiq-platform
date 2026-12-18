@@ -7,6 +7,7 @@ import '../excel_io.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'students.dart' show GroupBucket, GroupHeading, groupBuckets;
 
 class GradesScreen extends StatefulWidget {
   final Widget? drawer;
@@ -64,6 +65,9 @@ class _GradesScreenState extends State<GradesScreen> {
               const SizedBox(height: 3),
               Text('نقاط الحضور: ${Calc.fmt(Calc.attendancePoints(app.snap, st.id))} من 2 (تلقائية)',
                   style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              const SizedBox(height: 2),
+              Text('نقطة الأعمال الموجهة: ${Calc.fmt(Calc.average(app.snap, st.id))} من 20',
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
               const SizedBox(height: 16),
               for (var i = 0; i < 4; i++) ...[
                 TextFormField(
@@ -126,13 +130,21 @@ class _GradesScreenState extends State<GradesScreen> {
     if (byAverage) {
       list.sort((a, b) => (Calc.average(s, b.id) ?? -1).compareTo(Calc.average(s, a.id) ?? -1));
     }
+    // Grouped under their group's heading, never one flat list. The sort
+    // inside each group is the one he chose above.
+    final shown = groupBuckets(list);
+    final rows = <Object>[];
+    for (final b in shown) {
+      rows.add(b);
+      rows.addAll(b.students);
+    }
     return Scaffold(
       drawer: widget.drawer,
       appBar: AppBar(
         title: const Text('النقاط والمعدلات'),
         actions: [
           IconButton(
-            tooltip: byAverage ? 'ترتيب برقم التسجيل' : 'ترتيب بالمعدل',
+            tooltip: byAverage ? 'ترتيب برقم التسجيل' : 'ترتيب بالنقطة',
             icon: Icon(byAverage ? Icons.format_list_numbered : Icons.leaderboard_outlined),
             onPressed: () => setState(() => byAverage = !byAverage),
           ),
@@ -149,16 +161,23 @@ class _GradesScreenState extends State<GradesScreen> {
               ? const EmptyState(icon: Icons.grade_outlined, text: 'أضف الطلبة أولاً من تبويب «الطلبة».')
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
-                  itemCount: list.length + 1,
+                  itemCount: rows.length + 1,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (c, i) {
                     if (i == 0) {
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Row(children: [
-                          Text('الدفعة', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
-                          const SizedBox(width: 6),
-                          Text('${list.length}', style: numStyle(size: 12.5, weight: FontWeight.w700)),
+                          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Row(children: [
+                              Text('الدفعة', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                              const SizedBox(width: 6),
+                              Text('${list.length}', style: numStyle(size: 12.5, weight: FontWeight.w700)),
+                            ]),
+                            const SizedBox(height: 2),
+                            Text('الرقم الكبير: نقطة الأعمال الموجهة من 20',
+                                style: TextStyle(color: AppColors.muted, fontSize: 11)),
+                          ]),
                           const Spacer(),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -167,14 +186,16 @@ class _GradesScreenState extends State<GradesScreen> {
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
-                              byAverage ? 'مرتّب بالمعدل' : 'مرتّب برقم التسجيل',
+                              byAverage ? 'مرتّب بالنقطة' : 'مرتّب برقم التسجيل',
                               style: TextStyle(fontSize: 11.5, color: AppColors.primary, fontWeight: FontWeight.w600),
                             ),
                           ),
                         ]),
                       );
                     }
-                    final st = list[i - 1];
+                    final row = rows[i - 1];
+                    if (row is GroupBucket) return GroupHeading(bucket: row);
+                    final st = row as Student;
                     final g = s.grades[st.id] ?? const ManualGrades();
                     final avg = Calc.average(s, st.id);
                     final label = Calc.statusLabel(avg);

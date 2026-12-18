@@ -289,6 +289,15 @@ class _StudentsScreenState extends State<StudentsScreen> {
       if (q.isEmpty) return true;
       return s.fullName.contains(q) || s.regNo.contains(q);
     }).toList();
+    // When more than one group is on screen, every student sits under his
+    // group's heading. One group open means the heading would repeat the
+    // title, so it is left out.
+    final shown = groupBuckets(list);
+    final rows = <Object>[];
+    for (final b in shown) {
+      if (shown.length > 1) rows.add(b);
+      rows.addAll(b.students);
+    }
     return Scaffold(
       drawer: widget.drawer,
       appBar: AppBar(
@@ -389,10 +398,12 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       )
                     : ListView.separated(
                         padding: const EdgeInsets.fromLTRB(14, 4, 14, 96),
-                        itemCount: list.length,
+                        itemCount: rows.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (c, i) {
-                          final s = list[i];
+                          final row = rows[i];
+                          if (row is GroupBucket) return GroupHeading(bucket: row);
+                          final s = row as Student;
                           return InkWell(
                             borderRadius: BorderRadius.circular(14),
                             onTap: () => _edit(context, app, s),
@@ -453,6 +464,31 @@ class _StudentsScreenState extends State<StudentsScreen> {
   }
 }
 
+
+/// The heading a group's students sit under in a list that carries more than
+/// one group: the group's name, how many students, and nothing else.
+class GroupHeading extends StatelessWidget {
+  final GroupBucket bucket;
+  const GroupHeading({required this.bucket});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 2),
+      child: Row(children: [
+        Container(
+          width: 3,
+          height: 15,
+          decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(2)),
+        ),
+        const SizedBox(width: 8),
+        Text(bucket.label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+        const SizedBox(width: 6),
+        Text('${bucket.count}', style: numStyle(size: 12.5, color: AppColors.muted, weight: FontWeight.w700)),
+      ]),
+    );
+  }
+}
 
 /// The summary card that opens the whole roster, so the group cards never hide
 /// the module's total.

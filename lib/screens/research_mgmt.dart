@@ -91,16 +91,11 @@ String fmtDueShort(String d) {
   return '${d.substring(8, 10)}/${d.substring(5, 7)}/${d.substring(0, 4)}';
 }
 
-BoxDecoration softCard({double radius = 18}) => BoxDecoration(
+/// His chrome: white card, thin border, no shadow.
+BoxDecoration softCard({double radius = 14}) => BoxDecoration(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(radius),
-      boxShadow: [
-        BoxShadow(
-          color: const Color(0xFF0F172A).withValues(alpha: 0.05),
-          blurRadius: 14,
-          offset: const Offset(0, 4),
-        ),
-      ],
+      border: Border.all(color: AppColors.border),
     );
 
 Widget statusPill(ResStatus s) => Container(
@@ -333,7 +328,7 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
 
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: softCard(radius: 18),
+      decoration: softCard(),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Icon(Icons.map_outlined, size: 18, color: AppColors.primary),
@@ -705,7 +700,7 @@ class _ResearchRowState extends State<_ResearchRow> {
     final team = r.studentIds.map((id) => byId[id]?.fullName ?? '').where((n) => n.isNotEmpty).toList();
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      decoration: softCard(radius: 16),
+      decoration: softCard(),
       child: Column(children: [
         InkWell(
           borderRadius: BorderRadius.circular(16),

@@ -19,7 +19,10 @@ const int kQrSeconds = 30;
 /// start as absent, so only those who really scan end up present.
 class QrSessionScreen extends StatefulWidget {
   final Session session;
-  const QrSessionScreen({super.key, required this.session});
+
+  /// The students of this session's group. Empty means the whole roster.
+  final List<Student> students;
+  const QrSessionScreen({super.key, required this.session, this.students = const []});
   @override
   State<QrSessionScreen> createState() => _QrSessionScreenState();
 }
@@ -46,8 +49,10 @@ class _QrSessionScreenState extends State<QrSessionScreen> {
 
   Future<void> _start() async {
     final s = app.snap;
-    // Unmarked students start as absent for this session.
-    for (final st in s.students) {
+    // Unmarked students start as absent for this session. Only this
+    // session's group is touched: another group's class is not his.
+    final roster = widget.students.isEmpty ? s.students : widget.students;
+    for (final st in roster) {
       if (s.attendance[st.id]?[widget.session.id] == null) {
         await app.store.setAttendance(st.id, widget.session.id, AttStatus.absent);
       }

@@ -903,7 +903,7 @@ class _StudentHomeState extends State<StudentHome> {
   Widget _empty(IconData icon, String text, {String? action, VoidCallback? onAction}) => Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
-        decoration: softCard(radius: 18),
+        decoration: softCard(),
         child: Column(children: [
           Icon(icon, size: 40, color: AppColors.muted),
           const SizedBox(height: 10),
@@ -952,7 +952,7 @@ class _StudentHomeState extends State<StudentHome> {
     final busy = busyCode == m.entry.code;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      decoration: softCard(radius: 18),
+      decoration: softCard(),
       clipBehavior: Clip.antiAlias,
       child: IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1104,7 +1104,7 @@ class StudentResearchCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
-      decoration: softCard(radius: 18),
+      decoration: softCard(),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (info['notified'] == true || mark != null)
           Container(

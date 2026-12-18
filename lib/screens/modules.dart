@@ -299,7 +299,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
-      decoration: softCard(radius: 18).copyWith(border: Border.all(color: cur ? AppColors.primary : AppColors.border, width: cur ? 1.6 : 1)),
+      decoration: softCard().copyWith(border: Border.all(color: cur ? AppColors.primary : AppColors.border, width: cur ? 1.6 : 1)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(m.title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800))),

@@ -290,7 +290,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
-      decoration: softCard(radius: 16),
+      decoration: softCard(),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -314,7 +314,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
-      decoration: softCard(radius: 16),
+      decoration: softCard(),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(r.name.isEmpty ? 'طالب' : r.name, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
@@ -374,11 +374,6 @@ class _Note extends StatelessWidget {
   final String text;
   const _Note(this.text);
   @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
-        ),
-      );
+  Widget build(BuildContext context) => EmptyState(icon: Icons.inbox_outlined, text: text);
 }
 

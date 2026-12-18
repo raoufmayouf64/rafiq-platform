@@ -138,7 +138,7 @@ class ManagerQueueScreen extends StatelessWidget {
 
   Widget _tally(String value, String label, IconData icon, Color color) => Container(
         padding: const EdgeInsets.all(14),
-        decoration: softCard(radius: 16),
+        decoration: softCard(),
         child: Row(children: [
           Container(
             width: 40,
@@ -173,7 +173,7 @@ class ManagerQueueScreen extends StatelessWidget {
   Widget _empty(String text) => Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
-        decoration: softCard(radius: 16),
+        decoration: softCard(),
         child: Row(children: [
           Icon(Icons.check_circle_outline, size: 19, color: AppColors.good),
           const SizedBox(width: 8),
@@ -252,7 +252,7 @@ class ManagerQueueScreen extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(13),
-      decoration: softCard(radius: 16),
+      decoration: softCard(),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           _photo(context, c),
@@ -286,7 +286,7 @@ class ManagerQueueScreen extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(13),
-      decoration: softCard(radius: 16),
+      decoration: softCard(),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           _avatar(t.name),

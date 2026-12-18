@@ -85,7 +85,7 @@ class _SubmissionsScreenState extends State<SubmissionsScreen> {
         child: ListView(padding: const EdgeInsets.all(14), children: [
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: softCard(radius: 18),
+            decoration: softCard(),
             child: Material(
               type: MaterialType.transparency,
               child: Column(children: [

@@ -12,6 +12,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'qr_screens.dart';
+import 'students.dart' show GroupBucket, groupBuckets;
 
 Color _bg(AttStatus s) => switch (s) {
       AttStatus.present => AppColors.good.withValues(alpha: 0.12),
@@ -53,19 +54,26 @@ class AttendanceScreen extends StatefulWidget {
 }
 
 class _AttendanceScreenState extends State<AttendanceScreen> {
+  /// The group whose class is on screen. Its sessions and its students are
+  /// the only ones shown; null means the first group of the roster.
+  String? _group;
   String? _sel;
 
-  Future<void> _addSession(BuildContext context, AppState app) async {
+  Future<void> _addSession(BuildContext context, AppState app, GroupBucket? bucket) async {
     final d = await showDatePicker(
       context: context,
       initialDate: DateTime.now(),
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
     );
-    if (d != null) await app.addSession(d);
+    if (d == null) return;
+    // The session belongs to the group it was held for, so its roster is
+    // that group's students and never the whole module's.
+    final g = bucket == null || bucket.key.isEmpty ? '' : bucket.label;
+    await app.addSession(d, groups: g.isEmpty ? const [] : [g]);
   }
 
-  Future<void> _sessionMenu(BuildContext context, AppState app, Session s) async {
+  Future<void> _sessionMenu(BuildContext context, AppState app, Session s, List<Student> students) async {
     final choice = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -88,7 +96,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       ),
     );
     if (choice == 'all') {
-      await app.store.setAllPresent(s.id, app.students.map((e) => e.id).toList());
+      await app.store.setAllPresent(s.id, students.map((e) => e.id).toList());
     } else if (choice == 'del' && context.mounted) {
       if (await confirmDialog(context, 'حذف الحصة ${s.number} وسجل حضورها؟', ok: 'حذف', danger: true)) {
         await app.store.deleteSession(s.id);
@@ -161,10 +169,20 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final app = context.watch<AppState>();
     final s = app.snap;
     final drawer = widget.drawer;
-    final sessions = [...s.sessions]..sort((a, b) => a.number.compareTo(b.number));
-    final selected = sessions.isEmpty
-        ? null
-        : sessions.firstWhere((x) => x.id == _sel, orElse: () => sessions.last);
+    final buckets = groupBuckets(s.students);
+    GroupBucket? bucket;
+    for (final b in buckets) {
+      if (b.key == _group) bucket = b;
+    }
+    bucket ??= buckets.isEmpty ? null : buckets.first;
+    final all = [...s.sessions]..sort((a, b) => a.number.compareTo(b.number));
+    final sessions = bucket == null ? all : all.where((x) => x.inGroup(bucket!.key)).toList();
+    Session? selected;
+    for (final x in sessions) {
+      if (x.id == _sel) selected = x;
+    }
+    selected ??= sessions.isEmpty ? null : sessions.last;
+    final roster = bucket?.students ?? s.students;
     return Scaffold(
       drawer: drawer,
       appBar: AppBar(
@@ -183,7 +201,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           IconButton(
             tooltip: 'إضافة حصة',
             icon: const Icon(Icons.add),
-            onPressed: () => _addSession(context, app),
+            onPressed: () => _addSession(context, app, bucket),
           ),
         ],
       ),
@@ -191,26 +209,45 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           ? const LoadingList()
           : s.students.isEmpty
               ? const EmptyState(icon: Icons.fact_check_outlined, text: 'أضف الطلبة أولاً من تبويب «الطلبة».')
-              : s.sessions.isEmpty
-                  ? EmptyState(
-                      icon: Icons.event_outlined,
-                      text: 'لا توجد حصص بعد.',
-                      action: 'إضافة حصة',
-                      onAction: () => _addSession(context, app),
+              : Column(children: [
+                  _GroupBar(
+                    buckets: buckets,
+                    selected: bucket?.key ?? '',
+                    sessions: all,
+                    onSelect: (k) => setState(() {
+                      _group = k;
+                      _sel = null;
+                    }),
+                  ),
+                  if (selected == null)
+                    Expanded(
+                      child: EmptyState(
+                        icon: Icons.event_outlined,
+                        text: bucket == null
+                            ? 'لا توجد حصص بعد.'
+                            : 'لا توجد حصص لـ«${bucket.label}» بعد.',
+                        action: 'إضافة حصة',
+                        onAction: () => _addSession(context, app, bucket),
+                      ),
                     )
-                  : Column(children: [
-                      _DayStrip(
-                        sessions: sessions,
-                        selectedId: selected!.id,
-                        onSelect: (x) => setState(() => _sel = x.id),
-                      ),
-                      _SessionHeader(
-                        session: selected,
-                        app: app,
-                        onMenu: () => _sessionMenu(context, app, selected),
-                      ),
-                      Expanded(child: _StudentList(app: app, session: selected)),
-                    ]),
+                  else
+                    Expanded(
+                      child: Column(children: [
+                        _DayStrip(
+                          sessions: sessions,
+                          selectedId: selected.id,
+                          onSelect: (x) => setState(() => _sel = x.id),
+                        ),
+                        _SessionHeader(
+                          session: selected,
+                          app: app,
+                          students: roster,
+                          onMenu: () => _sessionMenu(context, app, selected!, roster),
+                        ),
+                        Expanded(child: _StudentList(app: app, session: selected, students: roster)),
+                      ]),
+                    ),
+                ]),
     );
   }
 }
@@ -254,6 +291,59 @@ class RegisterPreview extends StatelessWidget {
           child: const Text('تطبيق'),
         ),
       ],
+    );
+  }
+}
+
+/// The module's groups, one chip each, with how many students and sessions
+/// each one carries. A session belongs to a group, so this is the first
+/// choice on the screen, and everything under it is that group's alone.
+class _GroupBar extends StatelessWidget {
+  final List<GroupBucket> buckets;
+  final String selected;
+  final List<Session> sessions;
+  final ValueChanged<String> onSelect;
+  const _GroupBar({required this.buckets, required this.selected, required this.sessions, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 62,
+      child: ListView.separated(
+        key: const ValueKey('group-bar'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+        itemCount: buckets.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final b = buckets[i];
+          final on = b.key == selected;
+          final n = sessions.where((x) => x.inGroup(b.key)).length;
+          return InkWell(
+            key: ValueKey('grp-${b.key}'),
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => onSelect(b.key),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: on ? AppColors.primary : AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: on ? AppColors.primary : AppColors.border),
+              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(b.label,
+                    style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: on ? Colors.white : null)),
+                const SizedBox(height: 2),
+                Text('${b.count} طالباً · $n حصة',
+                    style: TextStyle(fontSize: 11, color: on ? Colors.white70 : AppColors.muted)),
+              ]),
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -341,14 +431,18 @@ class _DayStripState extends State<_DayStrip> {
 class _SessionHeader extends StatelessWidget {
   final Session session;
   final AppState app;
+
+  /// The session's group roster: its counts, «الكل حاضر» and the QR start
+  /// all work on these students only.
+  final List<Student> students;
   final VoidCallback onMenu;
-  const _SessionHeader({required this.session, required this.app, required this.onMenu});
+  const _SessionHeader({required this.session, required this.app, required this.students, required this.onMenu});
 
   @override
   Widget build(BuildContext context) {
     final s = app.snap;
     var p = 0, a = 0, e = 0;
-    for (final st in s.students) {
+    for (final st in students) {
       switch (Calc.statusOf(s, st.id, session.id)) {
         case AttStatus.absent:
           a++;
@@ -378,7 +472,8 @@ class _SessionHeader extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('الحصة ${session.number}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            Text(dp?.full ?? session.date, style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+            Text('${session.groupLabel} · ${dp?.full ?? session.date}',
+                style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
             const SizedBox(height: 6),
             Wrap(spacing: 6, children: [
               chip('حاضر', p, AppColors.good),
@@ -401,7 +496,7 @@ class _SessionHeader extends StatelessWidget {
           ),
           icon: const Icon(Icons.done_all, size: 20),
           label: const Text('تحديد الكل حاضر', style: TextStyle(fontWeight: FontWeight.w700)),
-          onPressed: () => app.store.setAllPresent(session.id, app.students.map((e) => e.id).toList()),
+          onPressed: () => app.store.setAllPresent(session.id, students.map((e) => e.id).toList()),
         ),
        ),
        const SizedBox(height: 8),
@@ -416,7 +511,7 @@ class _SessionHeader extends StatelessWidget {
             final ok = await confirmDialog(context,
                 'سيُحدَّد الطلبة غير المسجلين في هذه الحصة غائبين، ثم يتحول إلى حاضر كل من يمسح الرمز. تابع؟',
                 ok: 'ابدأ');
-            if (ok && context.mounted) pushApp(context, QrSessionScreen(session: session));
+            if (ok && context.mounted) pushApp(context, QrSessionScreen(session: session, students: students));
           },
         ),
        ),
@@ -428,7 +523,8 @@ class _SessionHeader extends StatelessWidget {
 class _StudentList extends StatelessWidget {
   final AppState app;
   final Session session;
-  const _StudentList({required this.app, required this.session});
+  final List<Student> students;
+  const _StudentList({required this.app, required this.session, required this.students});
 
   Future<void> _pick(BuildContext context, Student st, AttStatus cur) async {
     final r = await showModalBottomSheet<AttStatus>(
@@ -478,10 +574,10 @@ class _StudentList extends StatelessWidget {
     final s = app.snap;
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 26),
-      itemCount: s.students.length,
+      itemCount: students.length,
       separatorBuilder: (_, _) => const SizedBox(height: 9),
       itemBuilder: (_, i) {
-        final st = s.students[i];
+        final st = students[i];
         final cur = Calc.statusOf(s, st.id, session.id);
         final abs = Calc.count(s, st.id, AttStatus.absent);
         return Container(
