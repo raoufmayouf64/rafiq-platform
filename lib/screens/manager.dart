@@ -491,7 +491,7 @@ class _ManagerScreenState extends State<ManagerScreen> {
           CardQueueItem(
             uid: v.uid,
             name: v.name,
-            regNo: v.uid,
+            regNo: v.regNo,
             specialty: v.specialty,
             year: v.year,
             group: v.group,
