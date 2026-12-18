@@ -27,7 +27,7 @@ class Panel extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -35,16 +35,21 @@ class Panel extends StatelessWidget {
         children: [
           if (title != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 8, 0),
+              padding: EdgeInsets.fromLTRB(16, 14, trailing == null ? 16 : 8, 0),
               child: Row(children: [
                 Expanded(
                   child: Text(title!,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                      style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
                 ),
                 ?trailing,
               ]),
             ),
-          Padding(padding: padding, child: child),
+          Padding(
+            padding: title == null
+                ? const EdgeInsets.fromLTRB(16, 14, 16, 16)
+                : EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: child,
+          ),
         ],
       ),
     );

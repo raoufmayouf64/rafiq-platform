@@ -219,7 +219,9 @@ void main() {
     await pumpShell(t, app, 1);
     // Twelve seeded students in two groups, plus one with no group.
     expect(find.text('13'), findsOneWidget);
-    expect(find.text('6 طالباً'), findsNWidgets(2));
+    // two group cards of 6, plus the unassigned card of 1
+    expect(find.text('طالباً'), findsNWidgets(3));
+    expect(find.text('6'), findsNWidgets(2));
     expect(find.text('بلا فوج'), findsOneWidget);
     await shot(t, '03b_students_groups_ungrouped');
     await t.tap(find.text('بلا فوج'));
@@ -371,7 +373,10 @@ void main() {
   testWidgets('grades list and editor rejects out-of-range', (t) async {
     final app = (await t.runAsync(seeded))!;
     await pumpShell(t, app, 3);
-    expect(find.text('قيد الرصد'), findsOneWidget); // student 5 has no grades
+    // student 5 has no grades; his card sits below the fold now
+    await t.scrollUntilVisible(find.text('قيد الرصد'), 220,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('قيد الرصد'), findsOneWidget);
     await shot(t, '05_grades');
     await t.tap(find.text('قادري إيمان'));
     await t.pumpAndSettle();
@@ -413,7 +418,11 @@ void main() {
     await pumpShell(t, app, 3);
     // 4 + 3.5 + 3 + 1.5 + 2 = 14.00
     expect(find.text('14.00'), findsOneWidget);
-    expect(find.text('4.00 · 3.50 · 3.00 · 1.50 · 2.00'), findsOneWidget);
+    expect(find.text('4.00'), findsOneWidget);
+    expect(find.text('3.50'), findsOneWidget);
+    expect(find.text('3.00'), findsOneWidget);
+    expect(find.text('1.50'), findsOneWidget);
+    expect(find.text('2.00'), findsOneWidget);
     await shot(t, '05b_weighted_average');
     await t.tap(find.text('بوقرة ياسين'));
     await t.pumpAndSettle();
