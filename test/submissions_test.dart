@@ -23,6 +23,16 @@ Widget host(Widget child) => RepaintBoundary(
       home: child,
     ));
 
+/// Waits until the store has delivered its first snapshot, instead of sleeping
+/// a fixed 20 ms and hoping the runner was fast enough.
+Future<void> waitLoaded(WidgetTester t, AppState app) async {
+  await t.runAsync(() async {
+    for (var i = 0; i < 400 && app.loading; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+  });
+}
+
 Future<void> shot(WidgetTester t, String n) async {
   final dir = Platform.environment['SHOTS'];
   if (dir == null) return;
@@ -30,7 +40,9 @@ Future<void> shot(WidgetTester t, String n) async {
     final b = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
     final img = await b.toImage(pixelRatio: 2);
     final d = await img.toByteData(format: ui.ImageByteFormat.png);
-    File('$dir/$n.png').writeAsBytesSync(d!.buffer.asUint8List());
+    File('$dir/$n.png')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(d!.buffer.asUint8List());
   });
 }
 
@@ -97,12 +109,12 @@ void main() {
     store.submissionsByReg['2024001'] = sub;
     store.submissionsByReg['2024002'] = Submission(name: 'sara.pdf', bytes: 900000, at: DateTime(2026, 12, 6));
     final app = AppState(store);
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await waitLoaded(t, app);
     final opened = <String>[];
     await t.pumpWidget(host(ChangeNotifierProvider.value(
         value: app, child: SubmissionsScreen(opener: (c, r) async => opened.add('$c/$r')))));
     await t.pump();
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await waitLoaded(t, app);
     await t.pump();
     expect(find.text('سلّموا (2)'), findsOneWidget);
     expect(find.text('لم يسلّموا (1)'), findsOneWidget);
