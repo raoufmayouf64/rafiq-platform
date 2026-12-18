@@ -321,14 +321,15 @@ class _GroupBar extends StatelessWidget {
           final n = sessions.where((x) => x.inGroup(b.key)).length;
           return InkWell(
             key: ValueKey('grp-${b.key}'),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(999),
             onTap: () => onSelect(b.key),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
                 color: on ? AppColors.primary : AppColors.surface,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(999),
                 border: Border.all(color: on ? AppColors.primary : AppColors.border),
+                boxShadow: on ? AppColors.actionShadow : null,
               ),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(b.label,
@@ -410,8 +411,8 @@ class _DayStripState extends State<_DayStrip> {
               width: 70,
               decoration: BoxDecoration(
                 color: on ? AppColors.primary : AppColors.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: on ? AppColors.primary : AppColors.border),
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: on ? AppColors.actionShadow : AppColors.cardShadow,
               ),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Text(dp?.weekday ?? 'حصة', style: TextStyle(fontSize: 11, color: on ? Colors.white70 : AppColors.muted)),
@@ -491,11 +492,13 @@ class _SessionHeader extends StatelessWidget {
           key: const ValueKey('mark-all'),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.good,
-            side: BorderSide(color: AppColors.good),
-            minimumSize: const Size.fromHeight(42),
+            backgroundColor: AppColors.good.withValues(alpha: 0.10),
+            side: BorderSide.none,
+            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
+            minimumSize: const Size.fromHeight(46),
           ),
           icon: const Icon(Icons.done_all, size: 20),
-          label: const Text('تحديد الكل حاضر', style: TextStyle(fontWeight: FontWeight.w700)),
+          label: const Text('تحديد الكل حاضر', style: TextStyle(fontWeight: FontWeight.w800)),
           onPressed: () => app.store.setAllPresent(session.id, students.map((e) => e.id).toList()),
         ),
        ),
