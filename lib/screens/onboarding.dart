@@ -5,7 +5,7 @@ const _dark = Color(0xFF06639E), _mid = Color(0xFF0A7BA6), _teal = Color(0xFF1AB
 
 Widget _card({required Widget child, double r = 22, EdgeInsets? pad}) => Container(
       padding: pad ?? const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(r), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 30, offset: const Offset(0, 14))]),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(r), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 26, offset: const Offset(0, 12))]),
       child: child,
     );
 

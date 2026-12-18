@@ -540,10 +540,13 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       ),
       const SizedBox(height: 14),
       if (r['joined'] == true)
-        Panel(
-          title: 'انضممت برمز المقياس',
-          child: Text('أنت داخل المقياس. نقاطك وحضورك يظهران هنا بعد أن يضيفك الأستاذ إلى قائمته.',
-              style: TextStyle(color: AppColors.muted, fontSize: 13)),
+        DsCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const DsHead(icon: Icons.check_circle_outline, title: 'انضممت برمز المقياس'),
+            const SizedBox(height: 12),
+            DsInfoRow('أنت داخل المقياس. نقاطك وحضورك يظهران هنا بعد أن يضيفك الأستاذ إلى قائمته.',
+                icon: Icons.schedule),
+          ]),
         ),
       if (r['prof'] is Map && ('${(r['prof'] as Map)['name'] ?? ''}'.isNotEmpty || '${(r['prof'] as Map)['bio'] ?? ''}'.isNotEmpty || '${(r['prof'] as Map)['title'] ?? ''}'.isNotEmpty))
         DsCard(
@@ -588,23 +591,37 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
           onPick: widget.code == null ? null : _pick,
         ),
       if (((r['researchInfo'] as Map?)?['rubric'] as List?) != null)
-        Panel(
-          title: 'معايير تقييم بحثك',
-          child: Column(children: [
-            for (final c in ((r['researchInfo'] as Map)['rubric'] as List))
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
+        DsCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            DsHead(
+              icon: Icons.rule_outlined,
+              title: 'معايير تقييم بحثك',
+              pill: '${((r['researchInfo'] as Map)['rubric'] as List).length}',
+            ),
+            const SizedBox(height: 10),
+            for (var i = 0; i < ((r['researchInfo'] as Map)['rubric'] as List).length; i++)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                decoration: i == 0
+                    ? null
+                    : BoxDecoration(border: Border(top: BorderSide(color: Ds.line, width: 1))),
                 child: Row(children: [
-                  Expanded(child: Text('${(c as Map)['t'] ?? ''}')),
-                  Text('${Calc.fmt((c['s'] as num?)?.toDouble())} / 1', style: numStyle(size: 15, weight: FontWeight.w700)),
+                  Expanded(
+                      child: Text('${(((r['researchInfo'] as Map)['rubric'] as List)[i] as Map)['t'] ?? ''}',
+                          style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 13.5, color: Ds.body))),
+                  Text(
+                      '${Calc.fmt(((((r['researchInfo'] as Map)['rubric'] as List)[i] as Map)['s'] as num?)?.toDouble())} / 1',
+                      style: TextStyle(
+                          fontFamily: Ds.fontFamily, fontSize: 14.5, fontWeight: FontWeight.w800, color: Ds.ink)),
                 ]),
               ),
           ]),
         ),
       if (widget.code != null && widget.regNo != null)
-        Panel(
-          title: 'التواصل والحضور',
+        DsCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const DsHead(icon: Icons.forum_outlined, title: 'التواصل والحضور'),
+            const SizedBox(height: 14),
             OutlinedButton.icon(
               key: const ValueKey('ask-teacher'),
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
@@ -1025,106 +1042,99 @@ class _StudentHomeState extends State<StudentHome> {
       CardState.none => ('مازال ما تسجلتيش عند الأستاذ', AppColors.muted, Icons.lock_outline_rounded),
     };
     final busy = busyCode == m.entry.code;
+    Widget pill() => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.11), borderRadius: const BorderRadius.all(Ds.rPill)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(label,
+                  style: TextStyle(
+                      fontFamily: Ds.fontFamily, color: color, fontWeight: FontWeight.w800, fontSize: 11.5)),
+            ),
+          ]),
+        );
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      decoration: softCard(),
-      clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // The state mark, inset so it never pokes past the card's rounded
-          // corner.
-          Container(
-            width: 5,
-            margin: const EdgeInsets.symmetric(vertical: 14),
-            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(99)),
-          ),
+      decoration: BoxDecoration(
+        color: Ds.card,
+        borderRadius: const BorderRadius.all(Ds.rCard),
+        boxShadow: Ds.cardShadow,
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          DsIconTile(Icons.menu_book_rounded, tint: color == AppColors.muted ? Ds.muted : color, size: 42),
+          const SizedBox(width: 12),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(11)),
-                    child: Icon(Icons.menu_book_rounded, color: AppColors.primary, size: 21),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(m.entry.module, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
-                  ),
-                ]),
-                if (m.state == CardState.approved && m.prof.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Row(children: [
-                    Icon(Icons.person_outline_rounded, size: 15, color: AppColors.muted),
-                    const SizedBox(width: 5),
-                    Expanded(child: Text(m.prof, key: ValueKey('prof-line-${m.entry.code}'), style: TextStyle(color: AppColors.muted, fontSize: 13))),
-                  ]),
-                ],
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(icon, size: 15, color: color),
-                    const SizedBox(width: 6),
-                    Flexible(child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12.5))),
-                  ]),
-                ),
-                if (m.state == CardState.approved && m.research.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Builder(builder: (_) {
-                    final seen = _seen.contains('${m.entry.code}|${m.research}');
-                    final c = seen ? AppColors.muted : AppColors.primary;
-                    return Container(
-                      key: ValueKey('research-badge-${m.entry.code}'),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                      decoration: BoxDecoration(color: c.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-                      child: Row(children: [
-                        Icon(Icons.notifications_active_outlined, size: 16, color: c),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            seen ? 'بحثك: ${m.research}' : 'عنوان بحثك وصل: ${m.research}',
-                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: c),
-                          ),
-                        ),
-                      ]),
-                    );
-                  }),
-                ],
-                if (m.state == CardState.pending)
-                  Padding(
-                    padding: EdgeInsets.only(top: 10),
-                    child: Text('طلبك في انتظار موافقة الأستاذ.',
-                        style: TextStyle(color: AppColors.muted, fontSize: 13)),
-                  ),
-                if (m.state == CardState.rejected)
-                  Padding(
-                    padding: EdgeInsets.only(top: 10),
-                    child: Text(
-                      m.reason.isEmpty ? 'رُفض طلبك. يمكنك إرساله مرة أخرى.' : 'رُفض طلبك: ${m.reason}',
-                      style: TextStyle(color: AppColors.bad, fontSize: 13),
-                    ),
-                  ),
-                if (m.state != CardState.pending) ...[
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                      icon: Icon(m.state == CardState.approved ? Icons.insights_rounded : Icons.person_add_alt_1_rounded, size: 17),
-              onPressed: busy ? null : () => m.state == CardState.approved ? _openModule(m) : _sendRequest(m),
-              label: Text(m.state == CardState.approved ? 'عرض المقياس' : 'طلب الانضمام'),
-                    ),
-                  ),
-                ],
-              ]),
-            ),
+            child: Text(m.entry.module,
+                style: TextStyle(
+                    fontFamily: Ds.fontFamily, fontSize: 14.5, fontWeight: FontWeight.w800, color: Ds.ink)),
           ),
         ]),
-      ),
+        const SizedBox(height: 12),
+        Row(children: [Flexible(child: pill())]),
+        if (m.state == CardState.approved && m.prof.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Icon(Icons.person_outline_rounded, size: 15, color: Ds.muted),
+            const SizedBox(width: 5),
+            Expanded(
+                child: Text(m.prof,
+                    key: ValueKey('prof-line-${m.entry.code}'),
+                    style: TextStyle(fontFamily: Ds.fontFamily, color: Ds.muted, fontSize: 13))),
+          ]),
+        ],
+        if (m.state == CardState.approved && m.research.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Builder(builder: (_) {
+            final seen = _seen.contains('${m.entry.code}|${m.research}');
+            final c = seen ? AppColors.muted : AppColors.primary;
+            return Container(
+              key: ValueKey('research-badge-${m.entry.code}'),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              decoration: BoxDecoration(color: c.withValues(alpha: 0.09), borderRadius: const BorderRadius.all(Ds.rField)),
+              child: Row(children: [
+                Icon(Icons.notifications_active_outlined, size: 16, color: c),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    seen ? 'بحثك: ${m.research}' : 'عنوان بحثك وصل: ${m.research}',
+                    style: TextStyle(fontFamily: Ds.fontFamily, fontWeight: FontWeight.w700, fontSize: 12.5, color: c),
+                  ),
+                ),
+              ]),
+            );
+          }),
+        ],
+        if (m.state == CardState.pending)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text('طلبك في انتظار موافقة الأستاذ.',
+                style: TextStyle(fontFamily: Ds.fontFamily, color: Ds.muted, fontSize: 13)),
+          ),
+        if (m.state == CardState.rejected)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              m.reason.isEmpty ? 'رُفض طلبك. يمكنك إرساله مرة أخرى.' : 'رُفض طلبك: ${m.reason}',
+              style: TextStyle(fontFamily: Ds.fontFamily, color: AppColors.bad, fontSize: 13),
+            ),
+          ),
+        if (m.state != CardState.pending) ...[
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+              icon: Icon(m.state == CardState.approved ? Icons.insights_rounded : Icons.person_add_alt_1_rounded, size: 18),
+              onPressed: busy ? null : () => m.state == CardState.approved ? _openModule(m) : _sendRequest(m),
+              label: Text(m.state == CardState.approved ? 'عرض المقياس' : 'طلب الانضمام'),
+            ),
+          ),
+        ],
+      ]),
     );
   }
 }
