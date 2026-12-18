@@ -66,28 +66,35 @@ class Kpi extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        color: Ds.card,
+        borderRadius: const BorderRadius.all(Ds.rCard),
+        boxShadow: Ds.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Row(children: [
-            Icon(icon, size: 18, color: AppColors.primary),
-            const SizedBox(width: 6),
+            Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: Ds.teal.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, size: 17, color: Ds.teal),
+            ),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(label,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  style: TextStyle(
+                      fontFamily: Ds.fontFamily, fontSize: 12, height: 1.35, color: Ds.muted)),
             ),
           ]),
-          const SizedBox(height: 6),
-          Text(value, style: numStyle(size: 24, weight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          Text(value, style: Ds.stat),
         ],
       ),
     );

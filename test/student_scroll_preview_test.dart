@@ -23,7 +23,11 @@ void main() {
     final app = (await t.runAsync(seeded))!;
     await t.runAsync(() async {
       final s = app.snap;
-      await app.store.saveCourse(s.course.copyWith(researches: [
+      await app.store.saveCourse(s.course.copyWith(
+          profName: 'د. عبد الرزاق غزال',
+          profTitle: 'أستاذ محاضر - قسم علوم التربية',
+          profBio: 'أستاذ المنهجية ومناهج البحث، مهتم بتقويم الأعمال الموجهة وتكوين الطلبة على الكتابة الأكاديمية.',
+          researches: [
         Research(
             id: 'r1',
             title: 'المنهج التجريبي في التعليم',
@@ -37,15 +41,28 @@ void main() {
     });
     final snap = app.snap;
     final rec = portalRecord(snap, snap.students[0]);
-    final src = _S()..d = PortalData(course: 'مدخل الى علم المكتبات', announcements: const [], record: rec);
+    final src = _S()..d = PortalData(course: 'مدخل الى علم المكتبات', announcements: const [
+      Announcement('تأجيل حصة الأحد إلى الاثنين على الساعة 10:00.', '2026-12-16'),
+      Announcement('آخر أجل لإيداع البحث: الخميس 20 ديسمبر قبل منتصف الليل.', '2026-12-12'),
+      Announcement('الامتحان الأول يوم 5 جانفي في القاعة 7.', '2026-12-02'),
+    ], record: rec);
     await t.pumpWidget(host(StudentPortalScreen(source: src, regNo: snap.students[0].regNo, code: 'c1')));
     await t.pump(const Duration(milliseconds: 600));
     await t.pump(const Duration(milliseconds: 600));
     await t.drag(find.byType(Scrollable).first, const Offset(0, -560));
     await t.pump(const Duration(milliseconds: 400));
     await shot(t, 's2_portal_points');
-    await t.drag(find.byType(Scrollable).first, const Offset(0, -560));
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 430));
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, 's4_portal_prof');
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -820));
     await t.pump(const Duration(milliseconds: 400));
     await shot(t, 's3_portal_research');
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -620));
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, 's5_portal_points_sessions');
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -620));
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, 's6_portal_announcements');
   });
 }

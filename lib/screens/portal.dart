@@ -18,6 +18,7 @@ import 'discussion_screens.dart';
 import 'more.dart' show StudentSettingsScreen;
 import 'qr_screens.dart';
 import '../widgets.dart';
+import '../design_system.dart';
 import 'research_mgmt.dart' show softCard, kBrandGradient;
 
 enum CardState { none, pending, approved, rejected, joined }
@@ -505,13 +506,17 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
     final keys = sessions.keys.toList()..sort((a, b) => int.parse(a).compareTo(int.parse(b)));
     // Each criterion shows its own scale, so «1.00» reads as 1 out of 6 and
     // not as a bare number.
-    Widget gradeRow(String k, double? v, double max) => Container(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.border.withValues(alpha: 0.7))),
-          ),
+    Widget gradeRow(String k, double? v, double max, {bool last = false}) => Container(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: last
+              ? null
+              : BoxDecoration(
+                  border: Border(bottom: BorderSide(color: Ds.line, width: 1)),
+                ),
           child: Row(children: [
-            Expanded(child: Text(k, style: TextStyle(fontSize: 13.5, color: AppColors.text))),
+            Expanded(
+                child: Text(k,
+                    style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 13.5, color: Ds.body))),
             // One text, so the reading order is unambiguous in Arabic:
             // «1.00 من 6.00».
             Text('${Calc.fmt(v)} من ${Calc.fmt(max)}',
@@ -541,16 +546,28 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
               style: TextStyle(color: AppColors.muted, fontSize: 13)),
         ),
       if (r['prof'] is Map && ('${(r['prof'] as Map)['name'] ?? ''}'.isNotEmpty || '${(r['prof'] as Map)['bio'] ?? ''}'.isNotEmpty || '${(r['prof'] as Map)['title'] ?? ''}'.isNotEmpty))
-        Panel(
-          title: 'عن الأستاذ',
+        DsCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if ('${(r['prof'] as Map)['name'] ?? ''}'.isNotEmpty)
-              Text('${(r['prof'] as Map)['name']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-            if ('${(r['prof'] as Map)['title'] ?? ''}'.isNotEmpty)
-              Text('${(r['prof'] as Map)['title']}', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+            DsHead(
+              icon: Icons.person_outline,
+              title: 'عن الأستاذ',
+              subtitle: '${(r['prof'] as Map)['title'] ?? ''}'.isEmpty ? null : '${(r['prof'] as Map)['title']}',
+            ),
+            if ('${(r['prof'] as Map)['name'] ?? ''}'.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text('${(r['prof'] as Map)['name']}',
+                  style: TextStyle(
+                      fontFamily: Ds.fontFamily, fontSize: 15, fontWeight: FontWeight.w800, color: Ds.ink)),
+            ],
             if ('${(r['prof'] as Map)['bio'] ?? ''}'.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text('${(r['prof'] as Map)['bio']}'),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(color: Ds.soft, borderRadius: const BorderRadius.all(Ds.rField)),
+                child: Text('${(r['prof'] as Map)['bio']}',
+                    style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 13, color: Ds.body, height: 1.55)),
+              ),
             ],
           ]),
         ),
@@ -633,48 +650,83 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
             ),
           ]),
         ),
-      Panel(
-        title: 'النقاط',
-        child: Column(children: [
+      DsCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const DsHead(icon: Icons.grade_outlined, title: 'النقاط', subtitle: 'نقاط الأعمال الموجهة من 20'),
+          const SizedBox(height: 12),
           gradeRow('البحوث', n('research'), 6),
           gradeRow('الامتحان 1', n('exam1'), 5),
           gradeRow('الامتحان 2', n('exam2'), 5),
           gradeRow('المشاركة', n('participation'), 2),
-          gradeRow('الحضور', n('attendancePoints'), 2),
+          gradeRow('الحضور', n('attendancePoints'), 2, last: true),
         ]),
       ),
-      Panel(
-        title: 'حصصك',
-        child: Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final k in keys)
-            Builder(builder: (_) {
-              final st = AttStatusX.parse(sessions[k] as String?);
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: statusColor(st.label).withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text('ح$k ${st.label}',
-                    style: TextStyle(color: statusColor(st.label), fontSize: 13)),
-              );
-            }),
+      DsCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          DsHead(
+            icon: Icons.event_available_outlined,
+            title: 'حصصك',
+            pill: keys.isEmpty ? null : '${keys.length}',
+          ),
+          const SizedBox(height: 14),
+          keys.isEmpty
+              ? Text('لا حصص بعد', style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 13, color: Ds.muted))
+              : Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final k in keys)
+                    Builder(builder: (_) {
+                      final st = AttStatusX.parse(sessions[k] as String?);
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: statusColor(st.label).withValues(alpha: 0.10),
+                          borderRadius: const BorderRadius.all(Ds.rPill),
+                        ),
+                        child: Text('ح$k ${st.label}',
+                            style: TextStyle(
+                                fontFamily: Ds.fontFamily,
+                                fontWeight: FontWeight.w700,
+                                color: statusColor(st.label),
+                                fontSize: 12.5)),
+                      );
+                    }),
+                ]),
         ]),
       ),
-      Panel(
-        title: 'الإعلانات',
-        child: d.announcements.isEmpty
-            ? Text('لا توجد إعلانات', style: TextStyle(color: AppColors.muted))
-            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                for (final a in d.announcements.take(5))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(a.text),
-                      Text(a.date, style: numStyle(size: 12, color: AppColors.muted)),
-                    ]),
-                  ),
+      DsCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          DsHead(
+            icon: Icons.campaign_outlined,
+            title: 'الإعلانات',
+            pill: d.announcements.isEmpty ? null : '${d.announcements.length}',
+          ),
+          const SizedBox(height: 10),
+          if (d.announcements.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(children: [
+                Icon(Icons.notifications_none, size: 18, color: Ds.muted),
+                const SizedBox(width: 8),
+                Text('لا توجد إعلانات',
+                    style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 13, color: Ds.muted)),
               ]),
+            )
+          else
+            for (var i = 0; i < d.announcements.take(5).length; i++)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                decoration: i == 0
+                    ? null
+                    : BoxDecoration(border: Border(top: BorderSide(color: Ds.line, width: 1))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(d.announcements[i].text,
+                      style: TextStyle(
+                          fontFamily: Ds.fontFamily, fontSize: 13.5, color: Ds.ink, height: 1.5)),
+                  const SizedBox(height: 5),
+                  Text(d.announcements[i].date,
+                      style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 11.5, color: Ds.muted)),
+                ]),
+              ),
+        ]),
       ),
       if (widget.preview == null)
         if (widget.code == null)
@@ -1094,7 +1146,7 @@ class StudentResearchCard extends StatelessWidget {
 
   Widget _chip(String t, Color c) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: const BorderRadius.all(Ds.rPill)),
         child: Text(t, style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w700)),
       );
 
@@ -1195,7 +1247,7 @@ class StudentResearchCard extends StatelessWidget {
         Container(
           height: 112,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: Ds.soft, borderRadius: const BorderRadius.all(Ds.rButton)),
           child: uploading
               ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4)),
@@ -1232,7 +1284,7 @@ class StudentResearchCard extends StatelessWidget {
           if (ownerName.isNotEmpty)
             Container(
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: Ds.soft, borderRadius: const BorderRadius.all(Ds.rField)),
               child: Row(children: [
                 Icon(Icons.groups_outlined, size: 16, color: AppColors.muted),
                 const SizedBox(width: 6),
@@ -1251,7 +1303,7 @@ class StudentResearchCard extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.primary,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Ds.rButton)),
             ),
           ),
         ],

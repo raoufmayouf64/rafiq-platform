@@ -12,6 +12,7 @@ import '../excel_io.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../design_system.dart';
 import 'research_mgmt.dart' show publishProfileToAll;
 import '../assignments.dart';
 import '../auth_service.dart' show loadPlatformLists;
@@ -26,93 +27,113 @@ class CourseScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final c = app.course;
-    Widget row(String k, String v) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(children: [
-            SizedBox(width: 110, child: Text(k, style: TextStyle(color: AppColors.muted))),
-            Expanded(child: Text(v.isEmpty ? '—' : v, style: numStyle(size: 14))),
+    Widget row(String k, String v) => Container(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: Ds.line, width: 1)),
+          ),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(
+              width: 108,
+              child: Text(k, style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 13, color: Ds.muted)),
+            ),
+            Expanded(
+              child: Text(v.isEmpty ? '—' : v,
+                  style: TextStyle(
+                      fontFamily: Ds.fontFamily,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Ds.ink,
+                      height: 1.4)),
+            ),
           ]),
         );
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('التعريف بالمقياس'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: () => pushApp(context, const CourseEditor()),
-          ),
-        ],
-      ),
-      body: ListView(padding: const EdgeInsets.all(14), children: [
-        Panel(
-          title: 'البطاقة الفنية',
-          child: Column(children: [
-            row('المقياس', c.name),
-            row('المستوى (السنة)', c.level),
-            if (c.level.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 2, bottom: 4),
-                child: Text('سنة المقياس «${c.level}»: لا يرى المقياس إلا طالب سنته وتخصصه مطابقان لها.',
-                    style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+
+    Widget numbered(List<String> items, String empty, IconData icon) {
+      if (items.isEmpty) {
+        return Row(children: [
+          Icon(icon, size: 18, color: Ds.muted),
+          const SizedBox(width: 8),
+          Text(empty, style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 13, color: Ds.muted)),
+        ]);
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var i = 0; i < items.length; i++)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 22,
+                height: 22,
+                margin: const EdgeInsets.only(top: 1, left: 9),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: Ds.pale, borderRadius: BorderRadius.circular(8)),
+                child: Text('${i + 1}',
+                    style: TextStyle(
+                        fontFamily: Ds.fontFamily, fontSize: 11, fontWeight: FontWeight.w800, color: Ds.teal)),
               ),
+              Expanded(
+                child: Text(items[i],
+                    style: TextStyle(
+                        fontFamily: Ds.fontFamily, fontSize: 13.5, color: Ds.body, height: 1.5)),
+              ),
+            ]),
+          ),
+      ]);
+    }
+
+    return DsPage(
+      title: 'التعريف بالمقياس',
+      action: IconButton(
+        icon: const Icon(Icons.edit_outlined),
+        onPressed: () => pushApp(context, const CourseEditor()),
+      ),
+      child: Column(children: [
+        DsCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            DsHead(
+              icon: Icons.badge_outlined,
+              title: 'البطاقة الفنية',
+              subtitle: c.name.isEmpty ? 'لم يُضف اسم المقياس' : c.name,
+            ),
+            const SizedBox(height: 6),
+            row('المستوى (السنة)', c.level),
             row('التخصص', c.specialty),
             row('السداسي', c.semester),
             row('الوحدة', c.unit),
             row('الحجم الساعي', c.hours),
             row('المعامل', c.coef),
             row('الرصيد', c.credit),
+            if (c.level.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              DsInfoRow('سنة المقياس «${c.level}»: لا يرى المقياس إلا طالب سنته وتخصصه مطابقان لها.',
+                  icon: Icons.visibility_outlined),
+            ],
           ]),
         ),
-        Panel(
-          title: 'الأهداف',
-          child: c.objectives.isEmpty
-              ? Text('لم تُضف أهداف بعد', style: TextStyle(color: AppColors.muted))
-              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  for (final o in c.objectives)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Container(
-                          width: 18,
-                          height: 18,
-                          margin: const EdgeInsets.only(top: 2, left: 8),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: AppColors.good.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Icon(Icons.check, size: 12, color: AppColors.good),
-                        ),
-                        Expanded(child: Text(o, style: const TextStyle(height: 1.45))),
-                      ]),
-                    ),
-                ]),
+        const SizedBox(height: 14),
+        DsCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            DsHead(
+              icon: Icons.flag_outlined,
+              title: 'الأهداف',
+              pill: c.objectives.isEmpty ? null : '${c.objectives.length}',
+            ),
+            const SizedBox(height: 14),
+            numbered(c.objectives, 'لم تُضف أهداف بعد', Icons.flag_outlined),
+          ]),
         ),
-        Panel(
-          title: 'المحاور الدراسية',
-          child: c.axes.isEmpty
-              ? Text('لم تُضف محاور بعد', style: TextStyle(color: AppColors.muted))
-              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  for (var i = 0; i < c.axes.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Container(
-                          width: 18,
-                          height: 18,
-                          margin: const EdgeInsets.only(top: 2, left: 8),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text('${i + 1}',
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: AppColors.primary)),
-                        ),
-                        Expanded(child: Text(c.axes[i], style: const TextStyle(height: 1.45))),
-                      ]),
-                    ),
-                ]),
+        const SizedBox(height: 14),
+        DsCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            DsHead(
+              icon: Icons.view_list_outlined,
+              title: 'المحاور الدراسية',
+              pill: c.axes.isEmpty ? null : '${c.axes.length}',
+            ),
+            const SizedBox(height: 14),
+            numbered(c.axes, 'لم تُضف محاور بعد', Icons.view_list_outlined),
+          ]),
         ),
       ]),
     );
@@ -169,12 +190,20 @@ class _CourseEditorState extends State<CourseEditor> {
       'coef': 'المعامل',
       'credit': 'الرصيد',
     };
-    return Scaffold(
-      appBar: AppBar(title: const Text('تعديل المقياس')),
-      body: ListView(padding: const EdgeInsets.all(14), children: [
-        Panel(
-          title: 'تعريف بالأستاذ',
-          child: Column(children: [
+    Widget field(String key, String label, {int lines = 1, Key? vkey, String? helper}) => TextField(
+          key: vkey,
+          controller: key.isEmpty ? null : c[key],
+          maxLines: lines,
+          decoration: InputDecoration(labelText: label, helperText: helper),
+        );
+
+    return DsPage(
+      title: 'تعديل المقياس',
+      child: Column(children: [
+        DsCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const DsHead(icon: Icons.person_outline, title: 'تعريف بالأستاذ', subtitle: 'يظهر للطلبة في التطبيق'),
+            const SizedBox(height: 14),
             TextField(
               key: const ValueKey('prof-name'),
               controller: profName,
@@ -196,44 +225,67 @@ class _CourseEditorState extends State<CourseEditor> {
           ]),
         ),
         const SizedBox(height: 14),
-        for (final e in labels.entries) ...[
-          if (e.key == 'level')
-            // Free text, prefilled with what is stored, because the student's
-            // own year has to match it letter for letter.
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              TextField(
-                key: const ValueKey('level-field'),
-                controller: c['level'],
-                decoration: const InputDecoration(
-                  labelText: 'المستوى (السنة)',
-                  helperText: 'سنة الطالب في حسابه يجب أن تطابق هذا الحرف (مثال: ماستر 1).',
-                ),
-              ),
-              Wrap(spacing: 8, children: [
-                for (final y in kYears)
-                  ActionChip(
-                    label: Text(y),
-                    onPressed: () => setState(() => c['level']!.text = y),
+        DsCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const DsHead(icon: Icons.badge_outlined, title: 'البطاقة الفنية'),
+            const SizedBox(height: 14),
+            for (final e in labels.entries) ...[
+              if (e.key == 'level')
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  TextField(
+                    key: const ValueKey('level-field'),
+                    controller: c['level'],
+                    decoration: const InputDecoration(
+                      labelText: 'المستوى (السنة)',
+                      helperText: 'سنة الطالب في حسابه يجب أن تطابق هذا الحرف (مثال: ماستر 1).',
+                      helperMaxLines: 2,
+                    ),
                   ),
-              ]),
-            ])
-          else
-            TextField(controller: c[e.key], decoration: InputDecoration(labelText: e.value)),
-          const SizedBox(height: 10),
-        ],
-        TextField(
-          controller: objectives,
-          maxLines: 5,
-          decoration: const InputDecoration(labelText: 'الأهداف (هدف في كل سطر)'),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final y in kYears)
+                      ActionChip(
+                        label: Text(y,
+                            style: TextStyle(
+                                fontFamily: Ds.fontFamily,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: c['level']!.text == y ? Ds.teal : Ds.body)),
+                        backgroundColor: c['level']!.text == y ? Ds.pale : Ds.card,
+                        side: BorderSide(color: c['level']!.text == y ? Ds.pale : Ds.line),
+                        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Ds.rPill)),
+                        onPressed: () => setState(() => c['level']!.text = y),
+                      ),
+                  ]),
+                ])
+              else
+                field(e.key, e.value),
+              const SizedBox(height: 10),
+            ],
+          ]),
         ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: axes,
-          maxLines: 6,
-          decoration: const InputDecoration(labelText: 'المحاور (محور في كل سطر)'),
+        const SizedBox(height: 14),
+        DsCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const DsHead(icon: Icons.flag_outlined, title: 'الأهداف والمحاور'),
+            const SizedBox(height: 14),
+            TextField(
+              controller: objectives,
+              maxLines: 5,
+              decoration: const InputDecoration(labelText: 'الأهداف (هدف في كل سطر)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: axes,
+              maxLines: 6,
+              decoration: const InputDecoration(labelText: 'المحاور (محور في كل سطر)'),
+            ),
+          ]),
         ),
-        const SizedBox(height: 16),
-        FilledButton(
+        const SizedBox(height: 18),
+        DsPrimary(
+          key: const ValueKey('save-course'),
+          label: 'حفظ',
           onPressed: () async {
             final app = context.read<AppState>();
             final name = c['name']!.text.trim();
@@ -265,8 +317,8 @@ class _CourseEditorState extends State<CourseEditor> {
             }
             if (context.mounted) Navigator.pop(context);
           },
-          child: const Text('حفظ'),
         ),
+        const SizedBox(height: 10),
       ]),
     );
   }
