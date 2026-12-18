@@ -178,8 +178,7 @@ class _VerifyCardScreenState extends State<VerifyCardScreen> {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: AppColors.soft,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Column(children: [
           _row('الاسم', '${widget.account.first} ${widget.account.last}'),

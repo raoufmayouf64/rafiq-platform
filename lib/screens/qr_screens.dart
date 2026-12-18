@@ -125,7 +125,7 @@ class _QrSessionScreenState extends State<QrSessionScreen> {
                 child: Container(
                   key: const ValueKey('qr-box'),
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), boxShadow: AppColors.cardShadow),
                   child: QrImageView(
                     data: qrPayload(code, widget.session.id, token),
                     size: 260,
