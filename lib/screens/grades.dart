@@ -160,7 +160,7 @@ class _GradesScreenState extends State<GradesScreen> {
           : s.students.isEmpty
               ? const EmptyState(icon: Icons.grade_outlined, text: 'أضف الطلبة أولاً من تبويب «الطلبة».')
               : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                   itemCount: rows.length + 1,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (c, i) {
@@ -215,8 +215,8 @@ class _GradesScreenState extends State<GradesScreen> {
                         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                         decoration: BoxDecoration(
                           color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.border),
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: AppColors.cardShadow,
                         ),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Row(children: [

@@ -460,12 +460,12 @@ class _SessionHeader extends StatelessWidget {
           child: Text('$t $n', style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 12.5)),
         );
     return Container(
-      margin: const EdgeInsets.fromLTRB(14, 2, 14, 10),
-      padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+      margin: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: AppColors.cardShadow,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
        Row(children: [
@@ -573,7 +573,7 @@ class _StudentList extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = app.snap;
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 26),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
       itemCount: students.length,
       separatorBuilder: (_, _) => const SizedBox(height: 9),
       itemBuilder: (_, i) {
@@ -582,11 +582,11 @@ class _StudentList extends StatelessWidget {
         final abs = Calc.count(s, st.id, AttStatus.absent);
         return Container(
           key: ValueKey('stu-${st.id}'),
-          padding: const EdgeInsets.fromLTRB(13, 9, 9, 9),
+          padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: AppColors.cardShadow,
           ),
           child: Row(children: [
             Expanded(

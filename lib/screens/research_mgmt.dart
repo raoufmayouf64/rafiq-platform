@@ -92,10 +92,10 @@ String fmtDueShort(String d) {
 }
 
 /// His chrome: white card, thin border, no shadow.
-BoxDecoration softCard({double radius = 14}) => BoxDecoration(
+BoxDecoration softCard({double radius = 24}) => BoxDecoration(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: AppColors.border),
+      boxShadow: AppColors.cardShadow,
     );
 
 Widget statusPill(ResStatus s) => Container(

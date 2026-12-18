@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../auth_service.dart';
-import '../brand.dart';
 import '../models.dart';
 import '../design_system.dart';
 import '../theme.dart';
@@ -330,33 +329,37 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: Ds.page,
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Icon(Icons.mark_email_unread_outlined, size: 56, color: Brand.teal),
-                const SizedBox(height: 14),
-                const Text('أكّد بريدك الإلكتروني',
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(widget.email, textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
-                ),
-                const SizedBox(height: 8),
-                Text('أرسلنا رابط التأكيد. افتحه ثم عد إلى هنا واضغط الزر.',
-                    textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
-                if (msg != null)
-                  Padding(padding: const EdgeInsets.only(top: 12), child: Text(msg!, textAlign: TextAlign.center)),
-                const SizedBox(height: 18),
-                FilledButton(onPressed: busy ? null : _check, child: Text(busy ? '...' : 'لقد أكدت بريدي')),
-                TextButton(onPressed: _resend, child: const Text('أعد إرسال الرابط')),
-                TextButton(onPressed: widget.service.signOut, child: const Text('تسجيل الخروج')),
-              ]),
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: DsCard(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  const Align(alignment: AlignmentDirectional.centerStart, child: DsIconTile(Icons.mark_email_unread_outlined, size: 56)),
+                  const SizedBox(height: 16),
+                  Text('أكّد بريدك الإلكتروني', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Ds.ink)),
+                  const SizedBox(height: 6),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(widget.email, textAlign: TextAlign.left, style: Ds.sub),
+                  ),
+                  const SizedBox(height: 10),
+                  Text('أرسلنا رابط التأكيد. افتحه ثم عد إلى هنا واضغط الزر.', style: Ds.text),
+                  if (msg != null) ...[
+                    const SizedBox(height: 14),
+                    DsInfoRow(msg!),
+                  ],
+                  const SizedBox(height: 18),
+                  DsPrimary(label: busy ? 'جارٍ التحقق...' : 'لقد أكدت بريدي', busy: busy, onPressed: busy ? null : _check, icon: Icons.check),
+                  const SizedBox(height: 6),
+                  DsGhost(label: 'أعد إرسال الرابط', onPressed: _resend),
+                  DsGhost(label: 'تسجيل الخروج', onPressed: widget.service.signOut),
+                ]),
+              ),
             ),
           ),
         ),

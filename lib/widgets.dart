@@ -153,29 +153,17 @@ class EmptyState extends StatelessWidget {
 /// In-app confirmation dialog. Never uses system alerts.
 Future<bool> confirmDialog(BuildContext context, String message,
     {String ok = 'تأكيد', bool danger = false}) async {
-  final r = await showDialog<bool>(
-    context: context,
-    builder: (c) => AlertDialog(
-      backgroundColor: AppColors.surface,
-      content: Text(message, style: const TextStyle(fontSize: 15)),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-        FilledButton(
-          style: danger ? FilledButton.styleFrom(backgroundColor: AppColors.bad) : null,
-          onPressed: () => Navigator.pop(c, true),
-          child: Text(ok),
-        ),
-      ],
-    ),
+  return DsDialog.show(
+    context,
+    icon: danger ? Icons.delete_outline : Icons.help_outline,
+    title: ok,
+    body: message,
+    confirm: ok,
+    destructive: danger,
   );
-  return r ?? false;
 }
 
-void toast(BuildContext context, String msg) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(msg)));
-}
+void toast(BuildContext context, String msg) => DsSnack.show(context, msg);
 
 Color statusColor(String label) => switch (label) {
       'ناجح' || 'حاضر' => AppColors.good,

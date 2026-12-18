@@ -408,11 +408,11 @@ class _StudentsScreenState extends State<StudentsScreen> {
                             borderRadius: BorderRadius.circular(14),
                             onTap: () => _edit(context, app, s),
                             child: Container(
-                              padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
+                              padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
                               decoration: BoxDecoration(
                                 color: AppColors.surface,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: AppColors.border),
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: AppColors.cardShadow,
                               ),
                               child: Row(children: [
                                 Container(
@@ -505,10 +505,11 @@ class _AllCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: AppColors.cardShadow,
             ),
             child: Row(children: [
               Container(
