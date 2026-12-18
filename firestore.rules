@@ -207,6 +207,85 @@ service cloud.firestore {
       allow delete: if isAdmin() && resource.data.role == 'teacher';
     }
 
+    // ---- teaching assignments -------------------------------------------
+    // A module is the department's record: code, name, coefficient, year,
+    // specialty. An assignment is one teacher's section of it for one academic
+    // year, carrying the groups he covers. Everything operational hangs off the
+    // assignment, and the discussion space is per group inside it, so two
+    // teachers of the same module never share a room and two groups never see
+    // each other.
+    //
+    // The refusal of a second teacher on the same group lives here and not in a
+    // screen: the lock document id is deterministic, and only a create is
+    // allowed, so the second claim is an update and is refused.
+    function sameGroup(a, b) {
+      // "7" and "07" are the same group; anything else is compared as written
+      // after the app's canonical key has removed spaces, dots and the word فوج.
+      return a is string && b is string
+        && (a == b
+          || (a.matches('^[0-9]+$') && b.matches('^[0-9]+$') && int(a) == int(b)));
+    }
+    function teacherLike(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && (acct(uid).get('role', '') == 'teacher' || acct(uid).get('role', '') == 'admin')
+        && acct(uid).get('approved', true) == true
+        && live(uid);
+    }
+
+    match /modules/{moduleId} {
+      allow read: if request.auth != null;
+      allow create: if isAdmin()
+        || teacherLike(request.auth.uid)
+        && request.resource.data.keys().hasOnly(['name', 'code', 'specialty', 'year', 'coefficient', 'createdBy', 'createdAt'])
+        && short(request.resource.data.get('name', ''), 120)
+        && short(request.resource.data.get('code', ''), 40)
+        && short(request.resource.data.get('coefficient', ''), 20)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        || (teacherLike(request.auth.uid)
+          && resource.data.createdBy == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'code', 'specialty', 'year', 'coefficient']));
+      allow delete: if false;
+    }
+
+    match /assignments/{id} {
+      allow read: if request.auth != null;
+      allow create: if teacherLike(request.auth.uid)
+        && request.resource.data.keys().hasOnly(['moduleId', 'teacherUid', 'yearKey', 'groups', 'portalCode', 'createdAt'])
+        && request.resource.data.teacherUid == request.auth.uid
+        && id == request.resource.data.moduleId + '__' + request.resource.data.yearKey + '__' + request.auth.uid
+        && exists(/databases/$(database)/documents/modules/$(request.resource.data.moduleId))
+        && short(request.resource.data.get('yearKey', ''), 40)
+        && request.resource.data.get('yearKey', '').size() > 0
+        && short(request.resource.data.get('portalCode', ''), 40)
+        && request.resource.data.groups is list
+        && request.resource.data.groups.size() > 0
+        && request.resource.data.groups.size() <= 40
+        && request.resource.data.createdAt == request.time;
+      // His groups may change; the identity of the assignment may not.
+      allow update: if teacherLike(request.auth.uid)
+        && resource.data.teacherUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groups'])
+        && request.resource.data.groups is list
+        && request.resource.data.groups.size() > 0
+        && request.resource.data.groups.size() <= 40;
+      allow delete: if false;
+    }
+
+    match /groupLocks/{id} {
+      allow read: if request.auth != null;
+      allow create: if teacherLike(request.auth.uid)
+        && request.resource.data.keys().hasOnly(['moduleId', 'yearKey', 'groupKey', 'assignmentId', 'teacherUid', 'createdAt'])
+        && request.resource.data.teacherUid == request.auth.uid
+        && id == request.resource.data.moduleId + '__' + request.resource.data.yearKey + '__' + request.resource.data.groupKey
+        && get(/databases/$(database)/documents/assignments/$(request.resource.data.assignmentId)).data.teacherUid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
     // Platform-wide notices. An admin writes them; every signed-in user reads
     // them and the home screen shows the newest as a banner.
     match /notices/{id} {
@@ -621,6 +700,28 @@ service cloud.firestore {
       // student of the module. Messages cannot be edited or removed.
       function memberOf() {
         return exists(/databases/$(database)/documents/portals/$(code)/members/$(request.auth.uid));
+      }
+
+      // One room per group inside the module: a student reads and writes only
+      // his own group's room, and only while his number is on that module's
+      // roster. The old single discussion stays as read-only history.
+      match /spaces/{groupKey}/messages/{msg} {
+        function inThisGroup() {
+          let bac = acct(request.auth.uid).get('bac', '-');
+          return studentIn()
+            && sameGroup(acct(request.auth.uid).get('gk', ''), groupKey)
+            && exists(/databases/$(database)/documents/portals/$(code)/records/$(bac));
+        }
+        allow read: if request.auth != null && (portalOwner() || inThisGroup());
+        allow create: if request.auth != null
+          && (portalOwner() || inThisGroup())
+          && request.resource.data.keys().hasOnly(['from', 'uid', 'name', 'text', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && short(request.resource.data.get('name', ''), 120)
+          && short(request.resource.data.get('text', ''), 2000)
+          && request.resource.data.get('text', '').size() > 0
+          && request.resource.data.at == request.time;
+        allow update, delete: if false;
       }
 
       match /discussion/{msg} {
