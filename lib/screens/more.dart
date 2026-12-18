@@ -388,11 +388,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('الإعدادات')),
       body: ListView(padding: const EdgeInsets.all(14), children: [
-        Panel(
-          title: 'نشر المقياس',
+        DsCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const DsHead(icon: Icons.public_outlined, title: 'نشر المقياس', subtitle: 'حتى يراه الطلبة في تطبيقهم'),
+            const SizedBox(height: 12),
             Text('حين تكتمل الشروط يظهر المقياس في تطبيق الطلبة من نفس التخصص والسنة، ويطلبون الانضمام إليه بأنفسهم، ثم تقبل طلباتهم من «طلبات الطلبة».',
-                style: TextStyle(color: AppColors.muted)),
+                style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 13, height: 1.55, color: Ds.body)),
             const SizedBox(height: 10),
             if (_svc != null)
               GroupPicker(
@@ -467,9 +468,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ]),
         ),
         const AppPrefsPanels(),
-        Panel(
-          title: 'البيانات',
+        DsCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const DsHead(icon: Icons.storage_outlined, title: 'البيانات'),
+            const SizedBox(height: 14),
             OutlinedButton.icon(
               icon: const Icon(Icons.data_object),
               label: const Text('نسخة احتياطية JSON'),
@@ -548,9 +550,11 @@ class AppPrefsPanels extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Panel(
-          title: 'المظهر',
-          child: ValueListenableBuilder<bool>(
+        DsCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const DsHead(icon: Icons.contrast_outlined, title: 'المظهر'),
+            const SizedBox(height: 6),
+            ValueListenableBuilder<bool>(
             valueListenable: darkMode,
             builder: (context, dark, _) => Material(
               color: Colors.transparent,
@@ -564,15 +568,19 @@ class AppPrefsPanels extends StatelessWidget {
               onChanged: setDarkMode,
             )),
           ),
+          ]),
         ),
-        const Panel(
-          title: 'من هو الرفيق',
-          child: Text(
-            'الرفيق منصة تساعد الأستاذ على تسيير مقياسه في مكان واحد: قائمة الطلبة والأفواج، الحضور، '
-            'النقاط، البحوث وتقييمها بالمعايير، والإعلانات. ويدخل الطالب برمز المقياس ورقم تسجيله '
-            'ليرى حضوره ونقاطه وبحثه فقط.',
-            style: TextStyle(height: 1.6),
-          ),
+        DsCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const DsHead(icon: Icons.info_outline, title: 'من هو الرفيق'),
+            const SizedBox(height: 12),
+            Text(
+              'الرفيق منصة تساعد الأستاذ على تسيير مقياسه في مكان واحد: قائمة الطلبة والأفواج، الحضور، '
+              'النقاط، البحوث وتقييمها بالمعايير، والإعلانات. ويدخل الطالب برمز المقياس ورقم تسجيله '
+              'ليرى حضوره ونقاطه وبحثه فقط.',
+              style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 13, height: 1.65, color: Ds.body),
+            ),
+          ]),
         ),
     ]);
   }
@@ -583,9 +591,9 @@ class StudentSettingsScreen extends StatelessWidget {
   const StudentSettingsScreen({super.key, this.onSignOut});
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('الإعدادات')),
-      body: ListView(padding: const EdgeInsets.all(14), children: [
+    return DsPage(
+      title: 'الإعدادات',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const AppPrefsPanels(),
         if (onSignOut != null)
           OutlinedButton.icon(
