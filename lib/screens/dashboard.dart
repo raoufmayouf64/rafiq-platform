@@ -35,7 +35,7 @@ class DashboardScreen extends StatelessWidget {
             stats: [
               ('طالب مسجّل', '${s.students.length}'),
               ('الحضور', att == null ? '—' : '${(att * 100).round()}%'),
-              ('المعدل', Calc.fmt(avg)),
+              ('معدل الدفعة', Calc.fmt(avg)),
             ],
           ),
           const SizedBox(height: 12),

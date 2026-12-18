@@ -200,10 +200,11 @@ class _GradesScreenState extends State<GradesScreen> {
                     final avg = Calc.average(s, st.id);
                     final label = Calc.statusLabel(avg);
                     final tone = statusColor(label);
+                    // Named in full: «ا1» and «ا2» at this size read as noise.
                     final marks = [
                       ('بحوث', g.research),
-                      ('ا1', g.exam1),
-                      ('ا2', g.exam2),
+                      ('امتحان 1', g.exam1),
+                      ('امتحان 2', g.exam2),
                       ('مشاركة', g.participation),
                       ('حضور', Calc.attendancePoints(s, st.id)),
                     ];
@@ -241,7 +242,9 @@ class _GradesScreenState extends State<GradesScreen> {
                             for (final m in marks)
                               Expanded(
                                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Text(m.$1, style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                                  Text(m.$1,
+                                      maxLines: 2,
+                                      style: TextStyle(fontSize: 10, height: 1.15, color: AppColors.muted)),
                                   const SizedBox(height: 2),
                                   Text(Calc.fmt(m.$2), style: numStyle(size: 12.5, weight: FontWeight.w600)),
                                 ]),
