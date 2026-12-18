@@ -43,6 +43,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
   String _moduleName = '';
   bool _loading = true;
   bool _failed = false;
+  bool _noModule = false;
   bool _started = false;
 
   bool get _injected => widget.loadTaken != null && widget.save != null;
@@ -66,7 +67,14 @@ class _GroupsScreenState extends State<GroupsScreen> {
     final app = context.read<AppState>();
     final code = app.course.portalCode;
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    if (code.isEmpty || uid.isEmpty) {
+    if (code.isEmpty) {
+      // Nothing is broken here: he has no module yet, so there is nothing to
+      // read. Saying "check your connection" would send him looking for a
+      // problem that does not exist.
+      if (mounted) setState(() { _loading = false; _noModule = true; });
+      return;
+    }
+    if (uid.isEmpty) {
       if (mounted) setState(() { _loading = false; _failed = true; });
       return;
     }
@@ -130,11 +138,20 @@ class _GroupsScreenState extends State<GroupsScreen> {
                   padding: EdgeInsets.symmetric(vertical: 22),
                   child: Center(child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2.2))),
                 )
-              : _failed
-                  ? Text(
-                      'تعذّر قراءة أفواجك. تأكد من الاتصال، وأنك داخل بحساب الأستاذ، ثم أعد المحاولة.',
-                      style: TextStyle(color: AppColors.muted),
-                    )
+              : _noModule
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text('لم تحدّد مقياسك بعد', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      const SizedBox(height: 6),
+                      Text(
+                        'اكتب اسم المقياس والتخصص والسنة في «الإعدادات»، ثم انشر المقياس مرة واحدة. بعدها تظهر أفواجك هنا وتختارها.',
+                        style: TextStyle(color: AppColors.muted, fontSize: 12.5, height: 1.5),
+                      ),
+                    ])
+                  : _failed
+                      ? Text(
+                          'تعذّر قراءة أفواجك. تأكد من الاتصال، وأنك داخل بحساب الأستاذ، ثم أعد المحاولة.',
+                          style: TextStyle(color: AppColors.muted),
+                        )
                   : GroupPicker(
                       options: _options,
                       initial: _mine,
