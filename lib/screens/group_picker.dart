@@ -5,10 +5,10 @@ import '../design_system.dart';
 
 /// Picks the groups a teacher takes in one module for one academic year.
 ///
-/// He picks from the platform's list or types a group, and the app tells him
-/// before he saves which of them already belong to another teacher of the same
-/// module - the refusal itself lives in the security rules, this only says it
-/// in words he can act on.
+/// He types the groups he teaches; nothing is offered to him from the
+/// platform's list. When a name he types already belongs to another teacher of
+/// the same module, the app says so in words he can act on - the refusal
+/// itself lives in the security rules.
 class GroupPicker extends StatefulWidget {
   final List<String> options;
   final List<String> initial;
@@ -113,19 +113,16 @@ class _GroupPickerState extends State<GroupPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final all = <String>[...widget.options];
-    for (final g in picked) {
-      if (!all.any((e) => canonicalGroup(e) == canonicalGroup(g))) all.add(g);
-    }
-    for (final t in taken) {
-      if (!all.any((e) => canonicalGroup(e) == t.groupKey)) all.add(t.groupKey);
-    }
+    // No suggestion chips: the only groups on this screen are the ones he
+    // named himself. The platform's list and the groups other teachers hold
+    // are not offered as choices any more.
+    final all = <String>[...picked];
     final compact = widget.compact;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       DsHead(
         icon: Icons.groups_2_outlined,
         title: 'الأفواج التي تدرّسها في هذا المقياس',
-        subtitle: 'اختر من المقترحة أو اكتب اسم فوجك أنت. الفوج الواحد لا يكون لأستاذين في نفس المقياس والسنة.',
+        subtitle: 'اكتب اسم فوجك في الحقل ثم اضغط الإضافة. لا قائمة أسماء مفروضة عليك.',
         pill: 'مختارة ${picked.length}',
       ),
       SizedBox(height: compact ? Ds.s3 : Ds.s4),
@@ -138,7 +135,7 @@ class _GroupPickerState extends State<GroupPicker> {
       SizedBox(height: compact ? Ds.s3 : Ds.s4),
       DsAddRow(controller: add, hint: 'اكتب اسم فوج جديد', onSubmit: _addTyped),
       SizedBox(height: compact ? 8 : 10),
-      DsInfoRow('سمِّ الأفواج كما تسمّيها أنت: «فوج 1»، «مجموعة أ»، «فوج النخبة». الاسم هو ما يظهر في الطلبة والحضور والبحوث.',
+      DsInfoRow('سمِّ الأفواج كما تسمّيها أنت: «فوج 1»، «مجموعة أ»، «فوج النخبة». الاسم يُحفظ كما كتبته ويظهر في الطلبة والحضور والبحوث.',
           icon: Icons.edit_outlined),
       if (taken.isNotEmpty) ...[
         SizedBox(height: compact ? 10 : 14),
@@ -150,16 +147,7 @@ class _GroupPickerState extends State<GroupPicker> {
   }
 
   Widget _chip(String g, bool compact) {
-    final t = _takenOf(g);
     final on = picked.any((e) => canonicalGroup(e) == canonicalGroup(g));
-    if (t != null) {
-      return DsChoiceChip(
-        label: groupDisplayLabel(t.groupKey),
-        note: t.teacherName.isEmpty ? 'غير متاح' : 'مع ${t.teacherName}',
-        locked: true,
-        compact: compact,
-      );
-    }
     return DsChoiceChip(
       label: groupDisplayLabel(g),
       selected: on,

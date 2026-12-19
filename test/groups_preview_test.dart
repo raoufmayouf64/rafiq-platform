@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rafiq_app/assignments.dart';
 import 'package:rafiq_app/screens/groups_screen.dart';
+import 'package:rafiq_app/design_system.dart';
+import 'package:rafiq_app/screens/group_picker.dart';
 import 'package:rafiq_app/screens/shell.dart';
 import 'package:rafiq_app/theme.dart' show darkMode, rebuildAll;
 import 'screens_test.dart' show host, shot, loadFonts, seeded;
@@ -19,18 +21,21 @@ void main() {
     await t.pumpWidget(host(GroupsScreen(
       moduleName: 'مدخل الى علم المكتبات',
       options: const ['01', '02', '03', '04', '05'],
-      initial: const ['01', '02', 'مجموعة أ'],
-      loadTaken: () async => const [TakenGroup('4', 'أ. حمادي')],
+      initial: const [],
+      loadTaken: () async => const [],
       save: (g) async => GroupClaim(mine: g),
     )));
     await t.pump(const Duration(milliseconds: 400));
     await t.pump(const Duration(milliseconds: 400));
     await shot(t, 'g1_groups_screen');
 
-    // A name he types himself: typed in the field, then read back as typed.
-    await t.enterText(find.byType(TextField), 'فوج النخبة');
-    await t.testTextInput.receiveAction(TextInputAction.done);
-    await t.pump(const Duration(milliseconds: 200));
+    // Two names he types himself, in the order he types them: nothing is
+    // suggested, so the row holds exactly what he named.
+    for (final name in ['مجموعة أ', '7']) {
+      await t.enterText(find.byType(TextField), name);
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pump(const Duration(milliseconds: 150));
+    }
     await shot(t, 'g1b_groups_typed');
 
     // The save, so the frame carries the snackbar of the same language.
@@ -44,7 +49,7 @@ void main() {
     await t.pumpWidget(host(GroupsScreen(
       moduleName: 'مدخل الى علم المكتبات',
       options: const ['01', '02', '03', '04', '05'],
-      initial: const ['01', '02', 'مجموعة أ'],
+      initial: const ['مجموعة أ', '7'],
       loadTaken: () async => const [TakenGroup('4', 'أ. حمادي')],
       save: (g) async => GroupClaim(mine: g),
     )));
@@ -54,6 +59,26 @@ void main() {
     darkMode.value = false;
     rebuildAll();
     await t.pump(const Duration(milliseconds: 200));
+
+    // The same picker where الإعدادات ← نشر المقياس shows it: compact, inside
+    // the publish card, with his own group names leading.
+    await t.pumpWidget(host(Scaffold(
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: DsCard(
+          child: GroupPicker(
+            compact: true,
+            options: const ['1', '2', '3'],
+            initial: const ['مجموعة أ'],
+            loadTaken: () async => const [TakenGroup('4', 'أ. حمادي')],
+            save: (g) async => GroupClaim(mine: g),
+          ),
+        ),
+      ),
+    )));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, 'g7_publish_picker');
 
     await t.pumpWidget(const SizedBox());
     final app = (await t.runAsync(seeded))!;

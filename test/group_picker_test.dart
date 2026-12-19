@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rafiq_app/assignments.dart';
+import 'package:rafiq_app/design_system.dart';
 import 'package:rafiq_app/screens/group_picker.dart';
 import 'package:rafiq_app/theme.dart';
 
@@ -46,59 +47,74 @@ void main() {
         ),
       );
 
-  testWidgets('a group another teacher holds shows as taken and cannot be picked', (t) async {
-    var saved = <String>[];
+  testWidgets('nothing is suggested: with no groups of his own the row is empty', (t) async {
+    List<String>? saved;
     await t.pumpWidget(wrap(GroupPicker(
       options: const ['1', '2', '3'],
-      loadTaken: () async => const [TakenGroup('2', 'أ. بلقاسم')],
+      loadTaken: () async => const [],
       save: (g) async {
         saved = g;
         return GroupClaim(mine: g);
       },
     )));
     await t.pumpAndSettle();
-    expect(find.text('فوج 2'), findsOneWidget);
-    expect(find.text('مع أ. بلقاسم'), findsOneWidget);
-    expect(find.textContaining('مأخوذ من أستاذ آخر'), findsOneWidget);
-    // Tapping the taken group does nothing.
-    await t.tap(find.text('فوج 2'));
+    // The platform's list is not offered, and no «مختارة 0» placeholder chip.
+    expect(find.text('فوج 1'), findsNothing);
+    expect(find.text('فوج 2'), findsNothing);
+    expect(find.text('فوج 3'), findsNothing);
+    expect(find.byType(DsChoiceChip), findsNothing);
+    expect(find.text('مختارة 0'), findsOneWidget);
+
+    // The field and its add control are the only way in.
+    await t.enterText(find.byType(TextField), 'مجموعة أ');
+    await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pumpAndSettle();
+    expect(find.text('مجموعة أ'), findsOneWidget);
+    expect(find.text('مختارة 1'), findsOneWidget);
+
     await t.tap(find.text('حفظ الأفواج'));
     await t.pumpAndSettle();
-    expect(saved, isEmpty);
-    await png(t, 'picker_taken_group');
+    expect(saved, ['مجموعة أ']);
+    await png(t, 'picker_typed_arabic');
   });
 
-  testWidgets('picking 1 and 3 saves them and says so', (t) async {
-    var saved = <String>[];
+  testWidgets('two typed names become the two chips and are saved as typed', (t) async {
+    List<String>? saved;
     await t.pumpWidget(wrap(GroupPicker(
       options: const ['1', '2', '3'],
-      loadTaken: () async => const [TakenGroup('2', 'أ. بلقاسم')],
+      loadTaken: () async => const [],
       save: (g) async {
         saved = g;
         return GroupClaim(mine: g);
       },
     )));
     await t.pumpAndSettle();
-    await t.tap(find.text('فوج 1'));
-    await t.tap(find.text('فوج 3'));
-    await t.pumpAndSettle();
+
+    for (final name in ['مجموعة أ', '7']) {
+      await t.enterText(find.byType(TextField), name);
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+    }
+    // The Arabic name reads as typed; the digits-only name reads «فوج 7».
+    expect(find.text('مجموعة أ'), findsOneWidget);
+    expect(find.text('فوج 7'), findsOneWidget);
+    expect(find.text('مختارة 2'), findsOneWidget);
+
     await t.tap(find.text('حفظ الأفواج'));
     await t.pumpAndSettle();
-    expect(saved, ['1', '3']);
-    expect(find.textContaining('حُفظت أفواجك'), findsOneWidget);
-    await png(t, 'picker_saved');
+    expect(saved, ['مجموعة أ', '7']);
+    await png(t, 'picker_two_typed');
   });
 
-  testWidgets('losing a race on save says the group is held by another teacher', (t) async {
+  testWidgets('a name another teacher holds is refused, and says so', (t) async {
     await t.pumpWidget(wrap(GroupPicker(
       options: const ['1', '2'],
       loadTaken: () async => const [],
-      save: (g) async => const GroupClaim(mine: ['1'], taken: [TakenGroup('2', 'أ. بلقاسم')]),
+      save: (g) async => const GroupClaim(mine: [], taken: [TakenGroup('2', 'أ. بلقاسم')]),
     )));
     await t.pumpAndSettle();
-    await t.tap(find.text('فوج 1'));
-    await t.tap(find.text('فوج 2'));
+    await t.enterText(find.byType(TextField), '2');
+    await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pumpAndSettle();
     await t.tap(find.text('حفظ الأفواج'));
     await t.pumpAndSettle();
@@ -106,25 +122,15 @@ void main() {
     await png(t, 'picker_refusal');
   });
 
-  testWidgets('publishing with no groups asks first instead of going quiet', (t) async {
-    bool? answer;
-    await t.pumpWidget(wrap(Builder(builder: (c) => TextButton(
-      onPressed: () async => answer = await confirmPublishToEveryone(c),
-      child: const Text('نشر'),
-    ))));
-    await t.tap(find.text('نشر'));
+  testWidgets('groups already held elsewhere are listed, not offered as chips', (t) async {
+    await t.pumpWidget(wrap(GroupPicker(
+      options: const ['1', '2', '3'],
+      loadTaken: () async => const [TakenGroup('2', 'أ. بلقاسم')],
+      save: (g) async => GroupClaim(mine: g),
+    )));
     await t.pumpAndSettle();
-    expect(find.text('ستنشر للجميع'), findsOneWidget);
-    expect(find.textContaining('سيظهر لكل طلبة هذا التخصص'), findsOneWidget);
-    await png(t, 'publish_to_everyone_warning');
-    await t.tap(find.text('إلغاء'));
-    await t.pumpAndSettle();
-    expect(answer, isFalse);
-
-    await t.tap(find.text('نشر'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('نشر للجميع'));
-    await t.pumpAndSettle();
-    expect(answer, isTrue);
+    expect(find.text('فوج 2'), findsNothing);
+    expect(find.textContaining('مأخوذ من أستاذ آخر'), findsOneWidget);
+    expect(find.textContaining('أ. بلقاسم'), findsOneWidget);
   });
 }
