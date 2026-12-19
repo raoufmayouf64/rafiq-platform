@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'theme.dart';
+import 'design_system.dart';
 import 'update_check.dart';
 
 /// Whether the notice should be shown for a published build.
 ///
-/// Shown once per new build: a build he has already dismissed stays dismissed
+/// Shown once per new build: a build he has already put off stays put off
 /// across launches, and the next build is offered again. Never shown when the
 /// published build is not newer than the installed one.
 bool shouldShowUpdate({required int latest, required int installed, int? dismissed}) {
@@ -15,12 +15,11 @@ bool shouldShowUpdate({required int latest, required int installed, int? dismiss
   return dismissed == null || dismissed < latest;
 }
 
-/// The slim notice that says a newer build exists, with a button that opens
-/// the download and a way to put it away.
+/// The message that says a newer build exists.
 ///
-/// It never blocks the app: it sits above the content, it can be dismissed,
-/// and the dismissal is remembered for that build only. A failed check shows
-/// nothing at all.
+/// It is a dialog, styled like the rest of the app, with «تحديث الآن» and
+/// «لاحقًا». «لاحقًا» remembers that build, so it is not asked again, and the
+/// app carries on underneath either way. A failed check shows nothing.
 class UpdateNotice extends StatefulWidget {
   final Widget child;
   const UpdateNotice({super.key, required this.child});
@@ -30,8 +29,7 @@ class UpdateNotice extends StatefulWidget {
 }
 
 class _UpdateNoticeState extends State<UpdateNotice> {
-  UpdateInfo? _info;
-  bool _busy = false;
+  bool _asked = false;
 
   @override
   void initState() {
@@ -40,90 +38,50 @@ class _UpdateNoticeState extends State<UpdateNotice> {
   }
 
   Future<void> _check() async {
+    if (_asked) return;
+    _asked = true;
     final r = await checkUpdate();
     if (!mounted || r.state != UpdateState.newer || r.info == null) return;
+    final info = r.info!;
     int? dismissed;
     try {
       final p = await SharedPreferences.getInstance();
       dismissed = p.getInt('update_dismissed_build');
     } catch (_) {}
     if (!mounted) return;
-    if (!shouldShowUpdate(latest: r.info!.build, installed: kBuildNumber, dismissed: dismissed)) return;
-    setState(() => _info = r.info);
+    if (!shouldShowUpdate(latest: info.build, installed: kBuildNumber, dismissed: dismissed)) return;
+    await _remember(info.build);
+    if (!mounted) return;
+    final go = await DsDialog.show(
+      context,
+      icon: Icons.system_update_alt,
+      title: 'تحديث جديد متوفر',
+      body: 'النسخة ${info.build} متوفرة الآن، وتشمل تحسينات وإصلاحات.',
+      confirm: 'تحديث الآن',
+      cancel: 'لاحقًا',
+    );
+    if (go == true) await _open(info.url);
   }
 
-  Future<void> _dismiss() async {
-    final b = _info?.build;
-    setState(() => _info = null);
-    if (b == null) return;
+  Future<void> _remember(int build) async {
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setInt('update_dismissed_build', b);
+      await p.setInt('update_dismissed_build', build);
     } catch (_) {}
   }
 
-  Future<void> _download() async {
-    final u = _info?.url ?? '';
-    if (u.isEmpty || _busy) return;
-    setState(() => _busy = true);
+  Future<void> _open(String url) async {
+    if (url.isEmpty) return;
     try {
-      final uri = Uri.parse(u);
-      // A link straight at the apk is opened the same way a page is: the
-      // browser or the file host does the download, the app just hands over.
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          const SnackBar(content: Text('تعذّر فتح رابط التنزيل. جرّب من المتصفح.')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text('تعذّر فتح رابط التنزيل. جرّب من المتصفح.')),
+      );
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final info = _info;
-    return Column(children: [
-      if (info != null)
-        Container(
-          margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-          decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
-          ),
-          child: Row(children: [
-            Icon(Icons.system_update_alt, size: 20, color: AppColors.primary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('نسخة جديدة ${info.build} متوفرة',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                if (info.notes.trim().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(info.notes.trim(),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
-                  ),
-              ]),
-            ),
-            TextButton(
-              onPressed: _busy ? null : _download,
-              child: Text(_busy ? '...' : 'تنزيل', style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
-            IconButton(
-              onPressed: _dismiss,
-              tooltip: 'إغلاق',
-              icon: const Icon(Icons.close, size: 18),
-            ),
-          ]),
-        ),
-      Expanded(child: widget.child),
-    ]);
-  }
+  Widget build(BuildContext context) => widget.child;
 }
