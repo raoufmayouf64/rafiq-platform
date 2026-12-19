@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../scope.dart';
 import '../app_state.dart';
 import '../excel_io.dart';
 import '../models.dart';
@@ -25,10 +26,7 @@ class GroupBucket {
 /// Key a single student belongs to: his group reduced to its number the same
 /// way the app reduces a year, so «فوج 1»، «1» و«فوج1» are one group, or ''
 /// when he has no group at all.
-String groupKeyOf(Student s) {
-  final g = s.group.trim();
-  return g.isEmpty ? '' : Student.yearKey(g);
-}
+String groupKeyOf(Student s) => studentGroupKeyOf(s.group);
 
 /// The title on a group's card. A bare number becomes «فوج 1», which is what
 /// the teacher says in class; a name he typed himself, «فوج 7 · مجموعة 2» or
@@ -321,7 +319,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
           IconButton(
             tooltip: 'تصدير Excel',
             icon: const Icon(Icons.download_outlined),
-            onPressed: () => shareBytes(studentsXlsx(app.snap), 'students.xlsx'),
+            onPressed: () => shareBytes(studentsXlsx(app.view), 'students.xlsx'),
           ),
         ],
       ),

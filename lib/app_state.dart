@@ -1,3 +1,4 @@
+import 'scope.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -136,9 +137,46 @@ class AppState extends ChangeNotifier {
   }
 
   Course get course => snap.course;
-  List<Student> get students =>
+
+  /// Which groups this teacher's reads may include for this module and year.
+  /// Today it is [GroupScope.everyone], so the lists below are exactly what
+  /// they were; the assignment flip sets this one value.
+  GroupScope scope = GroupScope.everyone;
+
+  List<Student> get allStudents =>
       portalOnly.isEmpty ? snap.students : [...snap.students, ...portalOnly];
-  List<Session> get sessions => snap.sessions;
+
+  /// The roster he may read: every student of the module today, his groups
+  /// only once [scope] is restricted.
+  List<Student> get students => scope == GroupScope.everyone
+      ? allStudents
+      : allStudents.where(scope.allowsStudent).toList();
+
+  /// The snapshot the teacher screens read: today exactly [snap], and once
+  /// [scope] is restricted, the same course with only his groups' students,
+  /// sessions, attendance and marks in it.
+  Snapshot get view {
+    if (scope == GroupScope.everyone) return snap;
+    final mine = students;
+    final ids = {for (final s in mine) s.id};
+    return snap.copyWith(
+      students: mine,
+      sessions: sessions,
+      attendance: {
+        for (final e in snap.attendance.entries)
+          if (ids.contains(e.key)) e.key: e.value,
+      },
+      grades: {
+        for (final e in snap.grades.entries)
+          if (ids.contains(e.key)) e.key: e.value,
+      },
+    );
+  }
+
+  /// The sessions he may read, filtered the same way.
+  List<Session> get sessions => scope == GroupScope.everyone
+      ? snap.sessions
+      : snap.sessions.where(scope.allowsSession).toList();
 
   Future<void> addSession(DateTime date, {List<String> groups = const []}) async {
     // Number from the store's latest committed state, not the widget

@@ -189,9 +189,9 @@ class _RequestsScreenState extends State<RequestsScreen> {
         Snapshot(
           course: c,
           students: list,
-          sessions: app.snap.sessions,
-          attendance: app.snap.attendance,
-          grades: app.snap.grades,
+          sessions: app.view.sessions,
+          attendance: app.view.attendance,
+          grades: app.view.grades,
         ),
         fresh,
       );

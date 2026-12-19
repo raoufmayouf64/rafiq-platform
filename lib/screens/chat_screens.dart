@@ -225,7 +225,7 @@ class _TeacherInboxState extends State<TeacherInbox> {
 
   String _nameOf(ChatThread t) {
     final app = context.read<AppState>();
-    for (final s in app.snap.students) {
+    for (final s in app.view.students) {
       if (s.regKey == t.reg || s.regNo.trim() == t.reg) return s.fullName;
     }
     return t.name.isEmpty ? t.reg : t.name;

@@ -48,7 +48,7 @@ class _QrSessionScreenState extends State<QrSessionScreen> {
   }
 
   Future<void> _start() async {
-    final s = app.snap;
+    final s = app.view;
     // Unmarked students start as absent for this session. Only this
     // session's group is touched: another group's class is not his.
     final roster = widget.students.isEmpty ? s.students : widget.students;
@@ -92,7 +92,7 @@ class _QrSessionScreenState extends State<QrSessionScreen> {
     for (final r in regs) {
       if (!done.add(r)) continue;
       final key = Student.regKeyOf(r);
-      for (final st in app.snap.students) {
+      for (final st in app.view.students) {
         if (st.regKey == key) {
           await app.store.setAttendance(st.id, widget.session.id, AttStatus.present);
         }
@@ -111,7 +111,7 @@ class _QrSessionScreenState extends State<QrSessionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final total = app.snap.students.length;
+    final total = app.view.students.length;
     final present = done.length;
     return Scaffold(
       appBar: AppBar(title: Text('حضور الحصة ${widget.session.number} بالرمز')),

@@ -20,7 +20,7 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final s = app.snap;
+    final s = app.view;
     if (app.loading) return const LoadingList();
     final att = Calc.classAttendance(s);
     final avg = Calc.classAverage(s);

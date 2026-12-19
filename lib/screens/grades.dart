@@ -23,7 +23,7 @@ class _GradesScreenState extends State<GradesScreen> {
   bool byAverage = false;
 
   Future<void> _edit(BuildContext context, AppState app, Student st) async {
-    final g = app.snap.grades[st.id] ?? const ManualGrades();
+    final g = app.view.grades[st.id] ?? const ManualGrades();
     String f(double? v) => v == null ? '' : (v == v.roundToDouble() ? v.toInt().toString() : v.toString());
     final c = [g.research, g.exam1, g.exam2, g.participation]
         .map((v) => TextEditingController(text: f(v)))
@@ -66,10 +66,10 @@ class _GradesScreenState extends State<GradesScreen> {
               ),
               Text(st.fullName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               const SizedBox(height: 3),
-              Text('نقاط الحضور: ${Calc.fmt(Calc.attendancePoints(app.snap, st.id))} من 2 (تلقائية)',
+              Text('نقاط الحضور: ${Calc.fmt(Calc.attendancePoints(app.view, st.id))} من 2 (تلقائية)',
                   style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
               const SizedBox(height: 2),
-              Text('نقاط الأعمال الموجهة: ${Calc.fmt(Calc.average(app.snap, st.id))} من 20',
+              Text('نقاط الأعمال الموجهة: ${Calc.fmt(Calc.average(app.view, st.id))} من 20',
                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
               const SizedBox(height: 16),
               for (var i = 0; i < 4; i++) ...[
@@ -128,7 +128,7 @@ class _GradesScreenState extends State<GradesScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final s = app.snap;
+    final s = app.view;
     final list = [...s.students];
     if (byAverage) {
       list.sort((a, b) => (Calc.average(s, b.id) ?? -1).compareTo(Calc.average(s, a.id) ?? -1));

@@ -167,7 +167,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final s = app.snap;
+    final s = app.view;
     final drawer = widget.drawer;
     final buckets = groupBuckets(s.students);
     GroupBucket? bucket;
@@ -441,7 +441,7 @@ class _SessionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = app.snap;
+    final s = app.view;
     var p = 0, a = 0, e = 0;
     for (final st in students) {
       switch (Calc.statusOf(s, st.id, session.id)) {
@@ -574,7 +574,7 @@ class _StudentList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = app.snap;
+    final s = app.view;
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
       itemCount: students.length,

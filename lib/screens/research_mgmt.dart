@@ -37,10 +37,10 @@ Future<String?> publishResearchTo(AppState app, Course course, List<Student> stu
   try {
     final snap = Snapshot(
       course: course,
-      students: app.snap.students,
-      sessions: app.snap.sessions,
-      attendance: app.snap.attendance,
-      grades: app.snap.grades,
+      students: app.view.students,
+      sessions: app.view.sessions,
+      attendance: app.view.attendance,
+      grades: app.view.grades,
     );
     for (final st in students) {
       if (st.regKey.isEmpty) continue;
@@ -67,12 +67,12 @@ Future<String?> publishProfileToAll(AppState app, Course course) async {
   try {
     final snap = Snapshot(
       course: course,
-      students: app.snap.students,
-      sessions: app.snap.sessions,
-      attendance: app.snap.attendance,
-      grades: app.snap.grades,
+      students: app.view.students,
+      sessions: app.view.sessions,
+      attendance: app.view.attendance,
+      grades: app.view.grades,
     );
-    final all = app.snap.students.where((s) => s.regKey.isNotEmpty).toList();
+    final all = app.view.students.where((s) => s.regKey.isNotEmpty).toList();
     if (all.isEmpty) return null;
     for (final st in all) {
       await app.store.syncStudent(snap, st).timeout(const Duration(seconds: 20));
@@ -151,7 +151,7 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
             if (tCtl[i].text.trim().isNotEmpty)
               Topic(title: tCtl[i].text.trim(), desc: dCtl[i].text.trim())
         ];
-        final groups = Calc.groupsOf(app.snap);
+        final groups = Calc.groupsOf(app.view);
         final gkeys = groups.keys.toList()..sort();
 
         /// One line per team: its members, then the topic it takes.
@@ -296,10 +296,10 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
                           }
                           final snap = Snapshot(
                             course: course,
-                            students: app.snap.students,
-                            sessions: app.snap.sessions,
-                            attendance: app.snap.attendance,
-                            grades: app.snap.grades,
+                            students: app.view.students,
+                            sessions: app.view.sessions,
+                            attendance: app.view.attendance,
+                            grades: app.view.grades,
                           );
                           app.store.saveCourse(course.copyWith(researches: Calc.distributeResearches(snap)));
                           toast(context, 'حُفظت ${list.length} مواضيع ووُزِّعت على ${gkeys.length} فوج');
@@ -317,7 +317,7 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
   /// One line per student under his group: the map the teacher asked for.
   Widget _mapCard(AppState app) {
     final topics = app.course.topics;
-    final groups = Calc.groupsOf(app.snap);
+    final groups = Calc.groupsOf(app.view);
     final gkeys = groups.keys.toList()..sort();
     String teamLine(List<List<Student>> teams, int i) {
       final ti = Calc.teamTopicIndex(i, topics.length);
@@ -390,7 +390,7 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
         'البحوث التي بدأت أو قُيِّمت تبقى كما هي، وغيرها يُعاد توزيعها.',
         ok: 'وزّع');
     if (!ok || !mounted) return;
-    final list = Calc.distributeResearches(app.snap);
+    final list = Calc.distributeResearches(app.view);
     app.store.saveCourse(app.course.copyWith(researches: list));
     toast(context, 'تم التوزيع، يمكنك تعديل أي بحث يدوياً');
   }
@@ -445,17 +445,17 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
       final n = await app.store
           .syncPortal(Snapshot(
             course: course,
-            students: app.snap.students,
-            sessions: app.snap.sessions,
-            attendance: app.snap.attendance,
-            grades: app.snap.grades,
+            students: app.view.students,
+            sessions: app.view.sessions,
+            attendance: app.view.attendance,
+            grades: app.view.grades,
           ))
           .timeout(const Duration(seconds: 30));
       // Read one title back from the server before saying it arrived.
       final sent = list.where((r) => r.notified && r.studentIds.isNotEmpty).toList();
       String? bad;
       if (sent.isNotEmpty) {
-        final st = app.snap.students.where((x) => x.id == sent.first.studentIds.first && x.regKey.isNotEmpty).toList();
+        final st = app.view.students.where((x) => x.id == sent.first.studentIds.first && x.regKey.isNotEmpty).toList();
         if (st.isNotEmpty) {
           final ok = await app.store
               .verifyPublished(course.portalCode, st.first.regKey, sent.first.title)
@@ -492,7 +492,7 @@ class _ResearchMgmtScreenState extends State<ResearchMgmtScreen> {
           IconButton(
             tooltip: 'تصدير Excel',
             icon: const Icon(Icons.file_download_outlined),
-            onPressed: () => shareBytes(researchesXlsx(app.snap), 'researches.xlsx'),
+            onPressed: () => shareBytes(researchesXlsx(app.view), 'researches.xlsx'),
           ),
         ],
       ),
@@ -1001,7 +1001,7 @@ Future<void> _editResearch(BuildContext context, AppState app, List<String> grou
                         final course = app.course.copyWith(researches: list);
                         app.store.saveCourse(course);
                         final touched = {...selected, ...?existing?.studentIds};
-                        final who = [for (final st in app.snap.students) if (touched.contains(st.id)) st];
+                        final who = [for (final st in app.view.students) if (touched.contains(st.id)) st];
                         final live = app.course.portalCode.isNotEmpty && who.isNotEmpty;
                         if (ctx.mounted) {
                           Navigator.pop(ctx);

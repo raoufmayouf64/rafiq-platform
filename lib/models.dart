@@ -552,6 +552,22 @@ class Snapshot {
     this.grades = const {},
   });
 
+  /// The same snapshot with a different roster or session list. Used to build
+  /// the teacher's scoped view without touching what the store holds.
+  Snapshot copyWith({
+    List<Student>? students,
+    List<Session>? sessions,
+    Map<String, Map<String, AttStatus>>? attendance,
+    Map<String, ManualGrades>? grades,
+  }) =>
+      Snapshot(
+        course: course,
+        students: students ?? this.students,
+        sessions: sessions ?? this.sessions,
+        attendance: attendance ?? this.attendance,
+        grades: grades ?? this.grades,
+      );
+
   Map<String, dynamic> toJson() => {
         'course': course.toMap(),
         'students': students.map((s) => {'id': s.id, ...s.toMap()}).toList(),

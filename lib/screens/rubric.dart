@@ -31,7 +31,7 @@ void applyResearchMark(AppState app, Research r, double? mark, {List<double?>? s
     for (final x in app.course.researches) x.id == r.id ? updated : x
   ]));
   for (final sid in r.studentIds) {
-    final g = app.snap.grades[sid] ?? const ManualGrades();
+    final g = app.view.grades[sid] ?? const ManualGrades();
     app.store.saveGrades(sid, g.copyWith(research: mark));
   }
 }
