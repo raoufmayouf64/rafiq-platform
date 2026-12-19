@@ -71,7 +71,9 @@ Future<Map<String, dynamic>?> _fetchPublished() async {
     if (res.statusCode == 200) {
       final j = jsonDecode(res.body) as Map<String, dynamic>;
       final tag = (j['tag_name'] ?? '').toString();
-      final build = int.tryParse(RegExp(r'(\d+)$').firstMatch(tag)?.group(1) ?? '');
+      // Only our own per-build tags count (v1.6.9-57). An older hand-made
+      // release such as v1.6.9 must never be read as a build number.
+      final build = int.tryParse(RegExp(r'-(\d+)$').firstMatch(tag)?.group(1) ?? '');
       final assets = (j['assets'] as List?) ?? const [];
       for (final raw in assets) {
         final a = raw as Map<String, dynamic>;
