@@ -63,3 +63,5 @@ jobs:
 # trigger for build 45: re-run the link job on the bumped commit
 
 # re-run for build 45 after the runner failed the apk build step (run 219)
+
+# build 46: link job for the drawer + typed group names build
