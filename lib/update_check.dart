@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert' show jsonDecode;
 import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -16,7 +17,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'theme.dart';
 
 /// Build number of this app. Keep in step with pubspec.yaml (+N).
-const int kBuildNumber = 56;
+const int kBuildNumber = 57;
 const String kVersionName = '1.6.9';
 
 class UpdateInfo {
@@ -50,11 +51,53 @@ class UpdateInfo {
   bool get isNewer => build > kBuildNumber;
 }
 
-/// Reads the published latest-build record. Replaceable in tests.
-Future<Map<String, dynamic>?> Function() updateFetcher = () async {
-  final d = await FirebaseFirestore.instance.collection('app').doc('latest').get();
-  return d.data();
-};
+/// Reads the newest published build. Replaceable in tests.
+///
+/// The source of truth is his own repository: each build is published there as
+/// a release asset, and that URL returns the apk itself, which is what the
+/// in-app download needs. The small `app/latest` document stays as a fallback
+/// for the case where the release cannot be read, so one broken route never
+/// leaves him without a notice.
+Future<Map<String, dynamic>?> Function() updateFetcher = _fetchPublished;
+
+const String kRepo = 'raoufmayouf64/rafiq-platform';
+
+Future<Map<String, dynamic>?> _fetchPublished() async {
+  try {
+    final res = await http.get(
+      Uri.parse('https://api.github.com/repos/$kRepo/releases/latest'),
+      headers: const {'Accept': 'application/vnd.github+json'},
+    ).timeout(const Duration(seconds: 8));
+    if (res.statusCode == 200) {
+      final j = jsonDecode(res.body) as Map<String, dynamic>;
+      final tag = (j['tag_name'] ?? '').toString();
+      final build = int.tryParse(RegExp(r'(\d+)$').firstMatch(tag)?.group(1) ?? '');
+      final assets = (j['assets'] as List?) ?? const [];
+      for (final raw in assets) {
+        final a = raw as Map<String, dynamic>;
+        final name = (a['name'] ?? '').toString();
+        if (!name.toLowerCase().endsWith('.apk')) continue;
+        final url = (a['browser_download_url'] ?? '').toString();
+        if (build == null || build == 0 || url.isEmpty) break;
+        return {
+          'build': build,
+          'version': (j['name'] ?? '').toString(),
+          'url': url,
+          'notes': (j['name'] ?? '').toString(),
+          'size': a['size'],
+        };
+      }
+    }
+  } catch (_) {
+    // Fall through to the document.
+  }
+  try {
+    final d = await FirebaseFirestore.instance.collection('app').doc('latest').get();
+    return d.data();
+  } catch (_) {
+    return null;
+  }
+}
 
 enum UpdateState { newer, upToDate, failed }
 

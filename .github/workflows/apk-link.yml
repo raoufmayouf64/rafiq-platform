@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 permissions:
   actions: read
-  contents: read
+  contents: write
 jobs:
   link:
     runs-on: ubuntu-latest
@@ -51,10 +51,28 @@ jobs:
           LINK=$(printf '%s' "$RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("data",{}).get("downloadPage",""))')
           MD5=$(cut -d' ' -f1 /tmp/apk.md5)
           [ "$STATUS" = "ok" ] || { echo "ABORT: upload status '$STATUS'"; exit 1; }
+          # The same file also goes on his own repository as a release asset:
+          # that URL returns the apk itself, which is what the in-app update
+          # needs. One tag per build, so a client can never get an older file
+          # behind a link that says it is newer.
+          VER=$(gh api "repos/$GITHUB_REPOSITORY/contents/pubspec.yaml?ref=$SHA" --jq .content \
+            | base64 -d | grep -m1 '^version:' | cut -d+ -f2 | tr -d ' \r')
+          [ -n "$VER" ] || { echo "ABORT: no build number in pubspec"; exit 1; }
+          TAG="v1.6.9-$VER"
+          SIZE=$(stat -c %s "$APK")
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "1.6.9 build $VER" \
+            --notes "build $VER" >/dev/null 2>&1 || true
+          gh release upload "$TAG" "$APK" -R "$GITHUB_REPOSITORY" --clobber >/dev/null
+          NAME=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name|endswith(".apk")) | .name' | head -1)
+          [ -n "$NAME" ] || { echo "ABORT: release asset missing"; exit 1; }
+          DIRECT="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$NAME"
           {
             echo "### APK"
             echo "link: $LINK"
             echo "md5: $MD5"
+            echo "direct: $DIRECT"
+            echo "tag: $TAG"
+            echo "size: $SIZE"
             echo "build run: $RID"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -87,3 +105,5 @@ jobs:
 # link trigger for build 55 (about voice-over)
 
 # link trigger for build 56 (update dialog wording, lاحقًا memory, md5/size check)
+
+# link trigger for build 57 (release asset as the direct apk url)
