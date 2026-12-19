@@ -76,11 +76,10 @@ class _ModulePillState extends State<ModulePill> {
         onTap: _toggle,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
+          child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Flexible(
                 child: Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    softWrap: true,
                     style: TextStyle(
                         fontFamily: Ds.fontFamily,
                         color: AppColors.muted,
