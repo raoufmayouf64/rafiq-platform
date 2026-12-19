@@ -5,8 +5,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -14,7 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'theme.dart';
 
 /// Build number of this app. Keep in step with pubspec.yaml (+N).
-const int kBuildNumber = 55;
+const int kBuildNumber = 56;
 const String kVersionName = '1.6.9';
 
 class UpdateInfo {
@@ -22,14 +24,27 @@ class UpdateInfo {
   final String version;
   final String url;
   final String notes;
-  const UpdateInfo(this.build, this.version, this.url, this.notes);
+
+  /// What the published file must weigh and hash to. Empty or zero means the
+  /// record did not say, and only the apk signature check applies.
+  final String md5;
+  final int size;
+  const UpdateInfo(this.build, this.version, this.url, this.notes, {this.md5 = '', this.size = 0});
 
   static UpdateInfo? fromMap(Map<String, dynamic>? m) {
     if (m == null) return null;
     final b = m['build'];
     final url = (m['url'] ?? '').toString();
     if (b is! num || url.isEmpty) return null;
-    return UpdateInfo(b.toInt(), (m['version'] ?? '').toString(), url, (m['notes'] ?? '').toString());
+    final sz = m['size'];
+    return UpdateInfo(
+      b.toInt(),
+      (m['version'] ?? '').toString(),
+      url,
+      (m['notes'] ?? '').toString(),
+      md5: (m['md5'] ?? '').toString().trim().toLowerCase(),
+      size: sz is num ? sz.toInt() : 0,
+    );
   }
 
   bool get isNewer => build > kBuildNumber;
@@ -75,9 +90,30 @@ bool isDirectApk(String url) {
 
 /// Downloads the APK to the app cache and returns its path. [onProgress]
 /// gets 0..1 (or -1 when the size is unknown). Replaceable in tests.
-Future<String> Function(String url, void Function(double) onProgress) apkDownloader = _downloadApk;
+Future<String> Function(String url, void Function(double) onProgress, {String md5, int size}) apkDownloader =
+    _downloadApk;
 
-Future<String> _downloadApk(String url, void Function(double) onProgress) async {
+/// md5 of a file on disk, read in chunks so an 80 MB apk does not sit in memory.
+Future<String> md5OfFile(String path) async {
+  final sink = _DigestSink();
+  final input = md5.startChunkedConversion(sink);
+  await for (final chunk in File(path).openRead()) {
+    input.add(chunk);
+  }
+  input.close();
+  return sink.value.toString();
+}
+
+class _DigestSink implements Sink<Digest> {
+  Digest? _last;
+  @override
+  void add(Digest data) => _last = data;
+  @override
+  void close() {}
+  Digest get value => _last ?? Digest(const <int>[]);
+}
+
+Future<String> _downloadApk(String url, void Function(double) onProgress, {String md5 = '', int size = 0}) async {
   final dir = await getTemporaryDirectory();
   final file = File('${dir.path}/alrafiq-update.apk');
   if (file.existsSync()) file.deleteSync();
@@ -103,6 +139,16 @@ Future<String> _downloadApk(String url, void Function(double) onProgress) async 
     if (head.length < 2 || head[0] != 0x50 || head[1] != 0x4B) {
       file.deleteSync();
       throw const FormatException('not an apk');
+    }
+    // The published record says what the file must weigh and hash to. A file
+    // that does not match is thrown away, never handed to the installer.
+    if (size > 0 && file.lengthSync() != size) {
+      file.deleteSync();
+      throw const FormatException('size mismatch');
+    }
+    if (md5.isNotEmpty && await md5OfFile(file.path) != md5.toLowerCase()) {
+      file.deleteSync();
+      throw const FormatException('md5 mismatch');
     }
     return file.path;
   } finally {
@@ -144,7 +190,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     try {
       final path = await apkDownloader(u.url, (p) {
         if (mounted) setState(() => progress = p);
-      });
+      }, md5: u.md5, size: u.size);
       await apkInstaller(path);
       if (mounted) Navigator.pop(context);
     } catch (_) {
@@ -165,9 +211,10 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       child: AlertDialog(
         backgroundColor: AppColors.surface,
         icon: Icon(Icons.system_update_alt_rounded, size: 34, color: AppColors.primary),
-        title: Text('إصدار جديد ${u.version}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+        title: const Text('تحديث جديد متوفر', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (u.notes.isNotEmpty) Text(u.notes, style: const TextStyle(fontSize: 14.5, height: 1.6)),
+          const Text('وصل التحديث الجديد، نسخة أكثر تطورًا ومع ميزات جديدة.',
+              style: TextStyle(fontSize: 14.5, height: 1.6)),
           if (busy) ...[
             const SizedBox(height: 16),
             LinearProgressIndicator(key: const ValueKey('update-progress'), value: progress > 0 ? progress : null),
@@ -189,16 +236,43 @@ class _UpdateDialogState extends State<_UpdateDialog> {
           ],
         ]),
         actions: [
-          if (!busy) TextButton(onPressed: () => Navigator.pop(context), child: const Text('لاحقاً')),
+          if (!busy)
+            TextButton(
+              key: const ValueKey('update-later'),
+              onPressed: () {
+                // Put off for this build only: it is offered again for the next.
+                unawaited(rememberDeclinedBuild(u.build));
+                Navigator.pop(context);
+              },
+              child: const Text('لاحقًا'),
+            ),
           if (!busy)
             FilledButton(
               key: const ValueKey('update-go'),
               onPressed: _go,
-              child: Text(error == null ? 'تنزيل وتثبيت' : 'إعادة المحاولة'),
+              child: Text(error == null ? 'تحديث الآن' : 'إعادة المحاولة'),
             ),
         ],
       ),
     );
+  }
+}
+
+/// Remembers the build he put off, so it is not asked again until a newer one
+/// is published. Shared with the launch check.
+Future<void> rememberDeclinedBuild(int build) async {
+  try {
+    final p = await SharedPreferences.getInstance();
+    await p.setInt('update_dismissed_build', build);
+  } catch (_) {}
+}
+
+Future<int?> declinedBuild() async {
+  try {
+    final p = await SharedPreferences.getInstance();
+    return p.getInt('update_dismissed_build');
+  } catch (_) {
+    return null;
   }
 }
 
@@ -273,6 +347,9 @@ class _UpdateWatcherState extends State<UpdateWatcher> with WidgetsBindingObserv
       return;
     }
     if (r.state != UpdateState.newer || !mounted || _showing) return;
+    final declined = await declinedBuild();
+    if (declined != null && declined >= r.info!.build) return;
+    if (!mounted) return;
     _showing = true;
     await showUpdateDialog(context, r.info!);
     _showing = false;

@@ -472,7 +472,7 @@ void main() {
 
   testWidgets('update dialog downloads and installs', (t) async {
     final calls = <String>[];
-    apkDownloader = (url, on) async {
+    apkDownloader = (url, on, {md5 = '', size = 0}) async {
       on(0.5);
       calls.add('dl:$url');
       return '/tmp/x.apk';
@@ -483,11 +483,11 @@ void main() {
         child: const Text('go')))));
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
-    expect(find.text('إصدار جديد 9.9.9'), findsOneWidget);
+    expect(find.text('تحديث جديد متوفر'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('update-go')));
     await t.pumpAndSettle();
     expect(calls, ['dl:https://e.com/a.apk', 'install:/tmp/x.apk']);
-    apkDownloader = (u, o) async => throw StateError('x');
+    apkDownloader = (u, o, {md5 = '', size = 0}) async => throw StateError('x');
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('update-go')));

@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 
-import '../update_notice.dart';
 import '../app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -61,7 +60,7 @@ class _TeacherShellState extends State<TeacherShell> {
         return true;
       },
       child: Scaffold(
-      body: UpdateNotice(child: IndexedStack(index: index, children: pages)),
+      body: IndexedStack(index: index, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,
         onDestinationSelected: (i) => setState(() => index = i),
