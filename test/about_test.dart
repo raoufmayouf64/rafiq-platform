@@ -17,6 +17,16 @@ void main() {
     // The wording he had in settings, kept word for word.
     expect(find.textContaining('الرفيق منصة تساعد الأستاذ على تسيير مقياسه'), findsOneWidget);
     expect(find.text('جامعة محمد بوضياف – المسيلة'), findsOneWidget);
+    expect(find.textContaining('مشروع وزاري'), findsOneWidget);
+    // The three steps, in the app's own words.
+    expect(find.text('كيفاش تستعمل التطبيق'), findsOneWidget);
+    expect(find.text('انشر المقياس ووافق على الطلبات'), findsOneWidget);
+    expect(find.text('سجّل الحصة والحضور'), findsOneWidget);
+    expect(find.text('أدخل النقاط وتابع البحوث'), findsOneWidget);
+    // The student's route in is a join request the teacher approves, not a code.
+    expect(find.textContaining('برمز المقياس'), findsNothing);
+    // The way to report a problem.
+    expect(find.text('عندي مشكل'), findsOneWidget);
   });
 
   testWidgets('the entrance finishes quickly and does not loop', (t) async {
@@ -24,7 +34,7 @@ void main() {
       textDirection: TextDirection.rtl,
       child: MaterialApp(theme: buildTheme(), home: const AboutScreen()),
     ));
-    await t.pump(const Duration(milliseconds: 800));
+    await t.pump(const Duration(milliseconds: 1300));
     // Nothing is left animating: the tree settles without more frames.
     expect(t.hasRunningAnimations, isFalse);
   });
@@ -39,10 +49,27 @@ void main() {
     ));
     await t.pump(const Duration(milliseconds: 50));
     expect(find.text('إيقاف الصوت'), findsOneWidget);
+    await t.ensureVisible(find.text('إيقاف الصوت'));
+    await t.pump();
     await t.tap(find.text('إيقاف الصوت'));
     await t.pump();
     expect(stops, 1);
     expect(find.text('إيقاف الصوت'), findsNothing);
+  });
+
+  testWidgets('the problem row opens the form', (t) async {
+    await t.pumpWidget(Directionality(
+      textDirection: TextDirection.rtl,
+      child: MaterialApp(theme: buildTheme(), home: const AboutScreen()),
+    ));
+    await t.pump(const Duration(milliseconds: 1400));
+    await t.ensureVisible(find.text('عندي مشكل'));
+    await t.pump();
+    await t.tap(find.text('عندي مشكل'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('أرسل'), findsOneWidget);
   });
 
   testWidgets('leaving the screen stops the voice-over', (t) async {

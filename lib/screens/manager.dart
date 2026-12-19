@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -5,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
 import '../store.dart';
+import '../reports.dart';
 import '../theme.dart';
+import 'reports_screen.dart';
 import 'research_mgmt.dart' show softCard;
 
 /// One student card waiting for the manager's attestation.
@@ -45,6 +48,9 @@ class ManagerQueueScreen extends StatelessWidget {
   final Future<void> Function()? onSignOut;
   final bool signingOut;
   final VoidCallback? onTeach;
+  /// Reports people sent from «عندي مشكل», and how many are still unread.
+  final int unreadReports;
+  final VoidCallback? onOpenReports;
 
   const ManagerQueueScreen({
     super.key,
@@ -61,6 +67,8 @@ class ManagerQueueScreen extends StatelessWidget {
     this.onSignOut,
     this.signingOut = false,
     this.onTeach,
+    this.unreadReports = 0,
+    this.onOpenReports,
   });
 
   @override
@@ -99,6 +107,10 @@ class ManagerQueueScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 26),
               children: [
                 if (error != null) _errorBox(error!),
+                if (onOpenReports != null) ...[
+                  _reportsEntry(),
+                  const SizedBox(height: 12),
+                ],
                 Row(children: [
                   Expanded(child: _tally('${cards.length}', 'بطاقة طالب', Icons.badge_outlined, AppColors.warn)),
                   const SizedBox(width: 10),
@@ -152,6 +164,51 @@ class ManagerQueueScreen extends StatelessWidget {
             Text(label, style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ]),
         ]),
+      );
+
+  /// The way into the messages: what people reported, and how many are new.
+  Widget _reportsEntry() => Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onOpenReports,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: softCard(),
+            child: Row(children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12)),
+                child: Icon(Icons.forum_outlined, color: AppColors.primary, size: 21),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('الرسائل',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  Text('ما يرسله الأساتذة والطلبة من «عندي مشكل»',
+                      style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                ]),
+              ),
+              if (unreadReports > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text('$unreadReports',
+                      style: TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.surface)),
+                ),
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right, size: 20, color: AppColors.muted),
+            ]),
+          ),
+        ),
       );
 
   Widget _section(String title, String sub, int n) => Padding(
@@ -323,7 +380,9 @@ class ManagerScreen extends StatefulWidget {
   /// His teaching side: a manager is a teacher too, and the queue must not be
   /// a door that closes behind him.
   final VoidCallback? onTeach;
-  const ManagerScreen({super.key, required this.store, this.onSignOut, this.onTeach});
+  /// Replaceable in tests. In the app the reports come from Firestore.
+  final ReportsSource? reports;
+  const ManagerScreen({super.key, required this.store, this.onSignOut, this.onTeach, this.reports});
 
   @override
   State<ManagerScreen> createState() => _ManagerScreenState();
@@ -337,10 +396,45 @@ class _ManagerScreenState extends State<ManagerScreen> {
   bool _signingOut = false;
   String? _error;
 
+  ReportsSource? _reports;
+  StreamSubscription<List<ProblemReport>>? _reportsSub;
+  List<ProblemReport> _messages = const [];
+
   @override
   void initState() {
     super.initState();
     _load();
+    _watchReports();
+  }
+
+  /// The messages are a convenience on top of the queue: a store that cannot be
+  /// read here leaves the entry empty instead of breaking the screen.
+  void _watchReports() {
+    try {
+      final src = widget.reports ?? FirestoreReports();
+      _reports = src;
+      _reportsSub = src.watch().listen(
+        (list) {
+          if (!mounted) return;
+          setState(() => _messages = list);
+        },
+        onError: (_) {},
+      );
+    } catch (_) {
+      // No store here: nothing to show.
+    }
+  }
+
+  @override
+  void dispose() {
+    _reportsSub?.cancel();
+    super.dispose();
+  }
+
+  void _openReports() {
+    final src = _reports;
+    if (src == null) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReportsScreen(source: src)));
   }
 
   Future<void> _load() async {
@@ -508,6 +602,8 @@ class _ManagerScreenState extends State<ManagerScreen> {
       onSignOut: _signOut,
       signingOut: _signingOut,
       onTeach: widget.onTeach,
+      unreadReports: _messages.where((m) => !m.read).length,
+      onOpenReports: _reports == null ? null : _openReports,
       onApproveCard: (c) => _reviewCard(_byUid(c.uid), true),
       onRejectCard: (c) async {
         final reason = await _askReason(c.name);

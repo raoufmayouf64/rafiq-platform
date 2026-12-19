@@ -104,6 +104,24 @@ service cloud.firestore {
         && (da.size() == 0 || db.size() == 0 || da == db);
     }
 
+    // What people send from «عندي مشكل». Anyone signed in writes their own
+    // report and nothing else: the uid must be theirs, the text is bounded and
+    // a report is born unread. Reading the list, and marking one read, is the
+    // platform owner's alone: isAdmin() is the admin account, nobody else.
+    match /reports/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['text', 'name', 'role', 'uid', 'build', 'version', 'at', 'read'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 600
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.role in ['teacher', 'student']
+        && request.resource.data.read == false;
+      allow read, update, delete: if isAdmin();
+    }
+
     // Latest published build, for the in-app update check. Read-only for
     // signed-in users; written only from the Firebase console.
     match /app/{doc} {

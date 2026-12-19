@@ -15,6 +15,7 @@ import '../theme.dart';
 import 'notice_banner.dart';
 import 'chat_screens.dart';
 import 'discussion_screens.dart';
+import 'about.dart' show AboutScreen;
 import 'more.dart' show StudentSettingsScreen;
 import 'qr_screens.dart';
 import '../widgets.dart';
@@ -880,6 +881,14 @@ class _StudentHomeState extends State<StudentHome> {
                   label: 'الإعدادات',
                   onTap: () => go(() => Navigator.push(context,
                       MaterialPageRoute(builder: (_) => StudentSettingsScreen(onSignOut: widget.onSignOut)))),
+                ),
+                // The same About screen the teacher has, with the student's own
+                // steps and the student role on a problem report.
+                DrawerTile(
+                  icon: Icons.info_outline,
+                  label: 'حول التطبيق',
+                  onTap: () => go(() => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const AboutScreen(role: 'student')))),
                 ),
                 const SizedBox(height: 8),
               ]),
