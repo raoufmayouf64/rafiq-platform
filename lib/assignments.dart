@@ -38,6 +38,25 @@ class Assignment {
 String lockIdOf(String moduleId, String yearKey, String groupKey) =>
     '${moduleId}__${yearKey}__$groupKey';
 
+/// The document written when a teacher first claims groups in a module. It
+/// carries the groups he is claiming because the rules refuse an assignment
+/// with an empty list, and a group lock is only allowed once this exists.
+Map<String, dynamic> assignmentSeed({
+  required String moduleId,
+  required String teacherUid,
+  required String yearKey,
+  required String portalCode,
+  required List<String> groups,
+}) =>
+    {
+      'moduleId': moduleId,
+      'teacherUid': teacherUid,
+      'yearKey': yearKey,
+      'groups': List<String>.of(groups),
+      'portalCode': portalCode,
+      'createdAt': FieldValue.serverTimestamp(),
+    };
+
 /// The academic year as a key, so «ليسانس 1» and «ليسانس1» are the same year.
 String yearKeyOf(String level) => Student.normKey(level);
 
@@ -164,21 +183,26 @@ class AssignmentService {
     final mine = <String>[];
     final taken = <TakenGroup>[];
 
-    // The assignment first, because a lock points at it.
-    try {
-      final cur = await asg.get();
-      if (!cur.exists) {
-        await asg.set({
-          'moduleId': moduleId,
-          'teacherUid': teacherUid,
-          'yearKey': yk,
-          'groups': <String>[],
-          'portalCode': portalCode,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
+    // The assignment first, because a lock points at it. It is written with
+    // the groups he is claiming, not empty: the rules refuse an assignment
+    // with no groups, and a lock is only allowed once his assignment exists.
+    // Written empty, the assignment never appeared, every lock was then
+    // refused, and the screen said «مأخوذ من أستاذ آخر» about a free name.
+    if (keys.isNotEmpty) {
+      try {
+        final cur = await asg.get();
+        if (!cur.exists) {
+          await asg.set(assignmentSeed(
+            moduleId: moduleId,
+            teacherUid: teacherUid,
+            yearKey: yk,
+            portalCode: portalCode,
+            groups: keys,
+          ));
+        }
+      } on FirebaseException catch (e) {
+        if (e.code != 'permission-denied') rethrow;
       }
-    } on FirebaseException catch (e) {
-      if (e.code != 'permission-denied') rethrow;
     }
 
     for (final k in keys) {
@@ -195,13 +219,18 @@ class AssignmentService {
         mine.add(k);
       } on FirebaseException catch (e) {
         if (e.code != 'permission-denied') rethrow;
-        // Someone holds it. Ask who, so the app can say it plainly.
-        var name = '';
+        // Denied. Only call it taken when somebody else really holds it; if
+        // the lock is not there, the save itself failed and naming a
+        // colleague would be a lie about a name that is free.
+        var holder = '';
+        var exists = false;
         try {
           final d = await ref.get();
-          name = await _teacherName((d.data()?['teacherUid'] ?? '').toString());
+          exists = d.exists;
+          holder = (d.data()?['teacherUid'] ?? '').toString();
         } catch (_) {}
-        taken.add(TakenGroup(k, name));
+        if (!exists) rethrow;
+        taken.add(TakenGroup(k, await _teacherName(holder)));
       }
     }
 
