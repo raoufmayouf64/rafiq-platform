@@ -66,7 +66,7 @@ class _GradesScreenState extends State<GradesScreen> {
               ),
               Text(st.fullName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               const SizedBox(height: 3),
-              Text('نقاط الحضور: ${Calc.fmt(Calc.attendancePoints(app.view, st.id))} من 2 (تلقائية)',
+              Text('نقاط الحضور: ${Calc.attendanceNote(app.view, st.id)}',
                   style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
               const SizedBox(height: 2),
               Text('نقاط الأعمال الموجهة: ${Calc.fmt(Calc.average(app.view, st.id))} من 20',

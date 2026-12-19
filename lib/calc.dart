@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'scope.dart';
 
 /// Pure grade and attendance logic. Kept free of Flutter so it is unit tested.
 class Calc {
@@ -25,7 +26,11 @@ class Calc {
     String key = '';
     for (final st in s.students) {
       if (st.id == studentId) {
-        key = Student.groupKey(st.group);
+        // The same reduction the roster and the sessions use: «فوج 7 ·
+        // مجموعة 2» is فوج 7 here, exactly as it is on the students screen and
+        // in the session list. A second reduction made his attendance points
+        // vanish while his group card still listed him.
+        key = studentGroupKeyOf(st.group);
         break;
       }
     }
@@ -58,6 +63,17 @@ class Calc {
   static double? attendancePoints(Snapshot s, String studentId) {
     final r = attendanceRate(s, studentId);
     return r == null ? null : 2 * r;
+  }
+
+  /// What the marks sheet says about attendance: the automatic points, or a
+  /// plain note when there is nothing to compute from. It never turns a
+  /// missing record into a zero, and it never shows a bare dash without
+  /// saying why.
+  static String attendanceNote(Snapshot s, String studentId) {
+    final p = attendancePoints(s, studentId);
+    if (p != null) return '${fmt(p)} من 2 (تلقائية)';
+    if (s.sessions.isEmpty) return 'لا حصص مسجّلة بعد';
+    return 'لا حصة لهذا الفوج بعد';
   }
 
   /// Attendance grade out of 20, or null when there are no sessions. The
