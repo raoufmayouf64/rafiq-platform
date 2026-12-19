@@ -7,6 +7,10 @@ on:
   push:
     paths:
       - '.github/workflows/apk-link.yml'
+      # A build is only useful to him once it has a link: a version bump starts
+      # the delivery as well, so no build lands without its gofile link and its
+      # release asset.
+      - 'pubspec.yaml'
   workflow_dispatch:
 permissions:
   actions: read
