@@ -6,6 +6,7 @@ import '../auth_service.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../design_system.dart';
 import 'research_mgmt.dart' show softCard;
 
 /// One module row with a radio mark. Used in the drawer switcher.
@@ -68,17 +69,25 @@ class _ModulePillState extends State<ModulePill> {
     final name = app.course.name;
     final label = (name.isEmpty || name == 'اسم المقياس') ? 'مقياس بدون اسم' : name;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // The module line under his name: plain text, no filled pill, so the
+      // drawer reads as one flat sheet. Tapping it still opens the list.
       InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
         onTap: _toggle,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
-          child: Row(children: [
-            Icon(Icons.menu_book_outlined, color: AppColors.primary, size: 20),
-            const SizedBox(width: 8),
-            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: 14))),
-            Icon(open ? Icons.expand_less : Icons.unfold_more, color: AppColors.primary),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontFamily: Ds.fontFamily,
+                        color: AppColors.muted,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5))),
+            const SizedBox(width: 6),
+            Icon(open ? Icons.expand_less : Icons.unfold_more, color: AppColors.muted, size: 18),
           ]),
         ),
       ),

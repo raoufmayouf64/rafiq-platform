@@ -521,8 +521,9 @@ void main() {
     // Open via the AppBar hamburger (right side in RTL).
     await t.tap(find.byIcon(Icons.menu));
     await t.pumpAndSettle();
-    expect(find.text('T'), findsOneWidget);
-    expect(find.text('teacher@example.com'), findsOneWidget);
+    // The head is the logo, the name, the role pill and the course line; the
+    // account address is no longer printed there.
+    expect(find.text('أستاذ'), findsWidgets);
     for (final label in ['الرئيسية', 'الطلبة', 'الحضور', 'النقاط', 'التعريف بالمقياس', 'الإعدادات', 'تسجيل الخروج']) {
       expect(find.text(label), findsWidgets, reason: label);
     }

@@ -322,6 +322,7 @@ class DrawerTile extends StatelessWidget {
   final String? hint;
   final bool selected;
   final Color? tone;
+  final bool divider;
   final VoidCallback onTap;
   const DrawerTile({
     super.key,
@@ -330,54 +331,52 @@ class DrawerTile extends StatelessWidget {
     this.hint,
     this.selected = false,
     this.tone,
+    this.divider = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final t = tone ?? AppColors.primary;
-    final c = tone ?? (selected ? AppColors.primary : AppColors.text);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      child: Material(
-        color: selected ? AppColors.primary.withValues(alpha: 0.10) : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
+    final tint = tone ?? (selected ? AppColors.primary : AppColors.muted);
+    final labelColor = tone ?? (selected ? AppColors.primary : AppColors.text);
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Material(
+          color: selected ? AppColors.primary.withValues(alpha: 0.10) : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: t.withValues(alpha: selected ? 0.18 : 0.10),
-                  borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+              child: Row(children: [
+                Icon(icon, size: 20, color: tint),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(label,
+                        style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
+                            color: labelColor)),
+                    if (hint != null) ...[
+                      const SizedBox(height: 2),
+                      Text(hint!, maxLines: 2, style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                    ],
+                  ]),
                 ),
-                child: Icon(icon, size: 19, color: t),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(label,
-                      style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                          color: c)),
-                  if (hint != null) ...[
-                    const SizedBox(height: 1),
-                    Text(hint!, maxLines: 2, style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
-                  ],
-                ]),
-              ),
-              if (selected) Icon(Icons.chevron_left, size: 18, color: AppColors.primary),
-            ]),
+              ]),
+            ),
           ),
         ),
       ),
-    );
+      if (divider)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Container(height: 1, color: Ds.line),
+        ),
+    ]);
   }
 }
 

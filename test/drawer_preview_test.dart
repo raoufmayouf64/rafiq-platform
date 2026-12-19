@@ -6,6 +6,7 @@ import 'package:rafiq_app/screens/portal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 import 'package:rafiq_app/screens/shell.dart';
+import 'package:rafiq_app/theme.dart' show darkMode, rebuildAll;
 import 'screens_test.dart' show host, shot, loadFonts, seeded;
 
 class _S extends PortalSource {
@@ -33,13 +34,31 @@ void main() {
     await t.runAsync(() => app.store.saveCourse(app.course.copyWith(profName: 'عبد الرزاق غزال', profTitle: 'أستاذ محاضر')));
     await t.pumpWidget(host(ChangeNotifierProvider.value(
       value: app,
-      child: TeacherShell(email: 'abderrazzek.ghezal@univ-msila.dz', onSignOut: () async {}),
+      child: TeacherShell(initial: 2, email: 'abderrazzek.ghezal@univ-msila.dz', onSignOut: () async {}),
     )));
     await t.pump(const Duration(milliseconds: 500));
     await t.tap(find.byIcon(Icons.menu).first);
     await t.pump(const Duration(milliseconds: 400));
     await t.pump(const Duration(milliseconds: 400));
+    // Let the logo decode before the frame, or it captures blank.
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 120)));
+    await t.pump(const Duration(milliseconds: 60));
     await shot(t, 'g3_drawer_full');
+
+    // Dark mode, same drawer, with الحضور still the selected row.
+    darkMode.value = true;
+    rebuildAll();
+    await t.pumpWidget(host(ChangeNotifierProvider.value(
+      value: app,
+      child: TeacherShell(initial: 2, email: 'abderrazzek.ghezal@univ-msila.dz', onSignOut: () async {}),
+    )));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.byIcon(Icons.menu).first);
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, 'g6_drawer_dark');
+    darkMode.value = false;
+    rebuildAll();
   });
 
   testWidgets('student drawer preview', (t) async {

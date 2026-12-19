@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../design_system.dart';
 import 'attendance.dart';
 import 'dashboard.dart';
 import 'notice_banner.dart';
@@ -101,47 +102,43 @@ class TeacherDrawer extends StatelessWidget {
     }
     final mail = (email ?? '').trim();
     if (name.isEmpty && mail.isNotEmpty) name = mail.split('@').first;
-    final initial = name.isEmpty ? '?' : name.substring(0, 1).toUpperCase();
     return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
-        // A soft tinted panel instead of a hairline: the identity block reads
-        // as the head of the drawer rather than as another list row.
-        decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.06),
-          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // The app's own mark, top of the sheet.
+        Align(
+          alignment: AlignmentDirectional.topStart,
+          child: Image.asset('assets/logo.png', height: 56, fit: BoxFit.contain),
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Container(
-              width: 56,
-              height: 56,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF06639E), Color(0xFF1AB5A0)]),
-              ),
-              child: Text(initial, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(name.isEmpty ? 'أستاذ' : name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                if (mail.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(mail, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: numStyle(size: 12.5, color: AppColors.muted)),
-                ],
-              ]),
-            ),
-          ]),
-          const SizedBox(height: 12),
-          ModulePill(email: email, onClose: () => Navigator.pop(context)),
+        const SizedBox(height: 14),
+        Row(children: [
+          Flexible(
+            child: Text(name.isEmpty ? 'أستاذ' : name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontFamily: Ds.fontFamily, fontSize: 18, fontWeight: FontWeight.w800, color: Ds.ink)),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+            decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.10),
+                borderRadius: const BorderRadius.all(Ds.rPill)),
+            child: Text('أستاذ',
+                style: TextStyle(
+                    fontFamily: Ds.fontFamily,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary)),
+          ),
+          const Spacer(),
         ]),
-      );
+        const SizedBox(height: 8),
+        ModulePill(email: email, onClose: () => Navigator.pop(context)),
+      ]),
+    );
   }
 
   @override
@@ -157,67 +154,82 @@ class TeacherDrawer extends StatelessWidget {
       child: SafeArea(
         child: Column(children: [
           _header(context),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Container(height: 1, color: Ds.line),
+          ),
           Expanded(
             child: SingleChildScrollView(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const DrawerSection('الأقسام'),
-                for (var i = 0; i < 4; i++)
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (var i = 0; i < 4; i++)
+                    DrawerTile(
+                      icon: const [
+                        Icons.dashboard_outlined,
+                        Icons.groups_outlined,
+                        Icons.fact_check_outlined,
+                        Icons.grade_outlined,
+                      ][i],
+                      label: const ['الرئيسية', 'الطلبة', 'الحضور', 'النقاط'][i],
+                      selected: current == i,
+                      divider: true,
+                      onTap: () => go(() => onSelectTab(i)),
+                    ),
                   DrawerTile(
-                    icon: const [
-                      Icons.dashboard_outlined,
-                      Icons.groups_outlined,
-                      Icons.fact_check_outlined,
-                      Icons.grade_outlined,
-                    ][i],
-                    label: const ['الرئيسية', 'الطلبة', 'الحضور', 'النقاط'][i],
-                    selected: current == i,
-                    onTap: () => go(() => onSelectTab(i)),
+                    icon: Icons.groups_2_outlined,
+                    label: 'أفواج',
+                    divider: true,
+                    onTap: () => go(() => pushApp(context, const GroupsScreen())),
                   ),
-                const DrawerSection('المقياس'),
-                DrawerTile(
-                  icon: Icons.groups_2_outlined,
-                  label: 'أفواج',
-                  onTap: () => go(() => pushApp(context, const GroupsScreen())),
-                ),
-                DrawerTile(
-                  icon: Icons.assignment_outlined,
-                  label: 'إدارة البحوث',
-                  onTap: () => go(() => pushApp(context, const ResearchMgmtScreen())),
-                ),
-                DrawerTile(
-                  icon: Icons.how_to_reg_outlined,
-                  label: 'طلبات الطلبة',
-                  onTap: () => go(() => pushApp(context, const RequestsScreen())),
-                ),
-                DrawerTile(
-                  icon: Icons.forum_outlined,
-                  label: 'فضاء النقاش',
-                  hint: 'نقاش مشترك مع طلبة كل مقياس',
-                  onTap: () => go(() => pushApp(context, const SpaceModulesScreen())),
-                ),
-                DrawerTile(
-                  icon: Icons.menu_book_outlined,
-                  label: 'التعريف بالمقياس',
-                  onTap: () => go(() => pushApp(context, const CourseScreen())),
-                ),
-                const DrawerSection('الحساب'),
-                DrawerTile(
-                  icon: Icons.library_books_outlined,
-                  label: 'مقاييسي',
-                  onTap: () => go(() => pushApp(context, const ModulesScreen())),
-                ),
-                DrawerTile(
-                  icon: Icons.settings_outlined,
-                  label: 'الإعدادات',
-                  onTap: () => go(() => pushApp(context, SettingsScreen(onSignOut: onSignOut))),
-                ),
-                const SizedBox(height: 8),
-              ]),
+                  DrawerTile(
+                    icon: Icons.assignment_outlined,
+                    label: 'إدارة البحوث',
+                    divider: true,
+                    onTap: () => go(() => pushApp(context, const ResearchMgmtScreen())),
+                  ),
+                  DrawerTile(
+                    icon: Icons.how_to_reg_outlined,
+                    label: 'طلبات الطلبة',
+                    divider: true,
+                    onTap: () => go(() => pushApp(context, const RequestsScreen())),
+                  ),
+                  DrawerTile(
+                    icon: Icons.forum_outlined,
+                    label: 'فضاء النقاش',
+                    hint: 'نقاش مشترك مع طلبة كل مقياس',
+                    divider: true,
+                    onTap: () => go(() => pushApp(context, const SpaceModulesScreen())),
+                  ),
+                  DrawerTile(
+                    icon: Icons.menu_book_outlined,
+                    label: 'التعريف بالمقياس',
+                    divider: true,
+                    onTap: () => go(() => pushApp(context, const CourseScreen())),
+                  ),
+                  DrawerTile(
+                    icon: Icons.library_books_outlined,
+                    label: 'مقاييسي',
+                    divider: true,
+                    onTap: () => go(() => pushApp(context, const ModulesScreen())),
+                  ),
+                  DrawerTile(
+                    icon: Icons.settings_outlined,
+                    label: 'الإعدادات',
+                    divider: false,
+                    onTap: () => go(() => pushApp(context, SettingsScreen(onSignOut: onSignOut))),
+                  ),
+                ]),
+              ),
             ),
           ),
           if (onSignOut != null) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Container(height: 1, color: Ds.line),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
               child: DrawerTile(
                 icon: Icons.logout,
                 label: 'تسجيل الخروج',
