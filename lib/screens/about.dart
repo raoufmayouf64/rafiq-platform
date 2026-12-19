@@ -1,7 +1,41 @@
+import 'dart:io' show Platform;
+
+import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design_system.dart';
 import '../update_check.dart';
+
+/// The voice-over on the About screen.
+///
+/// It plays once when the screen opens, and it is stopped the moment the
+/// screen is left: the player is disposed with the screen, so nothing keeps
+/// playing in the background. The device's own volume and silent setting apply,
+/// because the line goes through the media stream like any other sound.
+class AboutVoice {
+  /// Replaceable in tests. Returns a stop function, or null when audio is not
+  /// available (a test run, or a device that refuses the player).
+  static Future<void Function()?> Function() start = _start;
+
+  static Future<void Function()?> _start() async {
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return null;
+    try {
+      final p = AudioPlayer();
+      await p.setReleaseMode(ReleaseMode.stop);
+      await p.play(AssetSource('about_voice.ogg'));
+      return () async {
+        try {
+          await p.stop();
+        } catch (_) {}
+        try {
+          await p.dispose();
+        } catch (_) {}
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+}
 
 /// What the app is, which build he is running, and where it comes from.
 class AboutScreen extends StatefulWidget {
@@ -18,8 +52,37 @@ class _AboutScreenState extends State<AboutScreen> with SingleTickerProviderStat
     duration: const Duration(milliseconds: 650),
   )..forward();
 
+  Future<void Function()?>? _voice;
+  bool _voiceOn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _voice = AboutVoice.start();
+    _voice!.then((stop) {
+      if (!mounted) {
+        // Left before the player came up: stop it at once.
+        stop?.call();
+        return;
+      }
+      setState(() => _voiceOn = stop != null);
+      _stop = stop;
+    });
+  }
+
+  void Function()? _stop;
+
+  Future<void> _stopVoice() async {
+    final s = _stop;
+    _stop = null;
+    if (mounted) setState(() => _voiceOn = false);
+    s?.call();
+  }
+
   @override
   void dispose() {
+    // Leaving the screen silences it, always.
+    _stop?.call();
     _c.dispose();
     super.dispose();
   }
@@ -57,6 +120,22 @@ class _AboutScreenState extends State<AboutScreen> with SingleTickerProviderStat
                 ]),
               ),
             ]),
+            if (_voiceOn) ...[
+              const SizedBox(height: 10),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _stopVoice,
+                  icon: const Icon(Icons.volume_off_outlined, size: 18),
+                  label: const Text('إيقاف الصوت'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Ds.muted,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 34),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             // The wording he had in settings, moved here word for word.
             Text(
