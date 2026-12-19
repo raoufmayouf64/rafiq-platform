@@ -61,3 +61,43 @@ String studentGroupKeyOf(String group) {
   final g = group.trim();
   return g.isEmpty ? '' : Student.yearKey(g);
 }
+
+/// The snapshot a teacher may read, for one scope.
+///
+/// With [GroupScope.everyone] it is the snapshot itself, unchanged, which is
+/// what the app does today. With a restricted scope it is the same course with
+/// only his groups' students, sessions, attendance, marks and research in it.
+/// A session with no group recorded was the whole module and still reads.
+Snapshot scopedSnapshot(Snapshot snap, GroupScope scope) {
+  if (!scope.restricted) return snap;
+  // A teacher with no published groups holds nothing, so he reads nothing:
+  // not even a session that was recorded for the whole module.
+  if (scope.keys.isEmpty) {
+    return Snapshot(
+      course: snap.course.copyWith(researches: const []),
+      students: const [],
+      sessions: const [],
+      attendance: const {},
+      grades: const {},
+    );
+  }
+  final mine = snap.students.where(scope.allowsStudent).toList();
+  final ids = {for (final s in mine) s.id};
+  final researches = snap.course.researches.where((r) {
+    if (r.group.isNotEmpty) return scope.allows(studentGroupKeyOf(r.group));
+    return r.studentIds.any(ids.contains);
+  }).toList();
+  return Snapshot(
+    course: snap.course.copyWith(researches: researches),
+    students: mine,
+    sessions: snap.sessions.where(scope.allowsSession).toList(),
+    attendance: {
+      for (final e in snap.attendance.entries)
+        if (ids.contains(e.key)) e.key: e.value,
+    },
+    grades: {
+      for (final e in snap.grades.entries)
+        if (ids.contains(e.key)) e.key: e.value,
+    },
+  );
+}

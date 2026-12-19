@@ -155,23 +155,7 @@ class AppState extends ChangeNotifier {
   /// The snapshot the teacher screens read: today exactly [snap], and once
   /// [scope] is restricted, the same course with only his groups' students,
   /// sessions, attendance and marks in it.
-  Snapshot get view {
-    if (scope == GroupScope.everyone) return snap;
-    final mine = students;
-    final ids = {for (final s in mine) s.id};
-    return snap.copyWith(
-      students: mine,
-      sessions: sessions,
-      attendance: {
-        for (final e in snap.attendance.entries)
-          if (ids.contains(e.key)) e.key: e.value,
-      },
-      grades: {
-        for (final e in snap.grades.entries)
-          if (ids.contains(e.key)) e.key: e.value,
-      },
-    );
-  }
+  Snapshot get view => scopedSnapshot(snap, scope);
 
   /// The sessions he may read, filtered the same way.
   List<Session> get sessions => scope == GroupScope.everyone
