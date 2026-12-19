@@ -524,7 +524,7 @@ void main() {
     // The head is the logo, the name, the role pill and the course line; the
     // account address is no longer printed there.
     expect(find.text('أستاذ'), findsWidgets);
-    for (final label in ['الرئيسية', 'الطلبة', 'الحضور', 'النقاط', 'التعريف بالمقياس', 'الإعدادات', 'تسجيل الخروج']) {
+    for (final label in ['الرئيسية', 'الطلبة', 'الحضور', 'علامات الأعمال الموجهة', 'التعريف بالمقياس', 'الإعدادات', 'تسجيل الخروج']) {
       expect(find.text(label), findsWidgets, reason: label);
     }
     await t.pump(const Duration(milliseconds: 400));
