@@ -55,8 +55,8 @@ jobs:
           # that URL returns the apk itself, which is what the in-app update
           # needs. One tag per build, so a client can never get an older file
           # behind a link that says it is newer.
-          VER=$(gh api "repos/$GITHUB_REPOSITORY/contents/pubspec.yaml?ref=$SHA" --jq .content \
-            | base64 -d | grep -m1 '^version:' | cut -d+ -f2 | tr -d ' \r')
+          gh api "repos/$GITHUB_REPOSITORY/contents/pubspec.yaml?ref=$SHA" --jq .content | base64 -d > /tmp/pubspec.yaml
+          VER=$(grep -m1 '^version:' /tmp/pubspec.yaml | cut -d+ -f2 | tr -d ' \r')
           [ -n "$VER" ] || { echo "ABORT: no build number in pubspec"; exit 1; }
           TAG="v1.6.9-$VER"
           SIZE=$(stat -c %s "$APK")
@@ -107,3 +107,5 @@ jobs:
 # link trigger for build 56 (update dialog wording, lاحقًا memory, md5/size check)
 
 # link trigger for build 57 (release asset as the direct apk url)
+
+# link trigger for build 57 retry (release asset step)
