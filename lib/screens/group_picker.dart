@@ -101,7 +101,7 @@ class _GroupPickerState extends State<GroupPicker> {
         DsSnack.show(context, r.mine.isEmpty ? 'لم تختر أي فوج' : 'حُفظت أفواجك: ${r.mine.join('، ')}');
       } else {
         final t = r.taken.first;
-        DsSnack.show(context, 'الفوج ${t.groupKey} مأخوذ في هذا المقياس من أستاذ آخر${t.teacherName.isEmpty ? '' : ' (${t.teacherName})'}.', error: true);
+        DsSnack.show(context, '«${groupDisplayLabel(t.groupKey)}» مأخوذ في هذا المقياس من أستاذ آخر${t.teacherName.isEmpty ? '' : ' (${t.teacherName})'}.', error: true);
       }
     } catch (_) {
       if (mounted) {
@@ -125,7 +125,7 @@ class _GroupPickerState extends State<GroupPicker> {
       DsHead(
         icon: Icons.groups_2_outlined,
         title: 'الأفواج التي تدرّسها في هذا المقياس',
-        subtitle: 'اختر أفواجك. الفوج الواحد لا يكون لأستاذين في نفس المقياس والسنة.',
+        subtitle: 'اختر من المقترحة أو اكتب اسم فوجك أنت. الفوج الواحد لا يكون لأستاذين في نفس المقياس والسنة.',
         pill: 'مختارة ${picked.length}',
       ),
       SizedBox(height: compact ? Ds.s3 : Ds.s4),
@@ -136,10 +136,13 @@ class _GroupPickerState extends State<GroupPicker> {
           for (final g in all) _chip(g, compact),
         ]),
       SizedBox(height: compact ? Ds.s3 : Ds.s4),
-      DsAddRow(controller: add, hint: 'فوج آخر', onSubmit: _addTyped),
+      DsAddRow(controller: add, hint: 'اكتب اسم فوج جديد', onSubmit: _addTyped),
+      SizedBox(height: compact ? 8 : 10),
+      DsInfoRow('سمِّ الأفواج كما تسمّيها أنت: «فوج 1»، «مجموعة أ»، «فوج النخبة». الاسم هو ما يظهر في الطلبة والحضور والبحوث.',
+          icon: Icons.edit_outlined),
       if (taken.isNotEmpty) ...[
         SizedBox(height: compact ? 10 : 14),
-        DsInfoRow('مأخوذ من أستاذ آخر: ${taken.map((t) => 'الفوج ${t.groupKey}${t.teacherName.isEmpty ? '' : ' (${t.teacherName})'}').join('، ')}'),
+        DsInfoRow('مأخوذ من أستاذ آخر: ${taken.map((t) => '${groupDisplayLabel(t.groupKey)}${t.teacherName.isEmpty ? '' : ' (${t.teacherName})'}').join('، ')}'),
       ],
       SizedBox(height: compact ? Ds.s3 : 18),
       DsPrimary(label: 'حفظ الأفواج', busy: busy, onPressed: busy ? null : _save, icon: Icons.check),
@@ -151,14 +154,14 @@ class _GroupPickerState extends State<GroupPicker> {
     final on = picked.any((e) => canonicalGroup(e) == canonicalGroup(g));
     if (t != null) {
       return DsChoiceChip(
-        label: 'الفوج ${t.groupKey}',
+        label: groupDisplayLabel(t.groupKey),
         note: t.teacherName.isEmpty ? 'غير متاح' : 'مع ${t.teacherName}',
         locked: true,
         compact: compact,
       );
     }
     return DsChoiceChip(
-      label: 'الفوج ${g.trim()}',
+      label: groupDisplayLabel(g),
       selected: on,
       compact: compact,
       onTap: () => _toggle(g),

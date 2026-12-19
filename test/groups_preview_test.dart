@@ -19,13 +19,19 @@ void main() {
     await t.pumpWidget(host(GroupsScreen(
       moduleName: 'مدخل الى علم المكتبات',
       options: const ['01', '02', '03', '04', '05'],
-      initial: const ['01', '02'],
+      initial: const ['01', '02', 'مجموعة أ'],
       loadTaken: () async => const [TakenGroup('4', 'أ. حمادي')],
       save: (g) async => GroupClaim(mine: g),
     )));
     await t.pump(const Duration(milliseconds: 400));
     await t.pump(const Duration(milliseconds: 400));
     await shot(t, 'g1_groups_screen');
+
+    // A name he types himself: typed in the field, then read back as typed.
+    await t.enterText(find.byType(TextField), 'فوج النخبة');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pump(const Duration(milliseconds: 200));
+    await shot(t, 'g1b_groups_typed');
 
     // The save, so the frame carries the snackbar of the same language.
     await t.tap(find.text('حفظ الأفواج'));
@@ -38,7 +44,7 @@ void main() {
     await t.pumpWidget(host(GroupsScreen(
       moduleName: 'مدخل الى علم المكتبات',
       options: const ['01', '02', '03', '04', '05'],
-      initial: const ['01', '02'],
+      initial: const ['01', '02', 'مجموعة أ'],
       loadTaken: () async => const [TakenGroup('4', 'أ. حمادي')],
       save: (g) async => GroupClaim(mine: g),
     )));

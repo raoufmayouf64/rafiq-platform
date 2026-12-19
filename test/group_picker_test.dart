@@ -57,11 +57,11 @@ void main() {
       },
     )));
     await t.pumpAndSettle();
-    expect(find.text('الفوج 2'), findsOneWidget);
+    expect(find.text('فوج 2'), findsOneWidget);
     expect(find.text('مع أ. بلقاسم'), findsOneWidget);
     expect(find.textContaining('مأخوذ من أستاذ آخر'), findsOneWidget);
     // Tapping the taken group does nothing.
-    await t.tap(find.text('الفوج 2'));
+    await t.tap(find.text('فوج 2'));
     await t.pumpAndSettle();
     await t.tap(find.text('حفظ الأفواج'));
     await t.pumpAndSettle();
@@ -80,8 +80,8 @@ void main() {
       },
     )));
     await t.pumpAndSettle();
-    await t.tap(find.text('الفوج 1'));
-    await t.tap(find.text('الفوج 3'));
+    await t.tap(find.text('فوج 1'));
+    await t.tap(find.text('فوج 3'));
     await t.pumpAndSettle();
     await t.tap(find.text('حفظ الأفواج'));
     await t.pumpAndSettle();
@@ -97,12 +97,12 @@ void main() {
       save: (g) async => const GroupClaim(mine: ['1'], taken: [TakenGroup('2', 'أ. بلقاسم')]),
     )));
     await t.pumpAndSettle();
-    await t.tap(find.text('الفوج 1'));
-    await t.tap(find.text('الفوج 2'));
+    await t.tap(find.text('فوج 1'));
+    await t.tap(find.text('فوج 2'));
     await t.pumpAndSettle();
     await t.tap(find.text('حفظ الأفواج'));
     await t.pumpAndSettle();
-    expect(find.textContaining('الفوج 2 مأخوذ في هذا المقياس من أستاذ آخر'), findsOneWidget);
+    expect(find.textContaining('«فوج 2» مأخوذ في هذا المقياس من أستاذ آخر'), findsOneWidget);
     await png(t, 'picker_refusal');
   });
 

@@ -51,6 +51,18 @@ String canonicalGroup(String g) {
   return k;
 }
 
+/// How a group is named on screen: a bare number keeps the word the teacher
+/// says in class («فوج 1»), and a name he typed himself («مجموعة أ»,
+/// «فوج النخبة», «G1») is shown exactly as he wrote it, never with «الفوج»
+/// glued in front of it.
+String groupDisplayLabel(String g) {
+  final s = g.trim();
+  if (s.isEmpty) return 'بلا فوج';
+  if (s.contains('فوج')) return s;
+  if (RegExp(r'^[0-9]+$').hasMatch(s)) return 'فوج $s';
+  return s;
+}
+
 /// What the catalog should list as this module's groups: the groups he picked
 /// when he picked any, and the roster's distinct groups only when he has picked
 /// none yet - which is how a build from before the assignment kept working.

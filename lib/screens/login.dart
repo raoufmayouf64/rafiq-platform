@@ -133,7 +133,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget _catalogPickers() {
     return Column(children: [
       PickOrType(controller: specialty, label: 'التخصص', hint: 'مثال: علوم انسانية', options: lists.specialties),
-      PickOrType(controller: group, label: 'الفوج', hint: 'مثال: 1', options: lists.groups, max: 40),
+      PickOrType(controller: group, label: 'الفوج', hint: 'مثال: فوج 1 أو مجموعة أ', options: lists.groups, max: 40),
       PickOrType(controller: year, label: 'السنة', hint: 'مثال: ليسانس 1', options: lists.years, max: 40),
       Padding(
         padding: EdgeInsets.only(bottom: 12),
