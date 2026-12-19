@@ -168,7 +168,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 600));
     expect(find.byType(StudentSettingsScreen), findsOneWidget);
     expect(find.text('لون الخلفية'), findsNothing); // the background colour choice is gone
-    expect(find.text('من هو الرفيق', skipOffstage: false), findsOneWidget);
+    expect(find.text('من هو الرفيق', skipOffstage: false), findsNothing);
     await t.binding.handlePopRoute();
     await t.pump(const Duration(milliseconds: 800));
     await t.pump(const Duration(milliseconds: 800));

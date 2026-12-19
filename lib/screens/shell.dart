@@ -1,3 +1,4 @@
+import 'about.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -228,8 +229,14 @@ class TeacherDrawer extends StatelessWidget {
                   DrawerTile(
                     icon: Icons.settings_outlined,
                     label: 'الإعدادات',
-                    divider: false,
+                    divider: true,
                     onTap: () => go(() => pushApp(context, SettingsScreen(onSignOut: onSignOut))),
+                  ),
+                  DrawerTile(
+                    icon: Icons.info_outline,
+                    label: 'حول التطبيق',
+                    divider: false,
+                    onTap: () => go(() => pushApp(context, const AboutScreen())),
                   ),
                 ]),
               ),

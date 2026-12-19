@@ -1,6 +1,4 @@
-import 'dart:convert';
 
-import 'package:flutter/services.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -8,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
-import '../excel_io.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -436,68 +433,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: const Text('نشر / تحديث المقياس'),
             ),
             const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: busy
-                    ? null
-                    : () async {
-                        final c = TextEditingController();
-                        final reg = await showDialog<String>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('إعادة تعيين ربط طالب'),
-                            content: Column(mainAxisSize: MainAxisSize.min, children: [
-                              const Text('يفك ارتباط رقم التسجيل بحسابه الحالي ليتمكن الطالب الحقيقي من ربطه من جديد.'),
-                              const SizedBox(height: 10),
-                              TextField(
-                                controller: c,
-                                textDirection: TextDirection.ltr,
-                                decoration: const InputDecoration(labelText: 'رقم التسجيل'),
-                              ),
-                            ]),
-                            actions: [
-                              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-                              FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('إعادة تعيين')),
-                            ],
-                          ),
-                        );
-                        if (reg == null || reg.trim().isEmpty) return;
-                        await _run('تمت إعادة تعيين الربط', () => app.store.resetClaim(code, reg));
-                      },
-                child: const Text('إعادة تعيين ربط طالب'),
-              ),
           ]),
         ),
         const AppPrefsPanels(),
-        DsCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const DsHead(icon: Icons.storage_outlined, title: 'البيانات'),
-            const SizedBox(height: 14),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.data_object),
-              label: const Text('نسخة احتياطية JSON'),
-              onPressed: () => _run('تم التصدير', () async {
-                final bytes = Uint8List.fromList(utf8.encode(
-                    const JsonEncoder.withIndent('  ').convert(app.snap.toJson())));
-                await shareBytes(bytes, 'rafiq-backup.json');
-              }),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(foregroundColor: AppColors.bad),
-              icon: const Icon(Icons.delete_sweep_outlined),
-              label: const Text('مسح الحصص والنقاط'),
-              onPressed: busy
-                  ? null
-                  : () async {
-                      if (!await confirmDialog(context, 'حذف كل الحصص وسجلات الحضور والنقاط؟ لا يمكن التراجع. الطلبة يبقون.',
-                          ok: 'مسح', danger: true)) {
-                        return;
-                      }
-                      await _run('تم المسح', app.store.clearRecords);
-                    },
-            ),
-          ]),
-        ),
         if (widget.onSignOut != null)
           OutlinedButton.icon(
             icon: const Icon(Icons.logout),
@@ -568,18 +506,6 @@ class AppPrefsPanels extends StatelessWidget {
               onChanged: setDarkMode,
             )),
           ),
-          ]),
-        ),
-        DsCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const DsHead(icon: Icons.info_outline, title: 'من هو الرفيق'),
-            const SizedBox(height: 12),
-            Text(
-              'الرفيق منصة تساعد الأستاذ على تسيير مقياسه في مكان واحد: قائمة الطلبة والأفواج، الحضور، '
-              'النقاط، البحوث وتقييمها بالمعايير، والإعلانات. ويدخل الطالب برمز المقياس ورقم تسجيله '
-              'ليرى حضوره ونقاطه وبحثه فقط.',
-              style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 13, height: 1.65, color: Ds.body),
-            ),
           ]),
         ),
     ]);

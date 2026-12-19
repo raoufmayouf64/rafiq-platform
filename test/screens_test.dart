@@ -447,7 +447,10 @@ void main() {
     await t.pump();
     // The portal code is internal now: it is never shown to the teacher.
     expect(find.text('k7m2xq4p'), findsNothing);
-    expect(find.text('من هو الرفيق', skipOffstage: false), findsOneWidget);
+    expect(find.text('من هو الرفيق', skipOffstage: false), findsNothing);
+    expect(find.text('نسخة احتياطية JSON', skipOffstage: false), findsNothing);
+    expect(find.text('مسح الحصص والنقاط', skipOffstage: false), findsNothing);
+    expect(find.text('إعادة تعيين ربط طالب', skipOffstage: false), findsNothing);
     updateFetcher = () async => {'build': kBuildNumber + 1, 'version': '9.9.9', 'url': 'https://example.com/a.apk'};
     expect((await t.runAsync(checkForUpdate))?.version, '9.9.9');
     updateFetcher = () async => {'build': kBuildNumber, 'url': 'https://example.com/a.apk'};
