@@ -112,37 +112,40 @@ class TeacherDrawer extends StatelessWidget {
           child: Image.asset('assets/logo.png', height: 56, fit: BoxFit.contain),
         ),
         const SizedBox(height: 14),
-        // The name keeps its room: it wraps rather than being cut, and the
-        // role pill sits beside its first line.
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Flexible(
-            child: Text(name.isEmpty ? 'أستاذ' : name,
-                softWrap: true,
-                style: TextStyle(
-                    fontFamily: Ds.fontFamily,
-                    fontSize: 18,
-                    height: 1.3,
-                    fontWeight: FontWeight.w800,
-                    color: Ds.ink)),
-          ),
-          const SizedBox(width: 8),
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-              decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.10),
-                  borderRadius: const BorderRadius.all(Ds.rPill)),
-              child: Text('أستاذ',
+        // The name keeps its room: it sits on one line whenever it fits and
+        // the role pill follows it; it only wraps when the name is genuinely
+        // wider than the sheet.
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Flexible(
+              child: Text(name.isEmpty ? 'أستاذ' : name,
+                  softWrap: true,
                   style: TextStyle(
                       fontFamily: Ds.fontFamily,
-                      fontSize: 11.5,
+                      fontSize: 18,
+                      height: 1.3,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.primary)),
+                      color: Ds.ink)),
             ),
-          ),
-          const Spacer(),
-        ]),
+            const SizedBox(width: 8),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+                decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.10),
+                    borderRadius: const BorderRadius.all(Ds.rPill)),
+                child: Text('أستاذ',
+                    style: TextStyle(
+                        fontFamily: Ds.fontFamily,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary)),
+              ),
+            ),
+          ]),
+        ),
         const SizedBox(height: 8),
         ModulePill(email: email, onClose: () => Navigator.pop(context)),
       ]),
