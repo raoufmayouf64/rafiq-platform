@@ -68,7 +68,7 @@ class _TeacherShellState extends State<TeacherShell> {
           NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'الرئيسية'),
           NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups), label: 'الطلبة'),
           NavigationDestination(icon: Icon(Icons.fact_check_outlined), selectedIcon: Icon(Icons.fact_check), label: 'الحضور'),
-          NavigationDestination(icon: Icon(Icons.grade_outlined), selectedIcon: Icon(Icons.grade), label: 'علامات الأعمال الموجهة'),
+          NavigationDestination(icon: Icon(Icons.grade_outlined), selectedIcon: Icon(Icons.grade), label: 'علامة المراقبة المستمرة'),
         ],
       ),
     ));
@@ -183,7 +183,7 @@ class TeacherDrawer extends StatelessWidget {
                         Icons.fact_check_outlined,
                         Icons.grade_outlined,
                       ][i],
-                      label: const ['الرئيسية', 'الطلبة', 'الحضور', 'علامات الأعمال الموجهة'][i],
+                      label: const ['الرئيسية', 'الطلبة', 'الحضور', 'علامة المراقبة المستمرة'][i],
                       selected: current == i,
                       divider: true,
                       onTap: () => go(() => onSelectTab(i)),

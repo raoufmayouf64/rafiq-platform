@@ -144,7 +144,7 @@ class _GradesScreenState extends State<GradesScreen> {
     return Scaffold(
       drawer: widget.drawer,
       appBar: AppBar(
-        title: const Text('علامات الأعمال الموجهة'),
+        title: const Text('علامة المراقبة المستمرة'),
         actions: [
           IconButton(
             tooltip: byAverage ? 'ترتيب برقم التسجيل' : 'ترتيب بالنقاط',
