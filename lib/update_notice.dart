@@ -56,7 +56,7 @@ class _UpdateNoticeState extends State<UpdateNotice> {
       context,
       icon: Icons.system_update_alt,
       title: 'تحديث جديد متوفر',
-      body: 'النسخة ${info.build} متوفرة الآن، وتشمل تحسينات وإصلاحات.',
+      body: 'وصل التحديث الجديد، نسخة أكثر تطورًا ومع ميزات جديدة.',
       confirm: 'تحديث الآن',
       cancel: 'لاحقًا',
     );
