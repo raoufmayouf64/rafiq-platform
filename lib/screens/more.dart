@@ -98,6 +98,13 @@ class CourseScreen extends StatelessWidget {
             const SizedBox(height: 6),
             row('المستوى (السنة)', c.level),
             row('التخصص', c.specialty),
+            FutureBuilder<UniStructure>(
+              future: StructureSource.load(),
+              builder: (ctx, snap) {
+                final path = snap.data?.pathOf(c.specialtyId) ?? '';
+                return row('الموقع في الجامعة', path.isEmpty ? (c.specialtyId.isEmpty ? 'غير مرتبط بالهيكل' : 'تخصص غير موجود في الهيكل') : path);
+              },
+            ),
             row('السداسي', c.semester),
             row('الوحدة', c.unit),
             row('الحجم الساعي', c.hours),
@@ -481,6 +488,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onSaved: (g) => setState(() => _myGroups = g),
             ),
             if (_svc != null) const SizedBox(height: 14),
+            _StructureTile(app: app),
+            const SizedBox(height: 14),
             _PublishChecklist(app: app),
             const SizedBox(height: 10),
             FilledButton(
@@ -514,6 +523,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
+
+/// Where the module sits in the university tree, right inside the publish card
+/// so it is not hidden one screen deeper in the module editor.
+class _StructureTile extends StatelessWidget {
+  final AppState app;
+  const _StructureTile({required this.app});
+  @override
+  Widget build(BuildContext context) {
+    final c = app.course;
+    return FutureBuilder<UniStructure>(
+      future: StructureSource.load(),
+      builder: (ctx, snap) {
+        final s = snap.data ?? UniStructure.empty;
+        final path = s.pathOf(c.specialtyId);
+        final linked = path.isNotEmpty;
+        return Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: Ds.pale,
+            borderRadius: const BorderRadius.all(Ds.rCard),
+            border: Border.all(color: Ds.line),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Icon(Icons.account_balance_outlined, size: 19, color: Ds.teal),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('موقع المقياس في الجامعة',
+                    style: TextStyle(fontFamily: Ds.fontFamily, fontWeight: FontWeight.w800, fontSize: 13, color: Ds.ink)),
+              ),
+              if (linked) Icon(Icons.check_circle_rounded, size: 17, color: AppColors.good),
+            ]),
+            const SizedBox(height: 6),
+            Text(
+              linked ? path : (s.isEmpty ? 'الهيكل غير متاح الآن. افتح «التعريف بالمقياس» وأعد المحاولة.' : 'غير مرتبط بالهيكل. اختر الكلية والقسم والسنة والشعبة.'),
+              style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 12, height: 1.6, color: linked ? Ds.body : Ds.muted),
+            ),
+            const SizedBox(height: 10),
+            DsGhost(
+              label: linked ? 'تغيير الموقع' : 'اختيار من الهيكل',
+              onPressed: s.isEmpty
+                  ? null
+                  : () async {
+                      final o = await pickStructureSpecialty(context, s,
+                          facultyId: c.facultyId, departmentId: c.departmentId);
+                      if (o == null) return;
+                      final next = c.copyWith(
+                        facultyId: o.facultyId,
+                        departmentId: o.departmentId,
+                        specialtyId: o.specialty.id,
+                        specialty: o.specialty.name,
+                        level: o.specialty.year.isNotEmpty ? o.specialty.year : c.level,
+                      );
+                      await app.store.saveCourse(next);
+                      if (context.mounted) toast(context, 'تم ربط المقياس بالهيكل');
+                    },
+            ),
+          ]),
+        );
+      },
+    );
+  }
+}
 
 /// Shows a teacher what is still missing before students can see the module
 /// on the sign-up screen.

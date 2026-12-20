@@ -35,6 +35,10 @@ class _AuthScreenState extends State<AuthScreen> {
   CatalogLists lists = const CatalogLists();
   UniStructure structure = UniStructure.empty;
   String facultyId = '', departmentId = '', specialtyId = '';
+  /// loading | ready | failed. The picker is never silently replaced by a free
+  /// text field: while it loads it says so, and if it fails it says that and
+  /// offers another try.
+  String structureState = 'loading';
 
   @override
   void initState() {
@@ -42,9 +46,23 @@ class _AuthScreenState extends State<AuthScreen> {
     widget.service.loadLists().then((v) {
       if (mounted) setState(() => lists = v);
     }).catchError((_) {});
-    StructureSource.load().then((s) {
-      if (mounted) setState(() => structure = s);
-    }).catchError((_) {});
+    _loadStructure();
+  }
+
+  /// The tree is read before anyone signs in: a student must be able to pick
+  /// his faculty and department before he has an account.
+  Future<void> _loadStructure() async {
+    if (mounted) setState(() => structureState = 'loading');
+    try {
+      final s = await StructureSource.load(force: true);
+      if (!mounted) return;
+      setState(() {
+        structure = s;
+        structureState = s.isEmpty ? 'failed' : 'ready';
+      });
+    } catch (_) {
+      if (mounted) setState(() => structureState = 'failed');
+    }
   }
 
   String? _validate() {
@@ -143,7 +161,45 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget _catalogPickers() {
     final picked = structure.pathOf(specialtyId);
     return Column(children: [
-      if (!structure.isEmpty)
+      if (structureState == 'loading')
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(children: [
+            const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+            const SizedBox(width: 10),
+            Text('نحمّل هيكل الجامعة...', style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 12.5, color: Ds.muted)),
+          ]),
+        )
+      else if (structureState == 'failed')
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: InkWell(
+            onTap: _loadStructure,
+            borderRadius: const BorderRadius.all(Ds.rCard),
+            child: Container(
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: AppColors.warn.withValues(alpha: 0.10),
+                borderRadius: const BorderRadius.all(Ds.rCard),
+                border: Border.all(color: AppColors.warn.withValues(alpha: 0.35)),
+              ),
+              child: Row(children: [
+                Icon(Icons.error_outline, size: 20, color: AppColors.warn),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('تعذر تحميل هيكل الجامعة',
+                        style: TextStyle(fontFamily: Ds.fontFamily, fontWeight: FontWeight.w800, fontSize: 13, color: Ds.ink)),
+                    const SizedBox(height: 2),
+                    Text('اضغط لإعادة المحاولة. أو اكتب تخصصك وسنتك أسفله حتى لا يتوقف تسجيلك.',
+                        style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 11.5, height: 1.5, color: Ds.muted)),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        )
+      else
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: InkWell(

@@ -1,0 +1,131 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rafiq_app/auth_service.dart';
+import 'package:rafiq_app/models.dart';
+import 'package:rafiq_app/screens/login.dart';
+import 'package:rafiq_app/structure.dart';
+
+import 'screens_test.dart' show host;
+
+UniStructure fixture() => const UniStructure(faculties: [
+      FacNode(id: 'fac-8', name: 'كلية العلوم الإنسانية و الإجتماعية', departments: [
+        DepNode(id: 'dep-8-6', name: 'قسم علوم الإعلام و الإتصال', specialties: [
+          SpecNode(id: 'sp-8-6-l1', name: 'جذع مشترك علوم إنسانية', cycle: 'ليسانس', year: 'ليسانس 1'),
+          SpecNode(id: 'sp-8-6-lib-l2', name: 'علم المكتبات', cycle: 'ليسانس', year: 'ليسانس 2'),
+        ]),
+      ]),
+    ]);
+
+/// Records what the screen actually hands to signUp.
+class _Rec extends AuthService {
+  _Rec() : super(listsLoader: () async => const CatalogLists());
+  Map<String, String>? captured;
+  @override
+  Future<void> signUp({
+    required String role,
+    required String first,
+    required String last,
+    required String email,
+    required String password,
+    String bac = '',
+    String specialty = '',
+    String year = '',
+    String group = '',
+    String facultyId = '',
+    String departmentId = '',
+    String specialtyId = '',
+  }) async {
+    captured = {
+      'role': role,
+      'specialty': specialty,
+      'year': year,
+      'facultyId': facultyId,
+      'departmentId': departmentId,
+      'specialtyId': specialtyId,
+      'group': group,
+    };
+  }
+}
+
+void main() {
+  testWidgets('student sign-up offers the tree, and stores ids not text', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    StructureSource.setCache(fixture());
+    final svc = _Rec();
+
+    await t.pumpWidget(host(AuthScreen(service: svc)));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+
+    // Ask for an account, as a student.
+    await t.tap(find.text('إنشاء حساب جديد'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
+    await t.tap(find.text('طالب'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+
+    // The picker is there, before any typing.
+    expect(find.text('اختر تخصصك من هيكل الجامعة'), findsOneWidget);
+    expect(find.textContaining('نحمّل هيكل الجامعة'), findsNothing);
+    expect(find.textContaining('تعذر تحميل هيكل الجامعة'), findsNothing);
+
+    await t.tap(find.text('اختر تخصصك من هيكل الجامعة'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.text('كلية العلوم الإنسانية و الإجتماعية'));
+    await t.pump();
+    await t.tap(find.text('قسم علوم الإعلام و الإتصال'));
+    await t.pump();
+    await t.tap(find.text('علم المكتبات'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+
+    // The choice shows as a path, not as typed words.
+    expect(find.textContaining('علم المكتبات'), findsWidgets);
+
+    // Fill the rest and submit.
+    await t.enterText(find.widgetWithText(TextField, 'رقم التسجيل'), '202300000001');
+    await t.enterText(find.widgetWithText(TextField, 'الاسم'), 'طالب');
+    await t.enterText(find.widgetWithText(TextField, 'اللقب'), 'اختبار');
+    await t.enterText(find.widgetWithText(TextField, 'البريد الإلكتروني'), 'a@b.dz');
+    await t.enterText(find.widgetWithText(TextField, 'الفوج'), '01');
+    await t.enterText(find.widgetWithText(TextField, 'كلمة السر'), 'password1');
+    await t.pump();
+
+    await t.ensureVisible(find.text('إنشاء الحساب').last);
+    await t.tap(find.text('إنشاء الحساب').last);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+
+    final c = svc.captured;
+    expect(c, isNotNull);
+    expect(c!['specialtyId'], 'sp-8-6-lib-l2');
+    expect(c['facultyId'], 'fac-8');
+    expect(c['departmentId'], 'dep-8-6');
+    expect(c['specialty'], 'علم المكتبات');
+    expect(c['year'], 'ليسانس 2');
+  });
+
+  testWidgets('when the tree cannot load the screen says so instead of hiding it', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    // An empty cache: the load fails and there is nothing to fall back to.
+    StructureSource.setCache(UniStructure.empty);
+
+    await t.pumpWidget(host(AuthScreen(service: _Rec())));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.text('إنشاء حساب جديد'));
+    await t.pump();
+    await t.tap(find.text('طالب'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('تعذر تحميل هيكل الجامعة'), findsOneWidget);
+    expect(find.text('اختر تخصصك من هيكل الجامعة'), findsNothing);
+  });
+}
