@@ -14,6 +14,7 @@ import 'screens/login.dart';
 import 'screens/manager.dart';
 import 'screens/verify_card.dart';
 import 'screens/onboarding.dart';
+import 'push.dart';
 import 'screens/portal.dart';
 import 'screens/shell.dart';
 import 'screens/splash.dart';
@@ -43,6 +44,7 @@ class RafiqApp extends StatelessWidget {
       theme: buildTheme(),
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
+      scaffoldMessengerKey: pushMessenger,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
       home: UpdateWatcher(child: SplashGate(child: OnboardingGate(signedIn: () => signedInNow, child: const AuthGate()))),
@@ -107,7 +109,7 @@ class _AuthGateState extends State<AuthGate> {
         if (snap.connectionState == ConnectionState.waiting) return _waiting();
         final user = snap.data;
         if (user == null) return AuthScreen(service: service);
-        return StreamBuilder<Account?>(
+        return PushLink(uid: user.uid, child: StreamBuilder<Account?>(
           key: ValueKey(user.uid),
           stream: service.accountStream(user.uid),
           builder: (c, acc) {
@@ -174,7 +176,7 @@ class _AuthGateState extends State<AuthGate> {
               child: TeacherShell(onSignOut: service.signOut, email: emailOf(user)),
             );
           },
-        );
+        ));
       },
     );
   }
