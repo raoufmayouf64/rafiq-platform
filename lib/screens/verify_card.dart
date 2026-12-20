@@ -182,9 +182,9 @@ class _VerifyCardScreenState extends State<VerifyCardScreen> {
         ),
         child: Column(children: [
           _row('الاسم', '${widget.account.first} ${widget.account.last}'),
-          _row('التخصص', widget.account.specialty),
-          _row('السنة', widget.account.year),
-          _row('الفوج', widget.account.group),
+          if (widget.account.specialty.trim().isNotEmpty) _row('التخصص', widget.account.specialty),
+          if (widget.account.year.trim().isNotEmpty) _row('السنة', widget.account.year),
+          if (widget.account.group.trim().isNotEmpty) _row('الفوج', widget.account.group),
         ]),
       ),
       const SizedBox(height: 14),

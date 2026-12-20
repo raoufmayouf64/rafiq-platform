@@ -5,7 +5,7 @@ import 'package:rafiq_app/models.dart';
 import 'package:rafiq_app/screens/login.dart';
 import 'package:rafiq_app/structure.dart';
 
-import 'screens_test.dart' show host;
+import 'screens_test.dart' show host, shot, loadFonts;
 
 UniStructure fixture() => const UniStructure(faculties: [
       FacNode(id: 'fac-8', name: 'كلية العلوم الإنسانية و الإجتماعية', departments: [
@@ -48,6 +48,8 @@ class _Rec extends AuthService {
 }
 
 void main() {
+  setUpAll(loadFonts);
+
   testWidgets('student sign-up offers the tree, and stores ids not text', (t) async {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.75;
@@ -67,10 +69,15 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 300));
 
-    // The picker is there, before any typing.
+    // The picker is there, before any typing, and it is the only way in:
+    // no free-text specialty, no year of his own, no group field at all.
     expect(find.text('اختر تخصصك من هيكل الجامعة'), findsOneWidget);
     expect(find.textContaining('نحمّل هيكل الجامعة'), findsNothing);
     expect(find.textContaining('تعذر تحميل هيكل الجامعة'), findsNothing);
+    expect(find.widgetWithText(TextField, 'التخصص'), findsNothing);
+    expect(find.widgetWithText(TextField, 'السنة'), findsNothing);
+    expect(find.widgetWithText(TextField, 'الفوج'), findsNothing);
+    await shot(t, 'sg1_signup_picker');
 
     await t.tap(find.text('اختر تخصصك من هيكل الجامعة'));
     await t.pump();
@@ -83,15 +90,19 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 300));
 
-    // The choice shows as a path, not as typed words.
+    // The choice shows as one read-only path line, and still no inputs.
     expect(find.textContaining('علم المكتبات'), findsWidgets);
+    expect(find.text('موقعك في الجامعة'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'التخصص'), findsNothing);
+    expect(find.widgetWithText(TextField, 'السنة'), findsNothing);
+    expect(find.widgetWithText(TextField, 'الفوج'), findsNothing);
+    await shot(t, 'sg2_signup_picked');
 
     // Fill the rest and submit.
     await t.enterText(find.widgetWithText(TextField, 'رقم التسجيل'), '202300000001');
     await t.enterText(find.widgetWithText(TextField, 'الاسم'), 'طالب');
     await t.enterText(find.widgetWithText(TextField, 'اللقب'), 'اختبار');
     await t.enterText(find.widgetWithText(TextField, 'البريد الإلكتروني'), 'a@b.dz');
-    await t.enterText(find.widgetWithText(TextField, 'الفوج'), '01');
     await t.enterText(find.widgetWithText(TextField, 'كلمة السر'), 'password1');
     await t.pump();
 
@@ -107,6 +118,58 @@ void main() {
     expect(c['departmentId'], 'dep-8-6');
     expect(c['specialty'], 'علم المكتبات');
     expect(c['year'], 'ليسانس 2');
+    expect(c['group'], '');
+  });
+
+  testWidgets('a student cannot submit without choosing from the tree', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    StructureSource.setCache(fixture());
+    final svc = _Rec();
+
+    await t.pumpWidget(host(AuthScreen(service: svc)));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.text('إنشاء حساب جديد'));
+    await t.pump();
+    await t.tap(find.text('طالب'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+
+    await t.enterText(find.widgetWithText(TextField, 'رقم التسجيل'), '202300000001');
+    await t.enterText(find.widgetWithText(TextField, 'الاسم'), 'طالب');
+    await t.enterText(find.widgetWithText(TextField, 'اللقب'), 'اختبار');
+    await t.enterText(find.widgetWithText(TextField, 'البريد الإلكتروني'), 'a@b.dz');
+    await t.enterText(find.widgetWithText(TextField, 'كلمة السر'), 'password1');
+    await t.pump();
+    await t.ensureVisible(find.text('إنشاء الحساب').last);
+    await t.tap(find.text('إنشاء الحساب').last);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+
+    expect(svc.captured, isNull);
+    expect(find.text('اختر تخصصك من هيكل الجامعة.'), findsOneWidget);
+  });
+
+  testWidgets('the teacher path has the same picker', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    StructureSource.setCache(fixture());
+
+    await t.pumpWidget(host(AuthScreen(service: _Rec())));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.text('إنشاء حساب جديد'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+
+    // teacher is the default tab
+    expect(find.text('اختر قسمك وتخصصك من هيكل الجامعة'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'التخصص'), findsNothing);
+    expect(find.widgetWithText(TextField, 'الفوج'), findsNothing);
+    await shot(t, 'sg3_signup_teacher');
   });
 
   testWidgets('when the tree cannot load the screen says so instead of hiding it', (t) async {

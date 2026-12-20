@@ -3,7 +3,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rafiq_app/auth_service.dart';
 import 'package:rafiq_app/models.dart';
 import 'package:rafiq_app/screens/login.dart';
+import 'package:rafiq_app/structure.dart';
+
 import 'screens_test.dart' show host, shot, loadFonts;
+
+UniStructure _tree() => const UniStructure(faculties: [
+      FacNode(id: 'fac-8', name: 'كلية العلوم الإنسانية و الإجتماعية', departments: [
+        DepNode(id: 'dep-8-6', name: 'قسم علوم الإعلام و الإتصال', specialties: [
+          SpecNode(id: 'sp-8-6-l1', name: 'جذع مشترك علوم إنسانية', cycle: 'ليسانس', year: 'ليسانس 1'),
+          SpecNode(id: 'sp-8-6-lib-l2', name: 'علم المكتبات', cycle: 'ليسانس', year: 'ليسانس 2'),
+        ]),
+      ]),
+    ]);
 
 void main() {
   testWidgets('signup preview', (t) async {
@@ -11,6 +22,7 @@ void main() {
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
     await t.runAsync(loadFonts);
+    StructureSource.setCache(_tree());
     await t.pumpWidget(host(AuthScreen(service: AuthService(catalogLoader: () async => const [
       CatalogEntry(id: 'tA', module: 'مدخل الى علم المكتبات', specialty: 'علوم انسانية واجتماعية', year: 'ليسانس 1', groups: ['فوج 1', 'فوج 2', 'فوج 3'], code: 'c1'),
     ]))));
@@ -25,9 +37,16 @@ void main() {
     await t.enterText(f.at(1), 'أمين');
     await t.enterText(f.at(2), 'بن علي');
     await t.enterText(f.at(3), 'amine@gmail.com');
-    await t.enterText(f.at(4), 'علوم انسانية واجتماعية');
-    await t.enterText(f.at(5), 'فوج 7');
-    await t.enterText(f.at(6), 'سنة أولى ماستر');
+    await t.enterText(f.at(4), 'password1');
+    await t.pump();
+    await t.tap(find.text('اختر تخصصك من هيكل الجامعة'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.text('كلية العلوم الإنسانية و الإجتماعية'));
+    await t.pump();
+    await t.tap(find.text('قسم علوم الإعلام و الإتصال'));
+    await t.pump();
+    await t.tap(find.text('علم المكتبات'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 600));
     await t.pump(const Duration(milliseconds: 600));
