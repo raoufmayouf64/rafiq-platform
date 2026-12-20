@@ -862,3 +862,14 @@ create policy research_teacher on storage.objects for select to authenticated us
     where m.portal_code = (storage.foldername(name))[1] and public.is_module_teacher(m.id)
   )
 );
+
+-- ---------------------------------------------------------------- profile columns
+
+-- A person may edit his own details, and nothing else. Approval, verification
+-- and suspension are the server's to set, exactly as the Firestore rules had
+-- them: the update policy alone would let a teacher approve himself, so the
+-- right to write those columns is taken away here.
+revoke update on public.profiles from authenticated;
+grant update (first_name, last_name, email, bac, specialty, year, group_name, gk,
+              faculty_id, department_id, specialty_id, active_module_id)
+  on public.profiles to authenticated;
