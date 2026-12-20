@@ -128,7 +128,7 @@ void main() {
     t.view.physicalSize = const Size(1080, 2200);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
-    await t.pumpWidget(host(AuthScreen(service: AuthService(catalogLoader: () async => const [
+    await t.pumpWidget(host(AuthScreen(service: FirebaseAuthService(catalogLoader: () async => const [
       CatalogEntry(id: 'tA', module: 'منهجية البحث العلمي', specialty: 'علم الاجتماع', year: 'ليسانس 2', groups: ['فوج 1', 'فوج 2']),
       CatalogEntry(id: 'tB', module: 'علم النفس العام', specialty: 'علم النفس', year: 'ليسانس 1', groups: ['فوج 1']),
     ]))));
@@ -869,7 +869,7 @@ void emptyCatalogTests() {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
-    await t.pumpWidget(host(AuthScreen(service: AuthService(catalogLoader: () async => const []))));
+    await t.pumpWidget(host(AuthScreen(service: FirebaseAuthService(catalogLoader: () async => const []))));
     await t.tap(find.text('إنشاء حساب جديد'));
     await t.pump();
     await t.tap(find.text('طالب'));

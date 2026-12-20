@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 
 import 'app_state.dart';
 import 'auth_service.dart';
+import 'data/backend.dart';
+import 'data/sb.dart';
 import 'firebase_options.dart';
 import 'screens/account_state.dart';
 import 'screens/login.dart';
@@ -14,7 +16,6 @@ import 'screens/onboarding.dart';
 import 'screens/portal.dart';
 import 'screens/shell.dart';
 import 'screens/splash.dart';
-import 'store.dart';
 import 'theme.dart';
 import 'update_check.dart';
 import 'widgets.dart';
@@ -22,6 +23,7 @@ import 'widgets.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: firebaseOptions);
+  await initSupabase();
   await loadDarkMode();
   darkMode.addListener(() => WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll()));
   runApp(const RafiqApp());
@@ -42,10 +44,14 @@ class RafiqApp extends StatelessWidget {
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
-      home: UpdateWatcher(child: SplashGate(child: OnboardingGate(signedIn: () => FirebaseAuth.instance.currentUser != null, child: const AuthGate()))),
+      home: UpdateWatcher(child: SplashGate(child: OnboardingGate(signedIn: () => signedInNow, child: const AuthGate()))),
     ));
   }
 }
+
+/// The signed-in person's mailbox, whichever backend holds the session.
+String emailOf(SignedIn u) =>
+    kUseSupabase ? (sbUser?.email ?? '') : (FirebaseAuth.instance.currentUser?.email ?? '');
 
 enum ProfileGate { loading, missing, ok }
 
@@ -68,7 +74,7 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  final service = AuthService();
+  final service = newAuthService();
 
   Widget _waiting({bool signOut = false}) => Scaffold(
         body: Center(
@@ -94,8 +100,8 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<User?>(
-      stream: service.auth.userChanges(),
+    return StreamBuilder<SignedIn?>(
+      stream: service.sessionStream(),
       builder: (c, snap) {
         if (snap.connectionState == ConnectionState.waiting) return _waiting();
         final user = snap.data;
@@ -106,7 +112,7 @@ class _AuthGateState extends State<AuthGate> {
           builder: (c, acc) {
             final a = acc.data;
             if (acc.hasError) return _notice('تعذر قراءة الحساب. تحقق من الاتصال ثم أعد المحاولة.');
-            final created = user.metadata.creationTime;
+            final created = user.created;
             switch (profileGate(
               loading: acc.connectionState == ConnectionState.waiting,
               hasProfile: a != null && a.role.isNotEmpty,
@@ -131,14 +137,14 @@ class _AuthGateState extends State<AuthGate> {
             // else's screen changes.
             if (a.isAdmin) {
               return ManagerScreen(
-                store: FirestoreStore(user.uid),
+                store: newStore(user.uid),
                 onSignOut: service.signOut,
                 // The manager keeps his teaching space: the queue opens first,
                 // and one button takes him to his modules, marks and attendance.
                 onTeach: () => Navigator.of(c).push(MaterialPageRoute<void>(
                   builder: (_) => ChangeNotifierProvider(
-                    create: (_) => AppState(FirestoreStore(user.uid)),
-                    child: TeacherShell(onSignOut: service.signOut, email: user.email),
+                    create: (_) => AppState(newStore(user.uid)),
+                    child: TeacherShell(onSignOut: service.signOut, email: emailOf(user)),
                   ),
                 )),
               );
@@ -158,13 +164,13 @@ class _AuthGateState extends State<AuthGate> {
                 ),
               );
             }
-            if (!(user.email ?? '').toLowerCase().endsWith('.dz')) {
+            if (!emailOf(user).toLowerCase().endsWith('.dz')) {
               return _notice('حساب الأستاذ يتطلب بريداً جامعياً ينتهي بـ .dz');
             }
             return ChangeNotifierProvider(
               key: ValueKey(user.uid),
-              create: (_) => AppState(FirestoreStore(user.uid)),
-              child: TeacherShell(onSignOut: service.signOut, email: user.email),
+              create: (_) => AppState(newStore(user.uid)),
+              child: TeacherShell(onSignOut: service.signOut, email: emailOf(user)),
             );
           },
         );

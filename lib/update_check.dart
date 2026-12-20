@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'data/sb.dart';
 
 import 'theme.dart';
 
@@ -94,6 +95,18 @@ Future<Map<String, dynamic>?> _fetchPublished() async {
     // Fall through to the document.
   }
   try {
+    if (kUseSupabase) {
+      final r = await sb.from('app_release').select().eq('id', 1).maybeSingle();
+      if (r == null) return null;
+      return {
+        'build': r['build'],
+        'version': (r['version'] ?? '').toString(),
+        'url': (r['url'] ?? '').toString(),
+        'md5': (r['md5'] ?? '').toString(),
+        'size': r['size'],
+        'notes': (r['notes'] ?? '').toString(),
+      };
+    }
     final d = await FirebaseFirestore.instance.collection('app').doc('latest').get();
     return d.data();
   } catch (_) {

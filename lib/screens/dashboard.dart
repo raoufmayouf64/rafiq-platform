@@ -1,7 +1,7 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../data/backend.dart';
 
 import '../app_state.dart';
 import '../assignments.dart';
@@ -239,7 +239,7 @@ class _GroupsCountState extends State<_GroupsCount> {
   Future<void> _load() async {
     if (widget.code.isEmpty) return;
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      final uid = currentUid ?? '';
       if (uid.isEmpty) return;
       final g = await AssignmentService().myGroups(widget.code, yearKeyOf(widget.year), uid);
       if (mounted) setState(() => _count = g.length);

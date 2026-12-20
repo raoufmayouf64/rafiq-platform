@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../data/backend.dart';
 
 import '../app_state.dart';
 import '../discussion.dart';
@@ -59,7 +59,7 @@ class _SpaceScreenState extends State<SpaceScreen> {
   int attempt = 0;
 
   DiscussionSource get _source => widget.source ?? discussionSource;
-  String get _uid => widget.uid ?? FirebaseAuth.instance.currentUser?.uid ?? '';
+  String get _uid => widget.uid ?? currentUid ?? '';
   String get _myName => widget.asTeacher
       ? 'الأستاذ'
       : (widget.studentName.trim().isEmpty ? 'طالب' : widget.studentName.trim());

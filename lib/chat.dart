@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'data/sb.dart';
+import 'data/supabase_chat.dart';
+
 /// One message in a student's thread with the module teacher.
 class ChatMsg {
   /// 's' = student, 't' = teacher.
@@ -136,4 +139,4 @@ class MemoryChat implements ChatSource {
 }
 
 /// The chat backend. Tests replace it.
-ChatSource chatSource = FirestoreChat();
+ChatSource chatSource = kUseSupabase ? SupabaseChat() : FirestoreChat();

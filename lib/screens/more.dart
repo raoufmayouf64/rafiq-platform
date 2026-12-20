@@ -1,9 +1,9 @@
 
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../data/backend.dart';
 
 import '../app_state.dart';
 import '../models.dart';
@@ -420,7 +420,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (Firebase.apps.isEmpty) return;
     final app = context.read<AppState>();
     final code = app.course.portalCode;
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final uid = currentUid ?? '';
     if (uid.isEmpty || code.isEmpty) return;
     try {
       _svc = AssignmentService();
@@ -472,7 +472,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               initial: _myGroups,
               loadTaken: () => _svc!.takenGroups(code, yearKeyOf(app.course.level)),
               save: (g) async {
-                final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+                final uid = currentUid ?? '';
                 final r = await _svc!.claimGroups(
                   moduleId: code,
                   moduleName: app.course.name,

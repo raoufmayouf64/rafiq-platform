@@ -133,12 +133,52 @@ class VerificationState {
   static const none = VerificationState('none');
 }
 
-class AuthService {
+/// Who is signed in, as the app needs him: an id and when the account opened.
+class SignedIn {
+  final String uid;
+  final DateTime? created;
+  const SignedIn(this.uid, this.created);
+}
+
+/// The account layer, whichever database is behind it.
+abstract class AuthService {
+  Future<List<CatalogEntry>> loadCatalog();
+  Future<CatalogLists> loadLists();
+  Stream<Account?> accountStream(String uid);
+  Stream<SignedIn?> sessionStream();
+  Future<void> reloadUser();
+  Stream<void> get verifiedEvents;
+  void notifyVerified();
+  Stream<VerificationState> verificationStream(String uid);
+  Future<void> submitVerification(String uid, Account a, Uint8List jpeg);
+  Future<void> signUp({
+    required String role,
+    required String first,
+    required String last,
+    required String email,
+    required String password,
+    String bac,
+    String specialty,
+    String year,
+    String group,
+    String facultyId,
+    String departmentId,
+    String specialtyId,
+  });
+  Future<void> signIn(String email, String password);
+  Future<void> resetPassword(String email);
+  Future<void> changePassword({required String current, required String next});
+  Future<void> resendVerification();
+  Future<bool> refreshVerified();
+  Future<void> signOut();
+}
+
+class FirebaseAuthService implements AuthService {
   final FirebaseAuth? _auth;
   final FirebaseFirestore? _db;
   final Future<List<CatalogEntry>> Function()? catalogLoader;
   final Future<CatalogLists> Function()? listsLoader;
-  AuthService({FirebaseAuth? auth, FirebaseFirestore? db, this.catalogLoader, this.listsLoader})
+  FirebaseAuthService({FirebaseAuth? auth, FirebaseFirestore? db, this.catalogLoader, this.listsLoader})
       // ignore: prefer_initializing_formals
       : _auth = auth,
         // ignore: prefer_initializing_formals
@@ -149,6 +189,7 @@ class AuthService {
   FirebaseFirestore get db => _db ?? FirebaseFirestore.instance;
 
   /// Courses teachers have published (module, specialty, year, groups).
+  @override
   Future<List<CatalogEntry>> loadCatalog() async {
     if (catalogLoader != null) return catalogLoader!();
     final q = await db.collection('catalog').limit(300).get();
@@ -157,6 +198,7 @@ class AuthService {
 
   /// The values a specialty, a year and a group are picked from, so a student
   /// and a teacher choose the same words.
+  @override
   Future<CatalogLists> loadLists() async {
     if (listsLoader != null) return listsLoader!();
     return loadPlatformLists(db: db);
@@ -165,9 +207,12 @@ class AuthService {
   final _verified = StreamController<void>.broadcast();
 
   /// Fires after a successful verification refresh so the gate rebuilds.
+  @override
   Stream<void> get verifiedEvents => _verified.stream;
+  @override
   void notifyVerified() => _verified.add(null);
 
+  @override
   Stream<Account?> accountStream(String uid) =>
       db.collection('accounts').doc(uid).snapshots().map(Account.fromDoc);
 
@@ -180,6 +225,7 @@ class AuthService {
     return db.collection('registry').doc('${kind}_$h');
   }
 
+  @override
   Future<void> signUp({
     required String role,
     required String first,
@@ -250,13 +296,16 @@ class AuthService {
     // approval. The rules no longer ask for a confirmed mailbox.
   }
 
+  @override
   Future<void> signIn(String email, String password) =>
       auth.signInWithEmailAndPassword(email: email.trim().toLowerCase(), password: password);
 
+  @override
   Future<void> resetPassword(String email) => auth.sendPasswordResetEmail(email: email.trim().toLowerCase());
 
   /// Changes the signed-in manager's password. Firebase only allows it shortly
   /// after a sign-in, so the current password is used to re-enter first.
+  @override
   Future<void> changePassword({required String current, required String next}) async {
     final u = auth.currentUser;
     if (u == null) throw StateError('no-session');
@@ -266,10 +315,12 @@ class AuthService {
     await u.updatePassword(next);
   }
 
+  @override
   Future<void> resendVerification() async => auth.currentUser?.sendEmailVerification();
 
   /// Reloads the user and refreshes the ID token so the rules see
   /// email_verified = true. Returns the new value.
+  @override
   Future<bool> refreshVerified() async {
     final u = auth.currentUser;
     if (u == null) return false;
@@ -278,6 +329,7 @@ class AuthService {
     return auth.currentUser?.emailVerified ?? false;
   }
 
+  @override
   Stream<VerificationState> verificationStream(String uid) => db.collection('verifications').doc(uid).snapshots().map((d) {
         final m = d.data();
         if (m == null) return VerificationState.none;
@@ -285,6 +337,7 @@ class AuthService {
       });
 
   /// Sends the student's card photo for review. Replaces any earlier one.
+  @override
   Future<void> submitVerification(String uid, Account a, Uint8List jpeg) {
     final b64 = base64Encode(jpeg);
     if (b64.length > maxCardB64) throw const FormatException('image too large');
@@ -300,6 +353,14 @@ class AuthService {
     });
   }
 
+  @override
+  Stream<SignedIn?> sessionStream() =>
+      auth.authStateChanges().map((u) => u == null ? null : SignedIn(u.uid, u.metadata.creationTime));
+
+  @override
+  Future<void> reloadUser() async => auth.currentUser?.reload();
+
+  @override
   Future<void> signOut() => auth.signOut();
 }
 

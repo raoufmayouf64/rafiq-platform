@@ -378,7 +378,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       if (!mounted) return;
       if (ok) {
         // authStateChanges does not fire on reload; rebuild the gate.
-        await widget.service.auth.currentUser?.reload();
+        await widget.service.reloadUser();
         if (mounted) setState(() => msg = 'تم التأكيد. جارٍ الفتح...');
         widget.service.notifyVerified();
       } else {

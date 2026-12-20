@@ -12,7 +12,7 @@ void main() {
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
     await t.runAsync(loadFonts);
-    final svc = AuthService(listsLoader: () async => const CatalogLists());
+    final svc = FirebaseAuthService(listsLoader: () async => const CatalogLists());
 
     await t.pumpWidget(host(AuthScreen(service: svc)));
     await t.pump(const Duration(milliseconds: 400));

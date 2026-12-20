@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'data/sb.dart';
+
 import 'models.dart';
 
 /// The university as one tree: كلية/معهد ← قسم ← سنة ← شعبة/تخصص.
@@ -342,8 +344,7 @@ class StructureSource {
   static Future<UniStructure> load({bool force = false}) async {
     if (!force && _cache != null) return _cache!;
     try {
-      final d = await FirebaseFirestore.instance.doc(docPath).get();
-      final s = d.exists ? UniStructure.fromMap(d.data() ?? const {}) : UniStructure.empty;
+      final s = kUseSupabase ? await _loadSb() : await _loadFs();
       _cache = s;
       return s;
     } catch (_) {
@@ -353,13 +354,140 @@ class StructureSource {
     }
   }
 
+  static Future<UniStructure> _loadFs() async {
+    final d = await FirebaseFirestore.instance.doc(docPath).get();
+    return d.exists ? UniStructure.fromMap(d.data() ?? const {}) : UniStructure.empty;
+  }
+
+  /// The same tree, read from its four tables.
+  static Future<UniStructure> _loadSb() async {
+    final fs = await sb.from('faculties').select().order('ord');
+    final ds = await sb.from('departments').select().order('ord');
+    final bs = await sb.from('branches').select().order('ord');
+    final ss = await sb.from('specialties').select().order('ord');
+
+    SpecNode spec(Map<String, dynamic> r) => SpecNode(
+          id: (r['id'] ?? '').toString(),
+          name: (r['name'] ?? '').toString(),
+          cycle: (r['cycle'] ?? '').toString(),
+          year: (r['year'] ?? '').toString(),
+          parentId: (r['parent_id'] ?? '').toString(),
+          order: (r['ord'] as num?)?.toInt() ?? 0,
+          active: r['active'] != false,
+          aliases: [for (final e in (r['aliases'] as List? ?? const [])) e.toString()],
+          groups: [for (final e in (r['groups'] as List? ?? const [])) e.toString()],
+        );
+
+    return UniStructure(
+      faculties: [
+        for (final f in fs)
+          FacNode(
+            id: (f['id'] ?? '').toString(),
+            name: (f['name'] ?? '').toString(),
+            type: (f['type'] ?? 'كلية').toString(),
+            order: (f['ord'] as num?)?.toInt() ?? 0,
+            active: f['active'] != false,
+            branches: [
+              for (final b in bs)
+                if ((b['faculty_id'] ?? '').toString() == (f['id'] ?? '').toString()) spec(b)
+            ],
+            departments: [
+              for (final d in ds)
+                if ((d['faculty_id'] ?? '').toString() == (f['id'] ?? '').toString())
+                  DepNode(
+                    id: (d['id'] ?? '').toString(),
+                    name: (d['name'] ?? '').toString(),
+                    order: (d['ord'] as num?)?.toInt() ?? 0,
+                    active: d['active'] != false,
+                    specialties: [
+                      for (final sp in ss)
+                        if ((sp['department_id'] ?? '').toString() ==
+                            (d['id'] ?? '').toString())
+                          spec(sp)
+                    ],
+                  )
+            ],
+          )
+      ],
+    );
+  }
+
   static Future<void> save(UniStructure s, {String by = ''}) async {
-    await FirebaseFirestore.instance.doc(docPath).set({
-      ...s.toMap(),
-      'updatedAt': FieldValue.serverTimestamp(),
-      'updatedBy': by,
-    });
+    if (kUseSupabase) {
+      await _saveSb(s);
+    } else {
+      await FirebaseFirestore.instance.doc(docPath).set({
+        ...s.toMap(),
+        'updatedAt': FieldValue.serverTimestamp(),
+        'updatedBy': by,
+      });
+    }
     _cache = s;
+  }
+
+  /// Writes the whole tree back: every node it holds goes in, and a node the
+  /// admin removed goes out.
+  static Future<void> _saveSb(UniStructure s) async {
+    final fac = <Map<String, dynamic>>[];
+    final dep = <Map<String, dynamic>>[];
+    final bra = <Map<String, dynamic>>[];
+    final spe = <Map<String, dynamic>>[];
+
+    for (var i = 0; i < s.faculties.length; i++) {
+      final f = s.faculties[i];
+      fac.add({'id': f.id, 'name': f.name, 'type': f.type, 'ord': i, 'active': f.active});
+      for (var j = 0; j < f.branches.length; j++) {
+        final b = f.branches[j];
+        bra.add({
+          'id': b.id,
+          'faculty_id': f.id,
+          'name': b.name,
+          'cycle': b.cycle,
+          'year': b.year,
+          'parent_id': b.parentId,
+          'ord': j,
+          'active': b.active,
+          'aliases': b.aliases,
+          'groups': b.groups,
+        });
+      }
+      for (var k = 0; k < f.departments.length; k++) {
+        final d = f.departments[k];
+        dep.add({'id': d.id, 'faculty_id': f.id, 'name': d.name, 'ord': k, 'active': d.active});
+        for (var n = 0; n < d.specialties.length; n++) {
+          final sp = d.specialties[n];
+          spe.add({
+            'id': sp.id,
+            'department_id': d.id,
+            'name': sp.name,
+            'cycle': sp.cycle,
+            'year': sp.year,
+            'parent_id': sp.parentId,
+            'ord': n,
+            'active': sp.active,
+            'aliases': sp.aliases,
+            'groups': sp.groups,
+          });
+        }
+      }
+    }
+
+    Future<void> put(String table, List<Map<String, dynamic>> rows, String key) async {
+      if (rows.isNotEmpty) {
+        await sb.from(table).upsert(rows, onConflict: 'id');
+      }
+      final keep = {for (final r in rows) r['id'].toString()};
+      final have = await sb.from(table).select('id');
+      for (final r in have) {
+        final id = (r['id'] ?? '').toString();
+        if (!keep.contains(id)) await sb.from(table).delete().eq('id', id);
+      }
+    }
+
+    await put('faculties', fac, 'id');
+    await put('departments', dep, 'id');
+    await put('branches', bra, 'id');
+    await put('specialties', spe, 'id');
   }
 }
 

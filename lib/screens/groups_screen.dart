@@ -1,6 +1,6 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../data/backend.dart';
 
 import '../app_state.dart';
 import '../assignments.dart';
@@ -65,7 +65,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
   Future<void> _load() async {
     final app = context.read<AppState>();
     final code = app.course.portalCode;
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final uid = currentUid ?? '';
     if (code.isEmpty) {
       // Nothing is broken here: he has no module yet, so there is nothing to
       // read. Saying "check your connection" would send him looking for a
@@ -106,7 +106,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
   Future<GroupClaim> _save(List<String> groups) async {
     if (_injected) return widget.save!(groups);
     final app = context.read<AppState>();
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final uid = currentUid ?? '';
     final code = app.course.portalCode;
     final r = await _svc!.claimGroups(
       moduleId: code,

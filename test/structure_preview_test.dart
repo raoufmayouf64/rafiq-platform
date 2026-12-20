@@ -117,7 +117,7 @@ void main() {
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
     StructureSource.setCache(liveStructure());
-    await t.pumpWidget(host(AuthScreen(service: AuthService(listsLoader: () async => const CatalogLists()))));
+    await t.pumpWidget(host(AuthScreen(service: FirebaseAuthService(listsLoader: () async => const CatalogLists()))));
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
     await t.tap(find.text('إنشاء حساب جديد'));
@@ -168,7 +168,7 @@ void main() {
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
     StructureSource.setCache(liveStructure());
-    await t.pumpWidget(host(AuthScreen(service: AuthService(listsLoader: () async => const CatalogLists()))));
+    await t.pumpWidget(host(AuthScreen(service: FirebaseAuthService(listsLoader: () async => const CatalogLists()))));
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
     await t.tap(find.text('إنشاء حساب جديد'));
@@ -203,7 +203,7 @@ void main() {
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
     StructureSource.setCache(liveStructure());
-    await t.pumpWidget(host(AuthScreen(service: AuthService(listsLoader: () async => const CatalogLists()))));
+    await t.pumpWidget(host(AuthScreen(service: FirebaseAuthService(listsLoader: () async => const CatalogLists()))));
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
     await t.tap(find.text('إنشاء حساب جديد'));

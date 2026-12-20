@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import '../data/sb.dart';
+import '../data/supabase_reports.dart';
 
 import '../models.dart';
 import '../store.dart';
@@ -420,7 +422,7 @@ class _ManagerScreenState extends State<ManagerScreen> {
   /// read here leaves the entry empty instead of breaking the screen.
   void _watchReports() {
     try {
-      final src = widget.reports ?? FirestoreReports();
+      final src = widget.reports ?? (kUseSupabase ? SupabaseReports() : FirestoreReports());
       _reports = src;
       _reportsSub = src.watch().listen(
         (list) {

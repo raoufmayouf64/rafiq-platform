@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../data/backend.dart';
 
 import '../auth_service.dart';
 import '../calc.dart';
@@ -152,7 +153,7 @@ class FirestorePortalSource extends PortalSource {
     final seen = <String>{};
     entries.retainWhere((e) => seen.add(e.code));
     final regKey = Student.regKeyOf(a.bac);
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final uid = currentUid ?? '';
     final out = <ModuleCard>[];
     for (final e in entries) {
       final portal = db.collection('portals').doc(e.code);
@@ -288,7 +289,7 @@ bool moduleFitsProfile(CatalogEntry e, Account a, {UniStructure? structure}) {
         if (e.code == 'permission-denied') throw const PortalDenied();
         rethrow;
       }
-      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      final uid = currentUid ?? '';
       final owner = (claim.data()?['uid'] ?? '').toString();
       if (!claim.exists || uid.isEmpty || owner != uid) return null;
       final claimed = (claim.data()?['name'] ?? '').toString().trim();
@@ -676,7 +677,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
               icon: const Icon(Icons.qr_code_scanner),
               label: const Text('مسح رمز الحضور', style: TextStyle(fontWeight: FontWeight.w700)),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => ScanScreen(code: widget.code!, reg: widget.regNo!.trim(), uid: FirebaseAuth.instance.currentUser?.uid ?? ''))),
+                  builder: (_) => ScanScreen(code: widget.code!, reg: widget.regNo!.trim(), uid: currentUid ?? ''))),
             ),
           ]),
         ),

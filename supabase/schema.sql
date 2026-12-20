@@ -790,3 +790,19 @@ grant select, insert, update, delete on
   public.checkins, public.module_live, public.chat_threads, public.chat_msgs,
   public.section_locks, public.portal_records
 to authenticated;
+
+-- A faculty-level branch carries the same fields as a specialty.
+alter table public.branches add column if not exists parent_id text not null default '';
+alter table public.branches add column if not exists aliases text[] not null default '{}';
+
+-- What a problem report carries: who wrote it, from which build, and whether
+-- the manager has opened it.
+alter table public.reports add column if not exists read boolean not null default false;
+alter table public.reports add column if not exists name text not null default '';
+alter table public.reports add column if not exists role text not null default '';
+alter table public.reports add column if not exists build int not null default 0;
+alter table public.reports add column if not exists version text not null default '';
+
+-- A notice has a title and an author as well as its text.
+alter table public.notices add column if not exists title text not null default '';
+alter table public.notices add column if not exists by_name text not null default '';

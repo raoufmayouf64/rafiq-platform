@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
+import 'data/backend.dart';
 
 import 'update_check.dart';
 
@@ -82,7 +83,7 @@ class FirestoreReports implements ReportsSource {
       'text': body,
       'name': name.trim(),
       'role': role,
-      'uid': FirebaseAuth.instance.currentUser?.uid ?? '',
+      'uid': currentUid ?? '',
       'build': kBuildNumber,
       'version': kVersionName,
       'at': FieldValue.serverTimestamp(),

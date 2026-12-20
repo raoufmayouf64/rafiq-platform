@@ -4,6 +4,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 const String kSupabaseUrl = 'https://gwhdomxemowxefaviiog.supabase.co';
 const String kSupabaseKey = 'sb_publishable_Dxhsv4g2LewVJiUjKZdH4Q_gw3si-f6';
 
+/// Which database the app talks to. One line, so a build can be pointed at the
+/// old backend while the new one is checked.
+const bool kUseSupabase = bool.fromEnvironment('RAFIQ_FIREBASE', defaultValue: false) == false;
+
 bool _ready = false;
 
 Future<void> initSupabase() async {

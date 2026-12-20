@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rafiq_app/auth_service.dart';
 import 'package:rafiq_app/screens/verify_card.dart';
 
-class _Svc extends AuthService {
+class _Svc extends FirebaseAuthService {
   int signs = 0;
   @override
   Future<void> signOut() async => signs++;

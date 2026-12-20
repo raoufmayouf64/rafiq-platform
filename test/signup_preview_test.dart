@@ -23,7 +23,7 @@ void main() {
     addTearDown(t.view.reset);
     await t.runAsync(loadFonts);
     StructureSource.setCache(_tree());
-    await t.pumpWidget(host(AuthScreen(service: AuthService(catalogLoader: () async => const [
+    await t.pumpWidget(host(AuthScreen(service: FirebaseAuthService(catalogLoader: () async => const [
       CatalogEntry(id: 'tA', module: 'مدخل الى علم المكتبات', specialty: 'علوم انسانية واجتماعية', year: 'ليسانس 1', groups: ['فوج 1', 'فوج 2', 'فوج 3'], code: 'c1'),
     ]))));
     await t.tap(find.text('إنشاء حساب جديد'));

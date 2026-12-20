@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import '../data/backend.dart';
 
 import '../design_system.dart';
 import '../models.dart';
@@ -50,7 +50,7 @@ class _StructureAdminScreenState extends State<StructureAdminScreen> {
       if (save != null) {
         await save(next);
       } else {
-        await StructureSource.save(next, by: FirebaseAuth.instance.currentUser?.uid ?? '');
+        await StructureSource.save(next, by: currentUid ?? '');
       }
       if (mounted) setState(() => _s = next);
     } catch (_) {

@@ -3,6 +3,9 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'data/sb.dart';
+import 'data/supabase_qr.dart';
+
 /// Payload of the rotating attendance code: app tag, module code, session
 /// id, one-time token.
 String qrPayload(String code, String sid, String token) => 'RFQ1|$code|$sid|$token';
@@ -111,4 +114,4 @@ class MemoryQr implements QrBackend {
   }
 }
 
-QrBackend qrBackend = FirestoreQr();
+QrBackend qrBackend = kUseSupabase ? SupabaseQr() : FirestoreQr();

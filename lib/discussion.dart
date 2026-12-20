@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'data/sb.dart';
+import 'data/supabase_discussion.dart';
+
 /// One message in a module's shared space.
 class DiscussionMsg {
   /// 's' = student, 't' = teacher.
@@ -108,4 +111,4 @@ class MemoryDiscussion implements DiscussionSource {
 }
 
 /// The discussion backend. Tests replace it.
-DiscussionSource discussionSource = FirestoreDiscussion();
+DiscussionSource discussionSource = kUseSupabase ? SupabaseDiscussion() : FirestoreDiscussion();

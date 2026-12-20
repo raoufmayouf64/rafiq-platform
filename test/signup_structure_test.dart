@@ -17,7 +17,7 @@ UniStructure fixture() => const UniStructure(faculties: [
     ]);
 
 /// Records what the screen actually hands to signUp.
-class _Rec extends AuthService {
+class _Rec extends FirebaseAuthService {
   _Rec() : super(listsLoader: () async => const CatalogLists());
   Map<String, String>? captured;
   @override

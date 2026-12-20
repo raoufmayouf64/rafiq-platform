@@ -5,6 +5,8 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../data/sb.dart';
+import '../data/supabase_reports.dart';
 
 import '../app_state.dart';
 import '../design_system.dart';
@@ -526,7 +528,7 @@ class _AboutScreenState extends State<AboutScreen> with SingleTickerProviderStat
                               failed = false;
                             });
                             try {
-                              source ??= FirestoreReports();
+                              source ??= kUseSupabase ? SupabaseReports() : FirestoreReports();
                               await source!.send(
                                 text: text,
                                 name: who.name,
