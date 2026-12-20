@@ -308,7 +308,7 @@ class _StructureAdminScreenState extends State<StructureAdminScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(f.name, style: TextStyle(fontFamily: Ds.fontFamily, fontWeight: FontWeight.w800, fontSize: 14, color: Ds.ink)),
                   const SizedBox(height: 2),
-                  Text('${f.type} · ${f.departments.length} قسم',
+                  Text('${f.type} · ${f.branches.length} جذع · ${f.departments.length} قسم',
                       style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 11.5, color: Ds.muted)),
                 ]),
               ),
@@ -318,8 +318,10 @@ class _StructureAdminScreenState extends State<StructureAdminScreen> {
                   if (v == 'rename') _renameFaculty(f);
                   if (v == 'delete') _deleteFaculty(f);
                   if (v == 'add-dep') _addDepartment(f);
+                  if (v == 'add-branch') _addBranch(f);
                 },
                 itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'add-branch', child: Text('إضافة جذع مشترك')),
                   PopupMenuItem(value: 'add-dep', child: Text('إضافة قسم')),
                   PopupMenuItem(value: 'rename', child: Text('تغيير الاسم')),
                   PopupMenuItem(value: 'delete', child: Text('حذف')),
@@ -332,13 +334,114 @@ class _StructureAdminScreenState extends State<StructureAdminScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final b in f.branches) _branchBlock(f, b),
               for (final d in f.departments) _departmentBlock(f, d),
-              if (f.departments.isEmpty)
+              if (f.departments.isEmpty && f.branches.isEmpty)
                 Text('لا أقسام بعد.', style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 12.5, color: Ds.muted)),
             ]),
           ),
       ]),
     );
+  }
+
+  /// A common core sits directly under the faculty, at the same level as a
+  /// department, and carries its own year. It is not a department.
+  Widget _branchBlock(FacNode f, SpecNode b) {
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: Ds.pale.withValues(alpha: 0.35),
+        borderRadius: const BorderRadius.all(Ds.rCard),
+        border: Border.all(color: Ds.teal.withValues(alpha: 0.25)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.call_split, size: 16, color: Ds.teal),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(b.name,
+                style: TextStyle(fontFamily: Ds.fontFamily, fontWeight: FontWeight.w800, fontSize: 13.5, color: Ds.ink)),
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_horiz, size: 18),
+            onSelected: (v) {
+              if (v == 'year') _editBranchYear(f, b);
+              if (v == 'rename') _renameBranch(f, b);
+              if (v == 'delete') _deleteBranch(f, b);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'year', child: Text('السنة')),
+              PopupMenuItem(value: 'rename', child: Text('تغيير الاسم')),
+              PopupMenuItem(value: 'delete', child: Text('حذف')),
+            ],
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Row(children: [
+          const SizedBox(width: 8),
+          Text(b.year.isEmpty ? 'بلا سنة' : b.year,
+              style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 12, fontWeight: FontWeight.w700, color: Ds.teal)),
+          const Spacer(),
+          InkWell(
+            onTap: () => _editBranchYear(f, b),
+            child: Padding(padding: const EdgeInsets.all(6), child: Icon(Icons.event_outlined, size: 16, color: Ds.muted)),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  Future<void> _addBranch(FacNode f) async {
+    final name = await _ask('اسم الجذع المشترك');
+    if (name == null) return;
+    final branches = [
+      ...f.branches,
+      SpecNode(
+          id: 'sp-${DateTime.now().millisecondsSinceEpoch}',
+          name: name,
+          year: 'ليسانس 1',
+          cycle: 'ليسانس',
+          order: f.branches.length + 1)
+    ];
+    await _save(_withFaculties([for (final x in _fac) x.id == f.id ? x.copyWith(branches: branches) : x]));
+  }
+
+  Future<void> _renameBranch(FacNode f, SpecNode b) async {
+    final name = await _ask('اسم الجذع المشترك', initial: b.name);
+    if (name == null) return;
+    await _save(_withFaculties([
+      for (final x in _fac)
+        x.id == f.id ? x.copyWith(branches: [for (final y in x.branches) y.id == b.id ? y.copyWith(name: name) : y]) : x
+    ]));
+  }
+
+  Future<void> _deleteBranch(FacNode f, SpecNode b) async {
+    await _save(_withFaculties([
+      for (final x in _fac)
+        x.id == f.id ? x.copyWith(branches: [for (final y in x.branches) if (y.id != b.id) y]) : x
+    ]));
+  }
+
+  Future<void> _editBranchYear(FacNode f, SpecNode b) async {
+    final year = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text('سنة «${b.name}»'),
+        children: [
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx, ''), child: const Text('بلا سنة')),
+          for (final y in kYears) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, y), child: Text(y)),
+        ],
+      ),
+    );
+    if (year == null || !mounted) return;
+    final cycle = year.startsWith('ماستر') ? 'ماستر' : 'ليسانس';
+    await _save(_withFaculties([
+      for (final x in _fac)
+        x.id == f.id
+            ? x.copyWith(branches: [for (final y in x.branches) y.id == b.id ? y.copyWith(year: year, cycle: cycle) : y])
+            : x
+    ]));
   }
 
   Widget _departmentBlock(FacNode f, DepNode d) {

@@ -45,9 +45,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('كلية العلوم الإنسانية و الإجتماعية').last);
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('اختر القسم'));
+    await t.ensureVisible(find.text('اختر القسم أو الجذع'));
     await t.pumpAndSettle();
-    await t.tap(find.text('اختر القسم'));
+    await t.tap(find.text('اختر القسم أو الجذع'));
     await t.pumpAndSettle();
     await t.tap(find.text('قسم علوم الإعلام و الإتصال').last);
     await t.pumpAndSettle();

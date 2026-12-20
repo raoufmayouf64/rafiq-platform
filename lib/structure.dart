@@ -119,6 +119,10 @@ class FacNode {
   final int order;
   final bool active;
   final List<DepNode> departments;
+  /// Branches that hang directly off the faculty, before any department: the
+  /// common cores a first-year student picks. They are not departments, and the
+  /// path they produce is «كلية … ← جذع مشترك … ← ليسانس 1».
+  final List<SpecNode> branches;
 
   const FacNode({
     required this.id,
@@ -127,15 +131,17 @@ class FacNode {
     this.order = 0,
     this.active = true,
     this.departments = const [],
+    this.branches = const [],
   });
 
-  FacNode copyWith({String? name, String? type, int? order, bool? active, List<DepNode>? departments}) => FacNode(
+  FacNode copyWith({String? name, String? type, int? order, bool? active, List<DepNode>? departments, List<SpecNode>? branches}) => FacNode(
         id: id,
         name: name ?? this.name,
         type: type ?? this.type,
         order: order ?? this.order,
         active: active ?? this.active,
         departments: departments ?? this.departments,
+        branches: branches ?? this.branches,
       );
 
   Map<String, dynamic> toMap() => {
@@ -145,6 +151,7 @@ class FacNode {
         'order': order,
         'active': active,
         'departments': departments.map((d) => d.toMap()).toList(),
+        if (branches.isNotEmpty) 'branches': branches.map((b) => b.toMap()).toList(),
       };
 
   factory FacNode.fromMap(Map<String, dynamic> m) => FacNode(
@@ -155,6 +162,9 @@ class FacNode {
         active: m['active'] != false,
         departments: ((m['departments'] as List?) ?? const [])
             .map((e) => DepNode.fromMap(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        branches: ((m['branches'] as List?) ?? const [])
+            .map((e) => SpecNode.fromMap(Map<String, dynamic>.from(e as Map)))
             .toList(),
       );
 }
@@ -188,6 +198,9 @@ class UniStructure {
 
   SpecNode? specialty(String id) {
     for (final f in faculties) {
+      for (final b in f.branches) {
+        if (b.id == id) return b;
+      }
       for (final d in f.departments) {
         for (final s in d.specialties) {
           if (s.id == id) return s;
@@ -197,11 +210,30 @@ class UniStructure {
     return null;
   }
 
+  /// The branches a faculty carries directly, before any department.
+  List<SpecNode> branchesOf(String facultyId) {
+    final f = faculty(facultyId);
+    return f == null ? const [] : f.branches.where((b) => b.active).toList();
+  }
+
+  /// Whether this node is a faculty-level branch rather than a department's.
+  bool isBranch(String specialtyId) {
+    for (final f in faculties) {
+      for (final b in f.branches) {
+        if (b.id == specialtyId) return true;
+      }
+    }
+    return false;
+  }
+
   /// The faculty a department or a specialty hangs under.
   FacNode? facultyOf({String facultyId = '', String departmentId = '', String specialtyId = ''}) {
     final f = faculty(facultyId);
     if (f != null) return f;
     for (final fac in faculties) {
+      for (final b in fac.branches) {
+        if (b.id == specialtyId) return fac;
+      }
       for (final d in fac.departments) {
         if (d.id == departmentId) return fac;
         for (final s in d.specialties) {
@@ -236,8 +268,15 @@ class UniStructure {
     if (specialtyId.isEmpty) return '';
     final s = specialty(specialtyId);
     if (s == null) return '';
-    final dep = departmentOf(specialtyId: specialtyId);
     final fac = facultyOf(specialtyId: specialtyId);
+    if (isBranch(specialtyId)) {
+      return [
+        if (fac != null) fac.name,
+        s.name,
+        if (s.year.isNotEmpty) s.year,
+      ].join(separator);
+    }
+    final dep = departmentOf(specialtyId: specialtyId);
     final parts = <String>[
       if (fac != null) fac.name,
       if (dep != null) dep.name,

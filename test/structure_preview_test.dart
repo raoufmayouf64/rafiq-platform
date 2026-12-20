@@ -100,8 +100,8 @@ void main() {
     await t.tap(his);
     await t.pump();
     await t.pump(const Duration(milliseconds: 200));
-    // Year one sits at the faculty level, above the departments.
-    await t.ensureVisible(find.text('السنة الأولى'));
+    // The common cores sit at the faculty level, above the departments.
+    await t.ensureVisible(find.text('جذع مشترك علوم إنسانية'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 200));
     await shot(t, 'st4_faculty_year_one');
@@ -136,9 +136,9 @@ void main() {
     await t.tap(find.text('كلية العلوم الإنسانية و الإجتماعية').last);
     await t.pumpAndSettle();
 
-    await t.ensureVisible(find.text('اختر القسم'));
+    await t.ensureVisible(find.text('اختر القسم أو الجذع'));
     await t.pumpAndSettle();
-    await t.tap(find.text('اختر القسم'));
+    await t.tap(find.text('اختر القسم أو الجذع'));
     await t.pumpAndSettle();
     await shot(t, 'pk2_department');
     await t.tap(find.text('قسم علوم الإعلام و الإتصال').last);
@@ -160,6 +160,41 @@ void main() {
     await t.tap(find.text('علم المكتبات').last);
     await t.pumpAndSettle();
     await shot(t, 'pk5_path');
+  });
+
+
+  testWidgets('a first-year student picks the core, and the path stops there', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    StructureSource.setCache(liveStructure());
+    await t.pumpWidget(host(AuthScreen(service: AuthService(listsLoader: () async => const CatalogLists()))));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.text('إنشاء حساب جديد'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('طالب'));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pumpAndSettle();
+
+    await t.ensureVisible(find.text('اختر الكلية'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('اختر الكلية'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('كلية العلوم الإنسانية و الإجتماعية').last);
+    await t.pumpAndSettle();
+
+    await t.ensureVisible(find.text('اختر القسم أو الجذع'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('اختر القسم أو الجذع'));
+    await t.pumpAndSettle();
+    await shot(t, 'pk6_cores_and_departments');
+    await t.tap(find.text('جذع مشترك علوم إنسانية').last);
+    await t.pumpAndSettle();
+    await shot(t, 'pk7_core_path');
+    expect(find.textContaining('جذع مشترك علوم إنسانية'), findsWidgets);
+    expect(find.textContaining('ليسانس 1'), findsWidgets);
   });
 
   testWidgets('the picker, open on his department', (t) async {

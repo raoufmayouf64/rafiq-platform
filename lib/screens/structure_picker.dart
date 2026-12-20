@@ -179,9 +179,12 @@ class StructureSelectors extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = structure;
     final fac = s.faculty(value.facultyId);
-    final dep = s.department(value.departmentId);
-    final spec = s.specialty(value.specialtyId);
+    final isBranch = value.specialtyId.isNotEmpty && s.isBranch(value.specialtyId);
+    final branch = isBranch ? s.specialty(value.specialtyId) : null;
+    final dep = value.departmentId.isEmpty ? null : s.department(value.departmentId);
+    final spec = value.specialtyId.isEmpty ? null : s.specialty(value.specialtyId);
 
+    final branches = s.branchesOf(value.facultyId);
     final departments = fac == null ? const <DepNode>[] : fac.departments.where((d) => d.active).toList();
 
     final years = <String>[];
@@ -194,7 +197,6 @@ class StructureSelectors extends StatelessWidget {
         return (ia < 0 ? 99 : ia).compareTo(ib < 0 ? 99 : ib);
       });
     }
-
     final specs = dep == null ? const <SpecNode>[] : dep.specialties.where((x) => x.active && x.year == value.year).toList();
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -211,51 +213,65 @@ class StructureSelectors extends StatelessWidget {
         },
       ),
       _selector(
-        label: 'القسم',
-        hint: 'اختر القسم',
-        chosen: dep?.name ?? '',
+        label: 'القسم أو الجذع المشترك',
+        hint: 'اختر القسم أو الجذع',
+        chosen: branch?.name ?? dep?.name ?? '',
         enabled: fac != null,
         onTap: () async {
-          final id = await _choose(context, 'القسم',
-              [for (final d in departments) _Choice(d.id, d.name, '${d.specialties.where((x) => x.active).length} شعبة')],
-              current: value.departmentId);
-          if (id == null) return;
-          onChanged(StructurePath(facultyId: value.facultyId, departmentId: id));
-        },
-      ),
-      _selector(
-        label: 'السنة',
-        hint: 'اختر السنة',
-        chosen: value.specialtyId.isEmpty ? '' : (value.year.isEmpty ? 'بلا سنة' : value.year),
-        enabled: dep != null && years.isNotEmpty,
-        onTap: () async {
-          final id = await _choose(context, 'السنة',
-              [for (final y in years) _Choice(y.isEmpty ? noYear : y, y.isEmpty ? 'بلا سنة' : y, '')],
-              current: value.specialtyId.isEmpty ? '' : (value.year.isEmpty ? noYear : value.year));
-          if (id == null) return;
-          onChanged(StructurePath(
-              facultyId: value.facultyId, departmentId: value.departmentId, year: id == noYear ? '' : id));
-        },
-      ),
-      _selector(
-        label: 'التخصص / الشعبة',
-        hint: 'اختر التخصص',
-        chosen: spec?.name ?? '',
-        enabled: dep != null && (value.year.isNotEmpty || years.contains('')),
-        onTap: () async {
           final id = await _choose(
-              context,
-              'التخصص / الشعبة',
-              [
-                for (final sp in specs)
-                  _Choice(sp.id, sp.name, [if (sp.cycle.isNotEmpty) sp.cycle, if (sp.year.isNotEmpty) sp.year].join(' · '))
-              ],
-              current: value.specialtyId);
+            context,
+            'القسم أو الجذع المشترك',
+            [
+              for (final b in branches) _Choice('b:${b.id}', b.name, [if (b.year.isNotEmpty) b.year, 'جذع مشترك'].join(' · ')),
+              for (final d in departments)
+                _Choice('d:${d.id}', d.name, '${d.specialties.where((x) => x.active).length} شعبة'),
+            ],
+            current: branch != null ? 'b:${branch.id}' : (dep != null ? 'd:${dep.id}' : ''),
+          );
           if (id == null) return;
-          onChanged(StructurePath(
-              facultyId: value.facultyId, departmentId: value.departmentId, year: value.year, specialtyId: id));
+          if (id.startsWith('b:')) {
+            final b = s.specialty(id.substring(2));
+            onChanged(StructurePath(facultyId: value.facultyId, year: b?.year ?? '', specialtyId: id.substring(2)));
+          } else {
+            onChanged(StructurePath(facultyId: value.facultyId, departmentId: id.substring(2)));
+          }
         },
       ),
+      if (branch == null) ...[
+        _selector(
+          label: 'السنة',
+          hint: 'اختر السنة',
+          chosen: value.specialtyId.isEmpty ? '' : (value.year.isEmpty ? 'بلا سنة' : value.year),
+          enabled: dep != null && years.isNotEmpty,
+          onTap: () async {
+            final id = await _choose(context, 'السنة',
+                [for (final y in years) _Choice(y.isEmpty ? noYear : y, y.isEmpty ? 'بلا سنة' : y, '')],
+                current: value.specialtyId.isEmpty ? '' : (value.year.isEmpty ? noYear : value.year));
+            if (id == null) return;
+            onChanged(StructurePath(
+                facultyId: value.facultyId, departmentId: value.departmentId, year: id == noYear ? '' : id));
+          },
+        ),
+        _selector(
+          label: 'التخصص / الشعبة',
+          hint: 'اختر التخصص',
+          chosen: dep != null && spec != null ? spec.name : '',
+          enabled: dep != null && (value.year.isNotEmpty || years.contains('')),
+          onTap: () async {
+            final id = await _choose(
+                context,
+                'التخصص / الشعبة',
+                [
+                  for (final sp in specs)
+                    _Choice(sp.id, sp.name, [if (sp.cycle.isNotEmpty) sp.cycle, if (sp.year.isNotEmpty) sp.year].join(' · '))
+                ],
+                current: value.specialtyId);
+            if (id == null) return;
+            onChanged(StructurePath(
+                facultyId: value.facultyId, departmentId: value.departmentId, year: value.year, specialtyId: id));
+          },
+        ),
+      ],
       if (spec != null) ...[
         const SizedBox(height: 4),
         Container(

@@ -7,41 +7,45 @@
    "type": "كلية",
    "order": 8,
    "active": true,
-   "departments": [
+   "branches": [
     {
-     "id": "dep-8-y1",
-     "name": "السنة الأولى",
-     "order": 0,
+     "id": "sp-8-6-l1",
+     "name": "جذع مشترك علوم إنسانية",
+     "cycle": "ليسانس",
+     "year": "ليسانس 1",
+     "parentId": "",
+     "order": 1,
      "active": true,
-     "specialties": [
-      {
-       "id": "sp-8-6-l1",
-       "name": "جذع مشترك علوم إنسانية",
-       "cycle": "ليسانس",
-       "year": "ليسانس 1",
-       "parentId": "",
-       "order": 1,
-       "active": true,
-       "aliases": [
-        "علوم انسانية واجتماعية",
-        "علوم انسانية",
-        "علوم إنسانية واجتماعية",
-        "علوم انسانية والاجتماعية",
-        "جذع مشترك"
-       ]
-      },
-      {
-       "id": "sp-8-y1-social",
-       "name": "جذع مشترك علوم اجتماعية",
-       "cycle": "ليسانس",
-       "year": "ليسانس 1",
-       "parentId": "",
-       "order": 2,
-       "active": true,
-       "aliases": []
-      }
+     "aliases": [
+      "علوم انسانية واجتماعية",
+      "علوم انسانية",
+      "علوم إنسانية واجتماعية",
+      "علوم انسانية والاجتماعية",
+      "جذع مشترك"
      ]
     },
+    {
+     "id": "sp-8-y1-social",
+     "name": "جذع مشترك علوم اجتماعية",
+     "cycle": "ليسانس",
+     "year": "ليسانس 1",
+     "parentId": "",
+     "order": 2,
+     "active": true,
+     "aliases": []
+    },
+    {
+     "id": "sp-8-y1-islamic",
+     "name": "جذع مشترك علوم إسلامية",
+     "cycle": "ليسانس",
+     "year": "ليسانس 1",
+     "parentId": "",
+     "order": 3,
+     "active": true,
+     "aliases": []
+    }
+   ],
+   "departments": [
     {
      "id": "dep-8-1",
      "name": "قسم العلوم الإسلامية",

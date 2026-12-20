@@ -72,7 +72,7 @@ void main() {
     // The picker is there, before any typing, and it is the only way in:
     // no free-text specialty, no year of his own, no group field at all.
     expect(find.text('اختر الكلية'), findsOneWidget);
-    expect(find.text('اختر القسم'), findsOneWidget);
+    expect(find.text('اختر القسم أو الجذع'), findsOneWidget);
     expect(find.text('اختر السنة'), findsOneWidget);
     expect(find.text('اختر التخصص'), findsOneWidget);
     expect(find.textContaining('نحمّل هيكل الجامعة'), findsNothing);
@@ -88,9 +88,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('كلية العلوم الإنسانية و الإجتماعية').last);
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('اختر القسم'));
+    await t.ensureVisible(find.text('اختر القسم أو الجذع'));
     await t.pumpAndSettle();
-    await t.tap(find.text('اختر القسم'));
+    await t.tap(find.text('اختر القسم أو الجذع'));
     await t.pumpAndSettle();
     await t.tap(find.text('قسم علوم الإعلام و الإتصال').last);
     await t.pumpAndSettle();
@@ -185,7 +185,7 @@ void main() {
 
     // teacher is the default tab
     expect(find.text('اختر الكلية'), findsOneWidget);
-    expect(find.text('اختر القسم'), findsOneWidget);
+    expect(find.text('اختر القسم أو الجذع'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'التخصص'), findsNothing);
     expect(find.widgetWithText(TextField, 'الفوج'), findsNothing);
     await shot(t, 'sg3_signup_teacher');
