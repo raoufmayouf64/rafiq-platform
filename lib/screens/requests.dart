@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../structure.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'research_mgmt.dart' show softCard;
@@ -124,22 +125,24 @@ class _RequestsScreenState extends State<RequestsScreen> {
   /// list, or when he told us his group so he can be added to the list.
   bool _canApprove(AppState app, JoinRequest r) => _record(app, r) != null || r.group.trim().isNotEmpty;
 
-  Future<void> _approve(AppState app, JoinRequest r, {Student? attachTo}) async {
+  Future<void> _approve(AppState app, JoinRequest r, {Student? attachTo, String? group}) async {
     setState(() => busy = true);
     try {
       final c = app.course;
       final list = [...app.students];
       var st = attachTo ?? _record(app, r);
-      if (attachTo == null &&
-        st != null &&
-        r.group.trim().isNotEmpty &&
-          Student.groupKey(st.group) != Student.groupKey(r.group)) {
+      final wantGroup = (group ?? r.group).trim();
+      if (group == null &&
+          attachTo == null &&
+          st != null &&
+          wantGroup.isNotEmpty &&
+          Student.groupKey(st.group) != Student.groupKey(wantGroup)) {
         // His row may already carry attendance and grades: never move him to
         // another group behind the teacher's back. Say what differs and stop.
         if (mounted) {
           toast(
               context,
-              'فوج ${st.fullName} في قائمتك «${st.group.isEmpty ? 'بلا فوج' : st.group}» وفي حسابه «${r.group}». '
+              'فوج ${st.fullName} في قائمتك «${st.group.isEmpty ? 'بلا فوج' : st.group}» وفي حسابه «$wantGroup». '
               'صحّح فوجه في «الطلبة» أو اطلب منه تصحيح حسابه، ثم أعد الموافقة. لم يُقبل ولم يتغير شيء.');
         }
         return;
@@ -153,12 +156,28 @@ class _RequestsScreenState extends State<RequestsScreen> {
           regNo: r.bac,
           firstName: r.first.isNotEmpty ? r.first : parts.first,
           lastName: r.last.isNotEmpty ? r.last : parts.skip(1).join(' '),
-          group: r.group.trim(),
+          group: wantGroup,
           specialty: c.specialty,
           year: c.level,
         );
         await app.store.saveStudent(st);
         list.add(st);
+      }
+      if (group != null && st.group != wantGroup) {
+        st = Student(
+          id: st.id,
+          regNo: st.regNo,
+          firstName: st.firstName,
+          lastName: st.lastName,
+          group: wantGroup,
+          specialty: st.specialty,
+          year: st.year,
+          email: st.email,
+          phone: st.phone,
+        );
+        await app.store.saveStudent(st);
+        final at0 = list.indexWhere((x) => x.id == st!.id);
+        if (at0 >= 0) list[at0] = st;
       }
       final matched = st;
       if (matched.regKey != Student.regKeyOf(r.bac)) {
@@ -309,6 +328,109 @@ class _RequestsScreenState extends State<RequestsScreen> {
     );
   }
 
+  /// Accepts the request with a group the teacher picks himself: the student's
+  /// own choice is only a claim, and after approval the group locks — changing
+  /// it is the teacher's act, from «الطلبة».
+  Future<void> _approveWithGroup(AppState app, JoinRequest r) async {
+    final groups = _groupChoices(app, extra: r.group);
+    final chosen = r.group.trim();
+    var picked = groups.contains(chosen) ? chosen : (groups.isEmpty ? '' : groups.first);
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (c) => StatefulBuilder(
+        builder: (c, setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(
+                  child: Text('فوج ${r.name.isEmpty ? 'الطالب' : r.name}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                ),
+                IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(c, false)),
+              ]),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text('اختار «${chosen.isEmpty ? 'بلا فوج' : chosen}». اختر الفوج الذي يبقى عليه.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              ),
+              Flexible(
+                child: ListView(shrinkWrap: true, children: [
+                  for (final g in groups)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => setSheet(() => picked = g),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: picked == g ? AppColors.primary.withValues(alpha: 0.10) : AppColors.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                                color: picked == g ? AppColors.primary : AppColors.muted.withValues(alpha: 0.35)),
+                          ),
+                          child: Row(children: [
+                            Expanded(
+                              child: Text(g,
+                                  style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: picked == g ? FontWeight.w800 : FontWeight.w600,
+                                      color: picked == g ? AppColors.primary : null)),
+                            ),
+                            if (g == chosen)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 8),
+                                child: Text('اختاره الطالب', style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                              ),
+                            if (picked == g) Icon(Icons.check_circle, size: 18, color: AppColors.primary),
+                          ]),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 6),
+              FilledButton(
+                onPressed: picked.isEmpty ? null : () => Navigator.pop(c, true),
+                child: const Text('قبول وتثبيت الفوج'),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _approve(app, r, group: picked);
+  }
+
+  /// The groups the teacher can put a student in: the module's own groups when
+  /// it has them, then every group already in his roster, then the structure's.
+  List<String> _groupChoices(AppState app, {String extra = ''}) {
+    final out = <String>[];
+    void add(String g) {
+      final t = g.trim();
+      if (t.isNotEmpty && !out.contains(t)) out.add(t);
+    }
+
+    add(extra);
+
+    for (final s in app.students) {
+      add(s.group);
+    }
+    final st = StructureSource.cached;
+    if (st != null) {
+      for (final g in st.groupsOf(app.course.specialtyId)) {
+        add(g);
+      }
+    }
+    if (out.isEmpty) out.add('فوج 1');
+    return out;
+  }
+
   Widget _tile(AppState app, JoinRequest r) {
     final st = _record(app, r);
     return Container(
@@ -319,6 +441,14 @@ class _RequestsScreenState extends State<RequestsScreen> {
         Text(r.name.isEmpty ? 'طالب' : r.name, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Text('رقم التسجيل: ${r.bac}', style: numStyle(size: 13, color: AppColors.muted)),
+        const SizedBox(height: 2),
+        Text(
+          r.group.trim().isEmpty ? 'اختار: بلا فوج' : 'اختار الفوج: ${r.group.trim()}',
+          style: TextStyle(
+              color: r.group.trim().isEmpty ? AppColors.bad : AppColors.primary,
+              fontSize: 13,
+              fontWeight: FontWeight.w700),
+        ),
         if (r.specialty.trim().isNotEmpty || r.year.trim().isNotEmpty || r.group.trim().isNotEmpty) ...[
           const SizedBox(height: 4),
           Text([
@@ -357,14 +487,29 @@ class _RequestsScreenState extends State<RequestsScreen> {
         const SizedBox(height: 10),
         Row(children: [
           Expanded(
+            flex: 2,
             child: FilledButton(
               onPressed: (busy || !_canApprove(app, r)) ? null : () => _approve(app, r),
               child: const Text('قبول'),
             ),
           ),
-          const SizedBox(width: 10),
-          OutlinedButton(onPressed: busy ? null : () => _reject(app, r), child: const Text('رفض')),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 3,
+            child: OutlinedButton(
+              onPressed: busy ? null : () => _approveWithGroup(app, r),
+              child: const Text('قبول وتغيير الفوج', maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ),
         ]),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: busy ? null : () => _reject(app, r),
+            style: TextButton.styleFrom(foregroundColor: AppColors.bad),
+            child: const Text('رفض'),
+          ),
+        ),
       ]),
     );
   }

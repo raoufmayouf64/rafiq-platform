@@ -96,6 +96,20 @@ class _StudentsScreenState extends State<StudentsScreen> {
     if (parsed.skippedNoGroup > 0) {
       toast(context, 'تم تجاهل ${parsed.skippedNoGroup} سطراً بلا فوج. الفوج مطلوب لكل طالب.');
     }
+    // Duplicates are reported, never silently merged: the same registration
+    // number twice, or the same name in the same group.
+    final seenReg = <String>{};
+    final seenName = <String>{};
+    var dupReg = 0, dupName = 0;
+    for (final st in list) {
+      final rk = Student.regKeyOf(st.regNo);
+      if (rk.isNotEmpty && !seenReg.add(rk)) dupReg++;
+      final nk = '${Student.normKey('${st.firstName} ${st.lastName}')}|${Student.groupKey(st.group)}';
+      if (Student.normKey(st.firstName).isNotEmpty && !seenName.add(nk)) dupName++;
+    }
+    if (dupReg > 0 || dupName > 0) {
+      toast(context, 'في الملف تكرار: $dupReg برقم تسجيل مكرر و$dupName باسم مكرر داخل نفس الفوج. راجعهم قبل الحفظ.');
+    }
     final buckets = groupBuckets(list);
     final preview = buckets.length <= 5
         ? buckets.map((b) => '${b.label}: ${b.count}').join(' · ')

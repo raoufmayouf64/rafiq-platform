@@ -131,6 +131,13 @@ create table if not exists public.announcements (
 
 -- ---------------------------------------------------------------- roster
 
+-- The trial app left a demo `students` and `marks` here. `create table if not
+-- exists` would silently keep the trial's columns under this name, so the two
+-- demo tables are dropped first. The trial's `teachers`, `devices` and its push
+-- function are left alone: the notification demo keeps working.
+drop table if exists public.marks cascade;
+drop table if exists public.students cascade;
+
 create table if not exists public.students (
   id uuid primary key default gen_random_uuid(),
   teacher_id uuid not null references public.profiles(id) on delete cascade,
@@ -290,6 +297,17 @@ $$;
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
+  -- The trial app's own row, kept while that table is still around, so the
+  -- notification demo it depends on keeps working during the migration.
+  if to_regclass('public.teachers') is not null then
+    begin
+      insert into public.teachers (id, email, full_name)
+      values (new.id, coalesce(new.email, ''), coalesce(new.raw_user_meta_data->>'full_name', ''))
+      on conflict (id) do nothing;
+    exception when others then null;
+    end;
+  end if;
+
   insert into public.profiles (id, email, role, first_name, last_name)
   values (
     new.id,
@@ -536,3 +554,15 @@ create policy cards_teacher on storage.objects for select to authenticated
 insert into public.app_release (id, build, version, url, md5, size, notes)
 values (1, 0, '', '', '', 0, '')
 on conflict (id) do nothing;
+
+
+-- ---------------------------------------------------------------- verification
+
+-- What the migration checker compares against: one row per table and column.
+create or replace view public.schema_report as
+select table_name, column_name, data_type
+from information_schema.columns
+where table_schema = 'public'
+order by table_name, ordinal_position;
+
+grant select on public.schema_report to anon, authenticated;

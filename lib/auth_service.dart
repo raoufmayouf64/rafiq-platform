@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -24,7 +26,16 @@ bool isAcademicDzEmail(String input) {
 
 bool isValidBac(String input) => RegExp(r'^[A-Za-z0-9/_\-]{4,24}$').hasMatch(input.trim());
 
+/// A refusal that is not a Firebase code: the screen shows its text as it is.
+class SignUpRefused implements Exception {
+  final String message;
+  const SignUpRefused(this.message);
+  @override
+  String toString() => message;
+}
+
 String authError(Object e) {
+  if (e is SignUpRefused) return e.message;
   if (e is FirebaseAuthException) {
     switch (e.code) {
       case 'email-already-in-use':
@@ -160,6 +171,15 @@ class AuthService {
   Stream<Account?> accountStream(String uid) =>
       db.collection('accounts').doc(uid).snapshots().map(Account.fromDoc);
 
+  /// The duplicate registry: one document per registration number and one per
+  /// full name, keyed by a hash so the collection itself leaks nothing. A hash
+  /// of the same value always lands on the same document, which is exactly what
+  /// "already used" means.
+  DocumentReference<Map<String, dynamic>> _regDoc(String kind, String value) {
+    final h = sha256.convert(utf8.encode('rafiq-registry:$kind:${Student.normKey(value)}')).toString();
+    return db.collection('registry').doc('${kind}_$h');
+  }
+
   Future<void> signUp({
     required String role,
     required String first,
@@ -174,6 +194,22 @@ class AuthService {
     String departmentId = '',
     String specialtyId = '',
   }) async {
+    // Two refusals before anything is created: the same registration number
+    // cannot open a second account, and the same full name is not signed up
+    // twice. A genuine second student with the same name is added by his
+    // teacher from the roster, which is the way in for that case.
+    if (role == 'student') {
+      final regKey = Student.regKeyOf(bac);
+      final nameKey = Student.normKey('${first.trim()} ${last.trim()}');
+      if (regKey.isNotEmpty) {
+        final taken = await _regDoc('r', regKey).get();
+        if (taken.exists) throw const SignUpRefused('رقم التسجيل مستعمل');
+      }
+      if (nameKey.isNotEmpty) {
+        final taken = await _regDoc('n', nameKey).get();
+        if (taken.exists) throw const SignUpRefused('اسمك مسجّل من قبل، تواصل مع الأستاذ');
+      }
+    }
     final cred = await auth.createUserWithEmailAndPassword(email: email.trim().toLowerCase(), password: password);
     final u = cred.user!;
     await u.updateDisplayName('${first.trim()} ${last.trim()}');
@@ -195,6 +231,20 @@ class AuthService {
         if (specialtyId.isNotEmpty) 'specialtyId': specialtyId,
       },
     });
+    if (role == 'student') {
+      // Claim both keys now that the account exists. A failure here must not
+      // undo a created account: the profile is what the app reads.
+      try {
+        final regKey = Student.regKeyOf(bac);
+        final nameKey = Student.normKey('${first.trim()} ${last.trim()}');
+        if (regKey.isNotEmpty) {
+          await _regDoc('r', regKey).set({'uid': u.uid, 'at': FieldValue.serverTimestamp()});
+        }
+        if (nameKey.isNotEmpty) {
+          await _regDoc('n', nameKey).set({'uid': u.uid, 'at': FieldValue.serverTimestamp()});
+        }
+      } catch (_) {}
+    }
     // No email link for anyone: a student's card photo and the admin's
     // attestation open his account, and a teacher waits for the admin's
     // approval. The rules no longer ask for a confirmed mailbox.

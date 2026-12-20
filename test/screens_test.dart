@@ -913,7 +913,29 @@ void cardShotTests() {
     await t.pump();
     await shot(t, '21_requests');
   });
+
+  testWidgets('a join request shows the group the student chose', (t) async {
+    t.view.physicalSize = const Size(1080, 2500);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    final store = MemoryStore(Snapshot(
+      course: const Course(portalCode: 'abc12345'),
+      students: const [Student(id: 's1', regNo: '2024001', firstName: 'سارة', lastName: 'حداد', group: 'فوج 1')],
+      sessions: const [], attendance: const {}, grades: const {},
+    ));
+    store.requests.addAll(const [
+      JoinRequest(uid: 'u1', bac: '2024001', name: 'سارة حداد', group: 'فوج 2', first: 'سارة', last: 'حداد'),
+      JoinRequest(uid: 'u3', bac: '2023333', name: 'أمين بن علي', group: '', first: 'أمين', last: 'بن علي'),
+    ]);
+    final app = AppState(store);
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const RequestsScreen())));
+    await t.pump();
+    await t.pump();
+    await shot(t, 'rq1_request_group');
+  });
 }
+
 
 class _CardsFake extends PortalSource {
   final List<ModuleCard> l;
