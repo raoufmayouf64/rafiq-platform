@@ -387,31 +387,24 @@ end $$;
 drop policy if exists modules_teacher on public.modules;
 create policy modules_teacher on public.modules
   for all to authenticated using (teacher_id = auth.uid()) with check (teacher_id = auth.uid());
+
 drop policy if exists modules_student_read on public.modules;
 create policy modules_student_read on public.modules for select to authenticated using (
-  exists (select 1 from public.join_requests r
-          where r.module_id = modules.id and r.profile_id = auth.uid() and r.status = 'approved')
+  exists (select 1 from public.join_requests r where r.module_id = modules.id and r.profile_id = auth.uid() and r.status = 'approved')
 );
+
 drop policy if exists modules_admin on public.modules;
 create policy modules_admin on public.modules for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
+-- module children: the module's teacher owns them, its approved students read them.
 do $$
 declare t text;
 begin
   foreach t in array array['module_groups','announcements','assignments','threads'] loop
     execute format('drop policy if exists %I_owner on public.%I', t, t);
-    execute format(
-      'create policy %I_owner on public.%I for all to authenticated using (
-         exists (select 1 from public.modules m where m.id = %I.module_id and m.teacher_id = auth.uid())
-       ) with check (
-         exists (select 1 from public.modules m where m.id = %I.module_id and m.teacher_id = auth.uid())
-       )', t, t, t, t);
+    execute format('create policy %I_owner on public.%I for all to authenticated using (exists (select 1 from public.modules m where m.id = %I.module_id and m.teacher_id = auth.uid())) with check (exists (select 1 from public.modules m where m.id = %I.module_id and m.teacher_id = auth.uid()))', t, t, t, t);
     execute format('drop policy if exists %I_student_read on public.%I', t, t);
-    execute format(
-      'create policy %I_student_read on public.%I for select to authenticated using (
-         exists (select 1 from public.join_requests r
-                 where r.module_id = %I.module_id and r.profile_id = auth.uid() and r.status = ''approved'')
-       )', t, t, t);
+    execute format('create policy %I_student_read on public.%I for select to authenticated using (exists (select 1 from public.join_requests r where r.module_id = %I.module_id and r.profile_id = auth.uid() and r.status = ''approved''))', t, t, t);
   end loop;
 end $$;
 
@@ -441,34 +434,23 @@ create policy join_requests_teacher on public.join_requests for update to authen
 );
 
 -- sessions, attendance, grades: teacher owns; the student reads his own.
-do $$
-declare t text;
-declare own text;
-begin
-  foreach t in array array['sessions','grades','attendance'] loop
-    execute format('drop policy if exists %I_owner on public.%I', t, t);
-  end loop;
-  execute 'create policy sessions_owner on public.sessions for all to authenticated
-             using (teacher_id = auth.uid()) with check (teacher_id = auth.uid())';
-  execute 'create policy grades_owner on public.grades for all to authenticated
-             using (teacher_id = auth.uid()) with check (teacher_id = auth.uid())';
-  execute 'create policy attendance_owner on public.attendance for all to authenticated using (
-             exists (select 1 from public.sessions s where s.id = attendance.session_id and s.teacher_id = auth.uid())
-           ) with check (
-             exists (select 1 from public.sessions s where s.id = attendance.session_id and s.teacher_id = auth.uid())
-           )';
-  execute 'create policy attendance_student_read on public.attendance for select to authenticated using (
-             exists (select 1 from public.students st where st.id = attendance.student_id and st.profile_id = auth.uid())
-           )';
-  execute 'create policy sessions_student_read on public.sessions for select to authenticated using (
-             exists (select 1 from public.students st
-                     join public.join_requests r on r.profile_id = st.profile_id and r.status = ''approved''
-                     where st.profile_id = auth.uid() and r.module_id = sessions.module_id)
-           )';
-  execute 'create policy grades_student_read on public.grades for select to authenticated using (
-             exists (select 1 from public.students st where st.id = grades.student_id and st.profile_id = auth.uid())
-           )';
-end $$;
+drop policy if exists sessions_owner on public.sessions;
+create policy sessions_owner on public.sessions for all to authenticated using (teacher_id = auth.uid()) with check (teacher_id = auth.uid());
+
+drop policy if exists grades_owner on public.grades;
+create policy grades_owner on public.grades for all to authenticated using (teacher_id = auth.uid()) with check (teacher_id = auth.uid());
+
+drop policy if exists attendance_owner on public.attendance;
+create policy attendance_owner on public.attendance for all to authenticated using (exists (select 1 from public.sessions s where s.id = attendance.session_id and s.teacher_id = auth.uid())) with check (exists (select 1 from public.sessions s where s.id = attendance.session_id and s.teacher_id = auth.uid()));
+
+drop policy if exists attendance_student_read on public.attendance;
+create policy attendance_student_read on public.attendance for select to authenticated using (exists (select 1 from public.students st where st.id = attendance.student_id and st.profile_id = auth.uid()));
+
+drop policy if exists sessions_student_read on public.sessions;
+create policy sessions_student_read on public.sessions for select to authenticated using (exists (select 1 from public.students st join public.join_requests r on r.profile_id = st.profile_id and r.status = 'approved' where st.profile_id = auth.uid() and r.module_id = sessions.module_id));
+
+drop policy if exists grades_student_read on public.grades;
+create policy grades_student_read on public.grades for select to authenticated using (exists (select 1 from public.students st where st.id = grades.student_id and st.profile_id = auth.uid()));
 
 -- submissions and messages: the author writes, the module's teacher reads.
 drop policy if exists submissions_student on public.submissions;
