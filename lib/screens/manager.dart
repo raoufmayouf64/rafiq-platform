@@ -10,6 +10,7 @@ import '../models.dart';
 import '../store.dart';
 import '../reports.dart';
 import '../theme.dart';
+import '../failure_text.dart';
 import 'change_log_screen.dart';
 import 'exams_screen.dart';
 import 'reports_screen.dart';
@@ -21,18 +22,7 @@ import 'research_mgmt.dart' show softCard;
 /// A failed write, described for what it was. The database refusing a row and
 /// a phone with no signal are not the same thing, and the screen must not send
 /// him to check his connection when the server said no.
-String saveFailure(Object e) {
-  final s = e.toString().toLowerCase();
-  final refused = s.contains('refused') ||
-      s.contains('permission') ||
-      s.contains('42501') ||
-      s.contains('pgrst') ||
-      s.contains('rpc') ||
-      s.contains('policy');
-  return refused
-      ? 'رفض الخادم تنفيذ العملية. هذه صلاحية في قاعدة البيانات، وليست مشكلة في اتصالك.'
-      : 'لم يتم الحفظ. تحقق من الاتصال ثم أعد المحاولة.';
-}
+String saveFailure(Object e) => failureText(e);
 
 class CardQueueItem {
   final String uid, name, regNo, specialty, year, group, photo;

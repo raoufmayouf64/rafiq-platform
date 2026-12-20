@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
+import '../failure_text.dart';
 import '../exams.dart';
 import '../minutes.dart';
 import '../theme.dart';
@@ -60,10 +61,10 @@ class _ExamsScreenState extends State<ExamsScreen> {
         _list = list;
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'تعذر تحميل الامتحانات. تحقق من الاتصال ثم أعد المحاولة.';
+        _error = failureText(e, what: 'تعذر تحميل الامتحانات');
         _loading = false;
       });
     }
@@ -79,10 +80,10 @@ class _ExamsScreenState extends State<ExamsScreen> {
     try {
       await _api.save(_code, saved);
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لم يُحفظ الامتحان. تحقق من الاتصال ثم أعد المحاولة.')),
+        SnackBar(content: Text(failureText(e, what: 'لم يُحفظ الامتحان'))),
       );
     }
   }
@@ -107,10 +108,10 @@ class _ExamsScreenState extends State<ExamsScreen> {
     try {
       await _api.remove(e);
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لم يُحذف الامتحان. تحقق من الاتصال ثم أعد المحاولة.')),
+        SnackBar(content: Text(failureText(e, what: 'لم يُحذف الامتحان'))),
       );
     }
   }

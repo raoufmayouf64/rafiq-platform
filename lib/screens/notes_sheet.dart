@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../failure_text.dart';
 import '../models.dart';
 import '../student_notes.dart';
 import '../theme.dart';
@@ -62,10 +63,10 @@ class _NotesSheetState extends State<NotesSheet> {
       await _api.add(widget.portalCode, widget.student.id, body, kind: widget.kind, sessionId: widget.sessionId);
       _text.clear();
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لم تُحفظ الملاحظة. تحقق من الاتصال ثم أعد المحاولة.')),
+        SnackBar(content: Text(failureText(e, what: 'لم تُحفظ الملاحظة'))),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -76,10 +77,10 @@ class _NotesSheetState extends State<NotesSheet> {
     try {
       await _api.remove(n);
       await _load();
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لم تُحذف الملاحظة. تحقق من الاتصال ثم أعد المحاولة.')),
+        SnackBar(content: Text(failureText(e, what: 'لم تُحذف الملاحظة'))),
       );
     }
   }

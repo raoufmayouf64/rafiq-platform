@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../app_state.dart';
 import '../change_log.dart';
+import '../failure_text.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -50,10 +51,10 @@ class _ChangeLogScreenState extends State<ChangeLogScreen> {
         _list = l;
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'تعذر تحميل السجل. تحقق من الاتصال ثم أعد المحاولة.';
+        _error = failureText(e, what: 'تعذر تحميل السجل');
         _loading = false;
       });
     }
