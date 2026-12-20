@@ -33,7 +33,11 @@ jobs:
       - run: flutter test
         env:
           SHOTS: shots
-      - run: flutter build apk --release --flavor ${{ matrix.flavor }} -t ${{ matrix.target }}
+      # One architecture, the one every phone of his has. The universal file
+      # carried three copies of the native libraries and weighed 86 MB, which is
+      # a long download to get wrong on a phone; this one is about half that and
+      # still a plain APK the installer accepts.
+      - run: flutter build apk --release --flavor ${{ matrix.flavor }} -t ${{ matrix.target }} --target-platform android-arm64
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
