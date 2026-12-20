@@ -32,6 +32,9 @@ jobs:
     if: "github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Release-Build=yes')"
     runs-on: ubuntu-latest
     steps:
+      # The gates below are repo files: without this the job aborted on a
+      # missing tools/check_apk_alignment.py before it ever looked at the apk.
+      - uses: actions/checkout@v4
       - name: Wait for this commit's Build APKs run, then upload its APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
