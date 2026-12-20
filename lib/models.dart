@@ -597,6 +597,33 @@ class Snapshot {
             (k, v) => MapEntry(k, v.map((a, b) => MapEntry(a, b.name)))),
         'grades': grades.map((k, v) => MapEntry(k, v.toMap())),
       };
+
+  /// The same snapshot back from [toJson], for the offline cache.
+  factory Snapshot.fromJson(Map<String, dynamic> m) => Snapshot(
+        course: Course.fromMap(Map<String, dynamic>.from((m['course'] as Map?) ?? const {})),
+        students: [
+          for (final e in (m['students'] as List? ?? const []))
+            if (e is Map)
+              Student.fromMap((e['id'] ?? '').toString(), Map<String, dynamic>.from(e))
+        ],
+        sessions: [
+          for (final e in (m['sessions'] as List? ?? const []))
+            if (e is Map)
+              Session.fromMap((e['id'] ?? '').toString(), Map<String, dynamic>.from(e))
+        ],
+        attendance: {
+          for (final e in ((m['attendance'] as Map?) ?? const {}).entries)
+            e.key.toString(): {
+              for (final x in ((e.value as Map?) ?? const {}).entries)
+                x.key.toString(): AttStatusX.parse(x.value?.toString())
+            }
+        },
+        grades: {
+          for (final e in ((m['grades'] as Map?) ?? const {}).entries)
+            e.key.toString():
+                ManualGrades.fromMap(Map<String, dynamic>.from((e.value as Map?) ?? const {}))
+        },
+      );
 }
 
 /// One teacher's course as listed for student sign-up. Public, PII-free.

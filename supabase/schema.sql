@@ -545,3 +545,248 @@ where table_schema = 'public'
 order by table_name, ordinal_position;
 
 grant select on public.schema_report to anon, authenticated;
+
+
+-- ---------------------------------------------------------------- app parity
+
+-- Everything below was added after the first run, to carry the fields the app
+-- already stores. Every statement is safe to run again.
+
+-- A roster belongs to one module: the same student can sit in two modules of
+-- the same teacher, and each has its own sessions, marks and portal record.
+alter table public.students add column if not exists module_id uuid references public.modules(id) on delete cascade;
+alter table public.students drop constraint if exists students_reg_unique;
+create index if not exists students_module_idx on public.students(module_id);
+create unique index if not exists students_module_reg_idx on public.students(module_id, reg_no);
+
+-- The course fields the teacher's own module carries.
+alter table public.modules add column if not exists researches jsonb not null default '[]'::jsonb;
+alter table public.modules add column if not exists topics jsonb not null default '[]'::jsonb;
+alter table public.modules add column if not exists research_titles text[] not null default '{}';
+
+-- Which module the teacher's app shows.
+alter table public.profiles add column if not exists active_module_id uuid;
+
+-- A mark that was never entered stays empty, so it must be allowed to be null.
+alter table public.grades alter column research drop default;
+alter table public.grades alter column research drop not null;
+alter table public.grades alter column exam1 drop default;
+alter table public.grades alter column exam1 drop not null;
+alter table public.grades alter column exam2 drop default;
+alter table public.grades alter column exam2 drop not null;
+alter table public.grades alter column participation drop default;
+alter table public.grades alter column participation drop not null;
+
+-- What a student sees of his own card: one PII-free document per student, keyed
+-- by a hash of his registration number, written by his teacher's app. Anyone
+-- holding the module's code reads it; nothing here names him.
+create table if not exists public.portal_records (
+  module_id uuid not null references public.modules(id) on delete cascade,
+  reg_key text not null,
+  doc jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now(),
+  primary key (module_id, reg_key)
+);
+
+alter table public.portal_records enable row level security;
+
+drop policy if exists portal_records_read on public.portal_records;
+create policy portal_records_read on public.portal_records for select using (true);
+drop policy if exists portal_records_teacher on public.portal_records;
+create policy portal_records_teacher on public.portal_records for all to authenticated using (public.is_module_teacher(module_id)) with check (public.is_module_teacher(module_id));
+
+grant select on public.portal_records to anon, authenticated;
+
+-- What a student signing up browses: the published modules, PII-free, so a
+-- student can pick his module before he has an account.
+create or replace view public.catalog as
+select m.id::text as id,
+       m.portal_code as code,
+       m.name as module,
+       m.specialty,
+       m.level as year,
+       coalesce((select array_agg(g.group_name order by g.group_name) from public.module_groups g where g.module_id = m.id), '{}'::text[]) as groups,
+       m.faculty_id,
+       m.department_id,
+       m.specialty_id
+from public.modules m
+where m.published and coalesce(m.portal_code, '') <> '';
+
+grant select on public.catalog to anon, authenticated;
+
+-- The account fields the app already keeps on a person.
+alter table public.profiles add column if not exists verified boolean not null default false;
+alter table public.profiles add column if not exists verified_by uuid;
+alter table public.profiles add column if not exists verified_at timestamptz;
+alter table public.profiles add column if not exists status text not null default 'active';
+alter table public.profiles add column if not exists approved_by uuid;
+alter table public.profiles add column if not exists approved_at timestamptz;
+
+-- A card photo can arrive before the student is on any roster, so it hangs off
+-- the account, and it carries what the reviewer sees.
+alter table public.verifications add column if not exists profile_id uuid references public.profiles(id) on delete cascade;
+alter table public.verifications add column if not exists img text not null default '';
+alter table public.verifications add column if not exists reason text not null default '';
+alter table public.verifications add column if not exists reviewed_by uuid;
+alter table public.verifications add column if not exists reviewed_at timestamptz;
+alter table public.verifications add column if not exists name text not null default '';
+alter table public.verifications add column if not exists specialty text not null default '';
+alter table public.verifications add column if not exists year text not null default '';
+alter table public.verifications add column if not exists group_name text not null default '';
+alter table public.verifications alter column student_id drop not null;
+create unique index if not exists verifications_profile_idx on public.verifications(profile_id);
+
+-- A submitted file is listed by its own name and size.
+alter table public.submissions add column if not exists name text not null default '';
+alter table public.submissions add column if not exists bytes int not null default 0;
+
+-- ---------------------------------------------------------------- attendance by code
+
+-- The token the teacher's screen shows as a QR code. One row per module, and
+-- only the module's teacher writes or reads it.
+create table if not exists public.module_live (
+  module_id uuid primary key references public.modules(id) on delete cascade,
+  sid uuid,
+  token text not null default '',
+  prev text not null default '',
+  at timestamptz not null default now()
+);
+
+alter table public.module_live enable row level security;
+
+drop policy if exists module_live_teacher on public.module_live;
+create policy module_live_teacher on public.module_live for all to authenticated using (public.is_module_teacher(module_id)) with check (public.is_module_teacher(module_id));
+
+create table if not exists public.checkins (
+  module_id uuid not null references public.modules(id) on delete cascade,
+  sid uuid not null,
+  reg text not null,
+  profile_id uuid references public.profiles(id) on delete set null,
+  token text not null default '',
+  at timestamptz not null default now(),
+  primary key (sid, reg)
+);
+
+alter table public.checkins enable row level security;
+
+drop policy if exists checkins_teacher on public.checkins;
+create policy checkins_teacher on public.checkins for select to authenticated using (public.is_module_teacher(module_id));
+
+-- A student scans the code and posts it here. The token he carries must be the
+-- one the teacher's screen is showing (or the one just before it), and his own
+-- account must carry the registration number he claims. Nothing else is needed
+-- from him, and he cannot read anyone else's check-in.
+create or replace function public.check_in(p_code text, p_sid uuid, p_reg text, p_token text)
+returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  m public.modules;
+  live public.module_live;
+  my_bac text;
+begin
+  if auth.uid() is null then
+    return false;
+  end if;
+  select * into m from public.modules where portal_code = p_code;
+  if m.id is null then
+    return false;
+  end if;
+  select * into live from public.module_live where module_id = m.id;
+  if live.module_id is null then
+    return false;
+  end if;
+  if live.sid is distinct from p_sid then
+    return false;
+  end if;
+  if p_token <> live.token and p_token <> live.prev then
+    return false;
+  end if;
+  select bac into my_bac from public.profiles where id = auth.uid();
+  if coalesce(my_bac, '') <> '' and my_bac <> p_reg then
+    return false;
+  end if;
+  insert into public.checkins (module_id, sid, reg, profile_id, token)
+  values (m.id, p_sid, p_reg, auth.uid(), p_token)
+  on conflict (sid, reg) do nothing;
+  return true;
+end;
+$$;
+
+grant execute on function public.check_in(text, uuid, text, text) to authenticated;
+
+-- ---------------------------------------------------------------- chat with the teacher
+
+-- One conversation per student registration number inside a module.
+create table if not exists public.chat_threads (
+  module_id uuid not null references public.modules(id) on delete cascade,
+  reg text not null,
+  name text not null default '',
+  last_text text not null default '',
+  last_from text not null default '',
+  last_at timestamptz not null default now(),
+  primary key (module_id, reg)
+);
+
+create table if not exists public.chat_msgs (
+  id uuid primary key default gen_random_uuid(),
+  module_id uuid not null references public.modules(id) on delete cascade,
+  reg text not null,
+  from_role text not null default 's' check (from_role in ('s','t')),
+  body text not null default '',
+  at timestamptz not null default now()
+);
+
+create index if not exists chat_msgs_thread_idx on public.chat_msgs(module_id, reg, at);
+
+alter table public.chat_threads enable row level security;
+alter table public.chat_msgs enable row level security;
+
+create or replace function public.my_reg() returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((select bac from public.profiles where id = auth.uid()), '')
+$$;
+
+create or replace function public.my_name() returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((select trim(first_name || ' ' || last_name) from public.profiles where id = auth.uid()), '')
+$$;
+
+drop policy if exists chat_threads_read on public.chat_threads;
+create policy chat_threads_read on public.chat_threads for select to authenticated using (public.is_module_teacher(module_id) or reg = public.my_reg());
+drop policy if exists chat_threads_write on public.chat_threads;
+create policy chat_threads_write on public.chat_threads for all to authenticated using (public.is_module_teacher(module_id) or reg = public.my_reg()) with check (public.is_module_teacher(module_id) or reg = public.my_reg());
+
+drop policy if exists chat_msgs_read on public.chat_msgs;
+create policy chat_msgs_read on public.chat_msgs for select to authenticated using (public.is_module_teacher(module_id) or reg = public.my_reg());
+drop policy if exists chat_msgs_write on public.chat_msgs;
+create policy chat_msgs_write on public.chat_msgs for insert to authenticated with check (public.is_module_teacher(module_id) or reg = public.my_reg());
+
+-- ---------------------------------------------------------------- who teaches which group
+
+-- Two teachers of the same specialty and year never hold the same group. The
+-- key is the module as the department sees it, not one teacher's copy of it.
+create table if not exists public.section_locks (
+  section_key text not null,
+  group_key text not null,
+  teacher_id uuid not null references public.profiles(id) on delete cascade,
+  module_id uuid references public.modules(id) on delete set null,
+  created_at timestamptz not null default now(),
+  primary key (section_key, group_key)
+);
+
+alter table public.section_locks enable row level security;
+
+drop policy if exists section_locks_read on public.section_locks;
+create policy section_locks_read on public.section_locks for select to authenticated using (true);
+drop policy if exists section_locks_mine on public.section_locks;
+create policy section_locks_mine on public.section_locks for insert to authenticated with check (teacher_id = auth.uid());
+drop policy if exists section_locks_drop on public.section_locks;
+create policy section_locks_drop on public.section_locks for delete to authenticated using (teacher_id = auth.uid());
+
+grant select on public.section_locks to authenticated;
+
+-- The tables added after the grants above need their own.
+grant select, insert, update, delete on
+  public.checkins, public.module_live, public.chat_threads, public.chat_msgs,
+  public.section_locks, public.portal_records
+to authenticated;
