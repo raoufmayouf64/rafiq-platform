@@ -289,7 +289,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     DsHead(
                       icon: signup ? Icons.person_add_alt_1_outlined : Icons.login_outlined,
                       title: signup ? 'إنشاء حساب ${teacher ? 'أستاذ' : 'طالب'}' : 'تسجيل الدخول',
-                      subtitle: signup ? null : 'بالبريد وكلمة السر اللذين سجّلت بهما.',
+                      subtitle: signup ? 'املأ بياناتك.' : 'بالبريد وكلمة السر اللذين سجّلت بهما.',
                     ),
                     const SizedBox(height: 18),
                     if (signup && !teacher) _field(bac, 'رقم التسجيل', ltr: true),
@@ -306,16 +306,6 @@ class _AuthScreenState extends State<AuthScreen> {
                           icon: Icon(hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                           onPressed: () => setState(() => hide = !hide),
                         )),
-                    if (signup && teacher)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text('حساب الأستاذ يُفتح بعد موافقة الإدارة.', style: Ds.sub),
-                      ),
-                    if (signup && !teacher)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text('بعد إنشاء الحساب نصوّر بطاقتك.', style: Ds.sub),
-                      ),
                     if (error != null) ...[
                       DsInfoRow(error!, icon: Icons.error_outline),
                       const SizedBox(height: 12),
