@@ -4,7 +4,6 @@ import '../auth_service.dart';
 import '../models.dart';
 import '../design_system.dart';
 import '../theme.dart';
-import '../widgets.dart';
 import '../structure.dart';
 import 'structure_picker.dart';
 
@@ -31,7 +30,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final pass = TextEditingController();
   CatalogLists lists = const CatalogLists();
   UniStructure structure = UniStructure.empty;
-  String facultyId = '', departmentId = '', specialtyId = '';
+  String facultyId = '', departmentId = '', year = '', specialtyId = '';
   /// loading | ready | failed. The picker is never silently replaced by a free
   /// text field: while it loads it says so, and if it fails it says that and
   /// offers another try.
@@ -71,8 +70,8 @@ class _AuthScreenState extends State<AuthScreen> {
     if (signup && !teacher && !isValidBac(bac.text)) return 'أدخل رقم تسجيل البكالوريا (4 إلى 24 حرفاً أو رقماً).';
     if (signup && !teacher && specialtyId.isEmpty) {
       return structureState == 'ready'
-          ? 'اختر تخصصك من هيكل الجامعة.'
-          : 'لم نتمكن من تحميل هيكل الجامعة. أعد المحاولة ثم اختر تخصصك.';
+          ? 'اختر مسارك من هيكل الجامعة: الكلية والقسم والسنة والتخصص.'
+          : 'لم نتمكن من تحميل هيكل الجامعة. أعد المحاولة ثم اختر مسارك.';
     }
     if (pass.text.length < (signup ? 8 : 1)) return signup ? 'كلمة السر 8 أحرف على الأقل.' : 'أدخل كلمة السر.';
     return null;
@@ -161,7 +160,6 @@ class _AuthScreenState extends State<AuthScreen> {
   /// from the node he chooses, and once he chooses it the path is shown as one
   /// read-only line.
   Widget _catalogPickers() {
-    final picked = structure.pathOf(specialtyId);
     if (structureState == 'loading') {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -202,83 +200,16 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
       );
     }
-    if (picked.isNotEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            color: Ds.pale,
-            borderRadius: const BorderRadius.all(Ds.rCard),
-            border: Border.all(color: Ds.line),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(Icons.account_balance_outlined, size: 20, color: Ds.teal),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text('موقعك في الجامعة',
-                    style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 11.5, fontWeight: FontWeight.w700, color: Ds.muted)),
-              ),
-              InkWell(
-                onTap: _pickFromStructure,
-                borderRadius: const BorderRadius.all(Ds.rCard),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  child: Text('تغيير', style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 12, fontWeight: FontWeight.w800, color: Ds.teal)),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 6),
-            Text(picked,
-                style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 13, fontWeight: FontWeight.w800, color: Ds.ink, height: 1.6)),
-            const SizedBox(height: 2),
-            Text('السنة والشعبة مأخوذتان من العقدة التي اخترتها، لا تُكتبان يدوياً.',
-                style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 11, height: 1.5, color: Ds.muted)),
-          ]),
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        borderRadius: const BorderRadius.all(Ds.rCard),
-        onTap: _pickFromStructure,
-        child: Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            color: Ds.pale,
-            borderRadius: const BorderRadius.all(Ds.rCard),
-            border: Border.all(color: Ds.line),
-          ),
-          child: Row(children: [
-            Icon(Icons.account_balance_outlined, size: 20, color: Ds.teal),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(teacher ? 'اختر قسمك وتخصصك من هيكل الجامعة' : 'اختر تخصصك من هيكل الجامعة',
-                    style: TextStyle(
-                        fontFamily: Ds.fontFamily, fontSize: 13, fontWeight: FontWeight.w600, color: Ds.muted, height: 1.5)),
-                const SizedBox(height: 2),
-                Text('كلية ← قسم ← سنة ← شعبة، ولا كتابة يدوية',
-                    style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 11.5, color: Ds.muted)),
-              ]),
-            ),
-            Icon(Icons.chevron_left, size: 18, color: Ds.muted),
-          ]),
-        ),
-      ),
+    return StructureSelectors(
+      structure: structure,
+      value: StructurePath(facultyId: facultyId, departmentId: departmentId, year: year, specialtyId: specialtyId),
+      onChanged: (v) => setState(() {
+        facultyId = v.facultyId;
+        departmentId = v.departmentId;
+        year = v.year;
+        specialtyId = v.specialtyId;
+      }),
     );
-  }
-
-  Future<void> _pickFromStructure() async {
-    final o = await pickStructureSpecialty(context, structure, facultyId: facultyId, departmentId: departmentId);
-    if (o == null || !mounted) return;
-    setState(() {
-      facultyId = o.facultyId;
-      departmentId = o.departmentId;
-      specialtyId = o.specialty.id;
-    });
   }
 
   @override

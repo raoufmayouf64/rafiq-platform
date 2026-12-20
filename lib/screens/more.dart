@@ -561,25 +561,31 @@ class _StructureTile extends StatelessWidget {
               style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 12, height: 1.6, color: linked ? Ds.body : Ds.muted),
             ),
             const SizedBox(height: 10),
-            DsGhost(
-              label: linked ? 'تغيير الموقع' : 'اختيار من الهيكل',
-              onPressed: s.isEmpty
-                  ? null
-                  : () async {
-                      final o = await pickStructureSpecialty(context, s,
-                          facultyId: c.facultyId, departmentId: c.departmentId);
-                      if (o == null) return;
-                      final next = c.copyWith(
-                        facultyId: o.facultyId,
-                        departmentId: o.departmentId,
-                        specialtyId: o.specialty.id,
-                        specialty: o.specialty.name,
-                        level: o.specialty.year.isNotEmpty ? o.specialty.year : c.level,
-                      );
-                      await app.store.saveCourse(next);
-                      if (context.mounted) toast(context, 'تم ربط المقياس بالهيكل');
-                    },
-            ),
+            if (s.isEmpty)
+              Text('الهيكل غير متاح الآن. أعد المحاولة بعد قليل.',
+                  style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 12, color: Ds.muted))
+            else
+              StructureSelectors(
+                structure: s,
+                value: StructurePath(
+                  facultyId: c.facultyId,
+                  departmentId: c.departmentId,
+                  year: c.level,
+                  specialtyId: c.specialtyId,
+                ),
+                onChanged: (v) async {
+                  final spec = s.specialty(v.specialtyId);
+                  final next = c.copyWith(
+                    facultyId: v.facultyId,
+                    departmentId: v.departmentId,
+                    specialtyId: v.specialtyId,
+                    specialty: spec?.name ?? '',
+                    level: spec != null && spec.year.isNotEmpty ? spec.year : '',
+                  );
+                  await app.store.saveCourse(next);
+                  if (context.mounted) toast(context, 'تم حفظ موقع المقياس');
+                },
+              ),
           ]),
         );
       },

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rafiq_app/auth_service.dart';
 import 'package:rafiq_app/models.dart';
+import 'package:rafiq_app/screens/login.dart';
 import 'package:rafiq_app/screens/portal.dart';
 import 'package:rafiq_app/screens/structure_admin.dart';
 import 'package:rafiq_app/screens/structure_picker.dart';
@@ -99,9 +100,66 @@ void main() {
     await t.tap(his);
     await t.pump();
     await t.pump(const Duration(milliseconds: 200));
+    // Year one sits at the faculty level, above the departments.
+    await t.ensureVisible(find.text('السنة الأولى'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
+    await shot(t, 'st4_faculty_year_one');
     await t.ensureVisible(find.text('قسم علوم الإعلام و الإتصال'));
     await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
     await shot(t, 'st1b_his_faculty');
+  });
+
+
+  testWidgets('the four selectors, one at a time', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    StructureSource.setCache(liveStructure());
+    await t.pumpWidget(host(AuthScreen(service: AuthService(listsLoader: () async => const CatalogLists()))));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.text('إنشاء حساب جديد'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('طالب'));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pumpAndSettle();
+    await shot(t, 'pk0_closed');
+
+    await t.ensureVisible(find.text('اختر الكلية'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('اختر الكلية'));
+    await t.pumpAndSettle();
+    await shot(t, 'pk1_faculty');
+    await t.tap(find.text('كلية العلوم الإنسانية و الإجتماعية').last);
+    await t.pumpAndSettle();
+
+    await t.ensureVisible(find.text('اختر القسم'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('اختر القسم'));
+    await t.pumpAndSettle();
+    await shot(t, 'pk2_department');
+    await t.tap(find.text('قسم علوم الإعلام و الإتصال').last);
+    await t.pumpAndSettle();
+
+    await t.ensureVisible(find.text('اختر السنة'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('اختر السنة'));
+    await t.pumpAndSettle();
+    await shot(t, 'pk3_year');
+    await t.tap(find.text('ليسانس 2').last);
+    await t.pumpAndSettle();
+
+    await t.ensureVisible(find.text('اختر التخصص'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('اختر التخصص'));
+    await t.pumpAndSettle();
+    await shot(t, 'pk4_specialty');
+    await t.tap(find.text('علم المكتبات').last);
+    await t.pumpAndSettle();
+    await shot(t, 'pk5_path');
   });
 
   testWidgets('the picker, open on his department', (t) async {

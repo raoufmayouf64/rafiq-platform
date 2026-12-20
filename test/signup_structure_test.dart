@@ -71,7 +71,10 @@ void main() {
 
     // The picker is there, before any typing, and it is the only way in:
     // no free-text specialty, no year of his own, no group field at all.
-    expect(find.text('اختر تخصصك من هيكل الجامعة'), findsOneWidget);
+    expect(find.text('اختر الكلية'), findsOneWidget);
+    expect(find.text('اختر القسم'), findsOneWidget);
+    expect(find.text('اختر السنة'), findsOneWidget);
+    expect(find.text('اختر التخصص'), findsOneWidget);
     expect(find.textContaining('نحمّل هيكل الجامعة'), findsNothing);
     expect(find.textContaining('تعذر تحميل هيكل الجامعة'), findsNothing);
     expect(find.widgetWithText(TextField, 'التخصص'), findsNothing);
@@ -79,16 +82,30 @@ void main() {
     expect(find.widgetWithText(TextField, 'الفوج'), findsNothing);
     await shot(t, 'sg1_signup_picker');
 
-    await t.tap(find.text('اختر تخصصك من هيكل الجامعة'));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 300));
-    await t.tap(find.text('كلية العلوم الإنسانية و الإجتماعية'));
-    await t.pump();
-    await t.tap(find.text('قسم علوم الإعلام و الإتصال'));
-    await t.pump();
-    await t.tap(find.text('علم المكتبات'));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 300));
+    await t.ensureVisible(find.text('اختر الكلية'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('اختر الكلية'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('كلية العلوم الإنسانية و الإجتماعية').last);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('اختر القسم'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('اختر القسم'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('قسم علوم الإعلام و الإتصال').last);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('اختر السنة'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('اختر السنة'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('ليسانس 2').last);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('اختر التخصص'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('اختر التخصص'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('علم المكتبات').last);
+    await t.pumpAndSettle();
 
     // The choice shows as one read-only path line, and still no inputs.
     expect(find.textContaining('علم المكتبات'), findsWidgets);
@@ -149,7 +166,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
 
     expect(svc.captured, isNull);
-    expect(find.text('اختر تخصصك من هيكل الجامعة.'), findsOneWidget);
+    expect(find.textContaining('اختر مسارك من هيكل الجامعة'), findsOneWidget);
   });
 
   testWidgets('the teacher path has the same picker', (t) async {
@@ -162,11 +179,13 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 300));
     await t.tap(find.text('إنشاء حساب جديد'));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 300));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pumpAndSettle();
 
     // teacher is the default tab
-    expect(find.text('اختر قسمك وتخصصك من هيكل الجامعة'), findsOneWidget);
+    expect(find.text('اختر الكلية'), findsOneWidget);
+    expect(find.text('اختر القسم'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'التخصص'), findsNothing);
     expect(find.widgetWithText(TextField, 'الفوج'), findsNothing);
     await shot(t, 'sg3_signup_teacher');
@@ -189,6 +208,6 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
 
     expect(find.text('تعذر تحميل هيكل الجامعة'), findsOneWidget);
-    expect(find.text('اختر تخصصك من هيكل الجامعة'), findsNothing);
+    expect(find.text('اختر الكلية'), findsNothing);
   });
 }
