@@ -4,7 +4,25 @@ import 'package:rafiq_app/screens/about.dart';
 import 'package:rafiq_app/theme.dart';
 import 'package:rafiq_app/update_check.dart';
 
+import 'screens_test.dart' show host, shot, loadFonts;
+
 void main() {
+  setUpAll(loadFonts);
+
+  testWidgets('the developer credit, as it renders', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(host(const AboutScreen()));
+    await t.pump(const Duration(milliseconds: 900));
+    // Let the asset image decode before the frame is taken.
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('مطور تطبيق'), findsOneWidget);
+    expect(find.text('رؤوف معيوف'), findsOneWidget);
+    await shot(t, 'dv1_about_credit');
+  });
   testWidgets('about shows the name, the build and the explanation', (t) async {
     await t.pumpWidget(Directionality(
       textDirection: TextDirection.rtl,

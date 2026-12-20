@@ -217,6 +217,8 @@ class _AboutScreenState extends State<AboutScreen> with SingleTickerProviderStat
                       ),
                     ),
                   ),
+                  const SizedBox(height: 16),
+                  _riseIn(about, 14, _devCard()),
                   const SizedBox(height: 20),
                   Container(height: 1, color: Ds.line),
                   const SizedBox(height: 18),
@@ -311,6 +313,40 @@ class _AboutScreenState extends State<AboutScreen> with SingleTickerProviderStat
         ];
 
   /// A section head inside the card: a teal rule and a bold line.
+  /// Who built the app: one quiet card, the name standing out.
+  Widget _devCard() => Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: Ds.pale,
+          borderRadius: const BorderRadius.all(Ds.rCard),
+          border: Border.all(color: Ds.line),
+        ),
+        child: Row(children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: Ds.card,
+              shape: BoxShape.circle,
+              border: Border.all(color: Ds.teal.withValues(alpha: 0.35)),
+            ),
+            child: Icon(Icons.code_rounded, size: 19, color: Ds.teal),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('مطور تطبيق',
+                  style: TextStyle(
+                      fontFamily: Ds.fontFamily, fontSize: 11.5, fontWeight: FontWeight.w700, color: Ds.muted)),
+              const SizedBox(height: 3),
+              Text('رؤوف معيوف',
+                  style: TextStyle(
+                      fontFamily: Ds.fontFamily, fontSize: 15, fontWeight: FontWeight.w800, color: Ds.ink, height: 1.3)),
+            ]),
+          ),
+        ]),
+      );
+
   Widget _head(String title) => Row(children: [
         Container(
           width: 4,
