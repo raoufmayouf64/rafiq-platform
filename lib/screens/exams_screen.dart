@@ -189,8 +189,9 @@ class _ExamsScreenState extends State<ExamsScreen> {
           ]),
         ),
         title: Text(
-          [e.group.isEmpty ? 'كل الأفواج' : e.group, if (e.room.isNotEmpty) 'قاعة ${e.room}']
-              .join(' · '),
+          // The room is shown as he typed it: he may write «قاعة 7» or
+          // «مدرج ب», and the card adds no word of its own.
+          [e.group.isEmpty ? 'كل الأفواج' : e.group, if (e.room.isNotEmpty) e.room].join(' · '),
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         subtitle: Text(
