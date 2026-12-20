@@ -169,7 +169,7 @@ void main() {
     expect(find.textContaining('اختر مسارك من هيكل الجامعة'), findsOneWidget);
   });
 
-  testWidgets('the teacher path has the same picker', (t) async {
+  testWidgets('the teacher path asks for nothing but his own details', (t) async {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
@@ -183,11 +183,13 @@ void main() {
     await t.pump(const Duration(milliseconds: 600));
     await t.pumpAndSettle();
 
-    // teacher is the default tab
-    expect(find.text('اختر الكلية'), findsOneWidget);
-    expect(find.text('اختر القسم أو الجذع'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'التخصص'), findsNothing);
-    expect(find.widgetWithText(TextField, 'الفوج'), findsNothing);
+    // teacher is the default tab: his name, his mailbox, his password, and no
+    // tree at all. Where his module sits is chosen when he creates it.
+    expect(find.widgetWithText(TextField, 'الاسم'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'اللقب'), findsOneWidget);
+    expect(find.text('اختر الكلية'), findsNothing);
+    expect(find.text('اختر القسم أو الجذع'), findsNothing);
+    expect(find.widgetWithText(TextField, 'رقم التسجيل'), findsNothing);
     await shot(t, 'sg3_signup_teacher');
   });
 
