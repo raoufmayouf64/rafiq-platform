@@ -178,14 +178,14 @@ class _ExamsScreenState extends State<ExamsScreen> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         leading: Container(
           width: 54,
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 6),
           decoration: BoxDecoration(
             color: (past ? AppColors.muted : AppColors.primary).withValues(alpha: 0.10),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('${e.date.day}', style: numStyle(size: 18, weight: FontWeight.w800)),
-            Text(monthName(e.date.month), style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+            Text(monthName(e.date.month), style: TextStyle(fontSize: 10, color: AppColors.muted)),
           ]),
         ),
         title: Text(

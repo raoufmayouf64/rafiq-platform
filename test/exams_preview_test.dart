@@ -19,10 +19,11 @@ void main() {
     examsApiOverride = MemoryExams.new;
     addTearDown(() => examsApiOverride = null);
     final api = examsApi();
+    final code = app.course.portalCode;
     final now = DateTime.now();
-    await api.save('', Exam(group: 'فوج 1', date: now.add(const Duration(days: 2)), start: '09:00', room: 'قاعة 7'));
-    await api.save('', Exam(group: 'فوج 2', date: now.add(const Duration(days: 5)), start: '13:30', minutes: 120, room: 'مدرج ب'));
-    await api.save('', Exam(group: '', date: now.subtract(const Duration(days: 3)), start: '10:00', room: 'قاعة 3'));
+    await api.save(code, Exam(group: 'فوج 1', date: now.add(const Duration(days: 2)), start: '09:00', room: 'قاعة 7'));
+    await api.save(code, Exam(group: 'فوج 2', date: now.add(const Duration(days: 5)), start: '13:30', minutes: 120, room: 'مدرج ب'));
+    await api.save(code, Exam(group: '', date: now.subtract(const Duration(days: 3)), start: '10:00', room: 'قاعة 3'));
 
     await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const ExamsScreen())));
     await t.pump(const Duration(milliseconds: 400));
