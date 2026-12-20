@@ -5,6 +5,8 @@ import '../models.dart';
 import '../design_system.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../structure.dart';
+import 'structure_picker.dart';
 
 /// Sign-up and login for teachers and students (email + password).
 class AuthScreen extends StatefulWidget {
@@ -31,12 +33,17 @@ class _AuthScreenState extends State<AuthScreen> {
   final year = TextEditingController();
   final pass = TextEditingController();
   CatalogLists lists = const CatalogLists();
+  UniStructure structure = UniStructure.empty;
+  String facultyId = '', departmentId = '', specialtyId = '';
 
   @override
   void initState() {
     super.initState();
     widget.service.loadLists().then((v) {
       if (mounted) setState(() => lists = v);
+    }).catchError((_) {});
+    StructureSource.load().then((s) {
+      if (mounted) setState(() => structure = s);
     }).catchError((_) {});
   }
 
@@ -82,6 +89,9 @@ class _AuthScreenState extends State<AuthScreen> {
           specialty: teacher ? '' : specialty.text.trim(),
           year: teacher ? '' : year.text.trim(),
           group: teacher ? '' : group.text.trim(),
+          facultyId: teacher ? '' : facultyId,
+          departmentId: teacher ? '' : departmentId,
+          specialtyId: teacher ? '' : specialtyId,
         );
       } else {
         await widget.service.signIn(email.text, pass.text);
@@ -131,7 +141,53 @@ class _AuthScreenState extends State<AuthScreen> {
       );
 
   Widget _catalogPickers() {
+    final picked = structure.pathOf(specialtyId);
     return Column(children: [
+      if (!structure.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: InkWell(
+            borderRadius: const BorderRadius.all(Ds.rCard),
+            onTap: () async {
+              final o = await pickStructureSpecialty(context, structure, facultyId: facultyId, departmentId: departmentId);
+              if (o == null) return;
+              setState(() {
+                facultyId = o.facultyId;
+                departmentId = o.departmentId;
+                specialtyId = o.specialty.id;
+                specialty.text = o.specialty.name;
+                if (o.specialty.year.isNotEmpty) year.text = o.specialty.year;
+              });
+            },
+            child: Container(
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: Ds.pale,
+                borderRadius: const BorderRadius.all(Ds.rCard),
+                border: Border.all(color: Ds.line),
+              ),
+              child: Row(children: [
+                Icon(Icons.account_balance_outlined, size: 20, color: Ds.teal),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(picked.isEmpty ? 'اختر تخصصك من هيكل الجامعة' : picked,
+                        style: TextStyle(
+                            fontFamily: Ds.fontFamily,
+                            fontSize: 13,
+                            fontWeight: picked.isEmpty ? FontWeight.w600 : FontWeight.w800,
+                            color: picked.isEmpty ? Ds.muted : Ds.ink,
+                            height: 1.5)),
+                    const SizedBox(height: 2),
+                    Text(picked.isEmpty ? 'كلية ← قسم ← سنة ← شعبة' : 'اضغط للتغيير',
+                        style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 11.5, color: Ds.muted)),
+                  ]),
+                ),
+                Icon(Icons.chevron_left, size: 18, color: Ds.muted),
+              ]),
+            ),
+          ),
+        ),
       PickOrType(controller: specialty, label: 'التخصص', hint: 'مثال: علوم انسانية', options: lists.specialties),
       PickOrType(controller: group, label: 'الفوج', hint: 'مثال: فوج 1 أو مجموعة أ', options: lists.groups, max: 40),
       PickOrType(controller: year, label: 'السنة', hint: 'مثال: ليسانس 1', options: lists.years, max: 40),

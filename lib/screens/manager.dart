@@ -9,6 +9,7 @@ import '../store.dart';
 import '../reports.dart';
 import '../theme.dart';
 import 'reports_screen.dart';
+import 'structure_admin.dart';
 import 'research_mgmt.dart' show softCard;
 
 /// One student card waiting for the manager's attestation.
@@ -91,6 +92,14 @@ class ManagerQueueScreen extends StatelessWidget {
               onPressed: busy ? null : () => onRefresh!(),
             ),
           if (onSignOut != null)
+            IconButton(
+              tooltip: 'هيكل الجامعة',
+              icon: const Icon(Icons.account_balance_outlined),
+              onPressed: busy
+                  ? null
+                  : () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const StructureAdminScreen())),
+            ),
             IconButton(
               tooltip: 'تسجيل الخروج',
               icon: signingOut

@@ -60,6 +60,10 @@ class Account {
   final String last;
   final String bac; // student only, normalised like a portal record key
   final String module, specialty, year, group, tid; // student only, picked from the catalog
+  /// Where his specialty sits in the university tree. Empty for an account made
+  /// before the structure, or one whose specialty is not in it: the text above
+  /// keeps deciding in that case.
+  final String facultyId, departmentId, specialtyId;
   final bool verified; // student card accepted by a reviewer (students only)
   final bool approved; // teacher accepted by an admin (teachers only)
   final String status; // active | suspended
@@ -73,6 +77,9 @@ class Account {
     this.year = '',
     this.group = '',
     this.tid = '',
+    this.facultyId = '',
+    this.departmentId = '',
+    this.specialtyId = '',
     this.verified = false,
     this.approved = false,
     this.status = 'active',
@@ -97,6 +104,9 @@ class Account {
       year: (m['year'] ?? '').toString(),
       group: (m['group'] ?? '').toString(),
       tid: (m['tid'] ?? '').toString(),
+      facultyId: (m['facultyId'] ?? '').toString(),
+      departmentId: (m['departmentId'] ?? '').toString(),
+      specialtyId: (m['specialtyId'] ?? '').toString(),
       verified: m['verified'] == true,
       approved: m['approved'] != false,
       status: (m['status'] ?? 'active').toString(),
@@ -160,6 +170,9 @@ class AuthService {
     String specialty = '',
     String year = '',
     String group = '',
+    String facultyId = '',
+    String departmentId = '',
+    String specialtyId = '',
   }) async {
     final cred = await auth.createUserWithEmailAndPassword(email: email.trim().toLowerCase(), password: password);
     final u = cred.user!;
@@ -177,6 +190,9 @@ class AuthService {
         'year': year,
         'group': group,
         'gk': Student.groupKey(group),
+        if (facultyId.isNotEmpty) 'facultyId': facultyId,
+        if (departmentId.isNotEmpty) 'departmentId': departmentId,
+        if (specialtyId.isNotEmpty) 'specialtyId': specialtyId,
       },
     });
     // No email link for anyone: a student's card photo and the admin's

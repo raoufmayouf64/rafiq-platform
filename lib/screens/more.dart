@@ -12,6 +12,8 @@ import '../widgets.dart';
 import '../design_system.dart';
 import 'research_mgmt.dart' show publishProfileToAll;
 import '../assignments.dart';
+import '../structure.dart';
+import 'structure_picker.dart';
 import '../auth_service.dart' show loadPlatformLists;
 import 'group_picker.dart';
 
@@ -145,6 +147,8 @@ class CourseEditor extends StatefulWidget {
 
 class _CourseEditorState extends State<CourseEditor> {
   late final Map<String, TextEditingController> c;
+  String facultyId = '', departmentId = '', specialtyId = '';
+  UniStructure structure = UniStructure.empty;
   late final TextEditingController objectives;
   late final TextEditingController axes;
   late final TextEditingController profName;
@@ -170,6 +174,64 @@ class _CourseEditorState extends State<CourseEditor> {
     profName = TextEditingController(text: k.profName);
     profBio = TextEditingController(text: k.profBio);
     profTitle = TextEditingController(text: k.profTitle);
+    facultyId = k.facultyId;
+    departmentId = k.departmentId;
+    specialtyId = k.specialtyId;
+    StructureSource.load().then((s) {
+      if (mounted) setState(() => structure = s);
+    });
+  }
+
+  /// The tree, as one card: the current place of the module, and the way to
+  /// move it. Picking a specialty also fills the free-text specialty and the
+  /// year, so the old fields and the new path never disagree.
+  Widget _structureCard() {
+    final path = structure.pathOf(specialtyId);
+    return DsCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const DsHead(icon: Icons.account_balance_outlined, title: 'موقع المقياس في الجامعة', subtitle: 'من هيكل الجامعة'),
+        const SizedBox(height: 10),
+        Text(
+          path.isEmpty
+              ? (specialtyId.isEmpty
+                  ? 'غير مرتبط بالهيكل بعد. المقياس يعمل بالنصّ الحرّ أسفله، ويمكنك ربطه الآن.'
+                  : 'التخصص المحفوظ لم يعد موجوداً في الهيكل. المقياس يعمل بالنصّ الحرّ أسفله.')
+              : path,
+          style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 13, height: 1.6, color: path.isEmpty ? Ds.muted : Ds.ink, fontWeight: path.isEmpty ? FontWeight.w400 : FontWeight.w700),
+        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: DsGhost(
+              label: structure.isEmpty ? 'الهيكل غير متاح' : 'اختيار من الهيكل',
+              onPressed: structure.isEmpty
+                  ? null
+                  : () async {
+                      final picked = await pickStructureSpecialty(context, structure,
+                          facultyId: facultyId, departmentId: departmentId);
+                      if (picked == null) return;
+                      setState(() {
+                        facultyId = picked.facultyId;
+                        departmentId = picked.departmentId;
+                        specialtyId = picked.specialty.id;
+                        c['specialty']!.text = picked.specialty.name;
+                        if (picked.specialty.year.isNotEmpty) c['level']!.text = picked.specialty.year;
+                      });
+                    },
+            ),
+          ),
+          if (specialtyId.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              child: DsGhost(
+                label: 'إزالة الربط',
+                onPressed: () => setState(() => specialtyId = ''),
+              ),
+            ),
+          ],
+        ]),
+      ]),
+    );
   }
 
   List<String> _lines(String t) =>
@@ -221,6 +283,8 @@ class _CourseEditorState extends State<CourseEditor> {
             ),
           ]),
         ),
+        const SizedBox(height: 14),
+        _structureCard(),
         const SizedBox(height: 14),
         DsCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -301,6 +365,9 @@ class _CourseEditorState extends State<CourseEditor> {
               profName: profName.text.trim(),
               profBio: profBio.text.trim(),
               profTitle: profTitle.text.trim(),
+              facultyId: specialtyId.isEmpty ? '' : facultyId,
+              departmentId: specialtyId.isEmpty ? '' : departmentId,
+              specialtyId: specialtyId,
             );
             await app.store.saveCourse(next);
             final profChanged = prev.profName != next.profName || prev.profBio != next.profBio || prev.profTitle != next.profTitle;

@@ -415,6 +415,12 @@ class Course {
   final String profName;
   final String profBio;
   final String profTitle;
+  /// Where this module sits in the university tree. Empty on a module published
+  /// before the structure existed, or one whose specialty is not in it yet: the
+  /// text fields above keep working exactly as they did.
+  final String facultyId;
+  final String departmentId;
+  final String specialtyId;
 
   const Course({
     this.name = 'اسم المقياس',
@@ -436,6 +442,9 @@ class Course {
     this.profName = '',
     this.profBio = '',
     this.profTitle = '',
+    this.facultyId = '',
+    this.departmentId = '',
+    this.specialtyId = '',
   });
 
   Course copyWith({
@@ -458,6 +467,9 @@ class Course {
     String? profName,
     String? profBio,
     String? profTitle,
+    String? facultyId,
+    String? departmentId,
+    String? specialtyId,
   }) =>
       Course(
         name: name ?? this.name,
@@ -479,6 +491,9 @@ class Course {
         profName: profName ?? this.profName,
         profBio: profBio ?? this.profBio,
         profTitle: profTitle ?? this.profTitle,
+        facultyId: facultyId ?? this.facultyId,
+        departmentId: departmentId ?? this.departmentId,
+        specialtyId: specialtyId ?? this.specialtyId,
       );
 
   Map<String, dynamic> toMap() => {
@@ -501,6 +516,9 @@ class Course {
         'researchTitles': researchTitles,
         'topics': topics.map((t) => t.toMap()).toList(),
         'portalCode': portalCode,
+        'facultyId': facultyId,
+        'departmentId': departmentId,
+        'specialtyId': specialtyId,
       };
 
   factory Course.fromMap(Map<String, dynamic> m) => Course(
@@ -527,6 +545,9 @@ class Course {
             .map((e) => e.toString())
             .toList(),
         portalCode: (m['portalCode'] ?? '').toString(),
+        facultyId: (m['facultyId'] ?? '').toString(),
+        departmentId: (m['departmentId'] ?? '').toString(),
+        specialtyId: (m['specialtyId'] ?? '').toString(),
         profName: (m['profName'] ?? '').toString(),
         profBio: (m['profBio'] ?? '').toString(),
         profTitle: (m['profTitle'] ?? '').toString(),
@@ -592,7 +613,20 @@ class CatalogEntry {
   final String module, specialty, year;
   final List<String> groups;
   final String code; // portal code of the module
-  const CatalogEntry({required this.id, required this.module, required this.specialty, required this.year, required this.groups, this.code = ''});
+  /// Where the module sits in the university tree. Empty on a module published
+  /// before the structure, or whose specialty is not in it yet.
+  final String facultyId, departmentId, specialtyId;
+  const CatalogEntry({
+    required this.id,
+    required this.module,
+    required this.specialty,
+    required this.year,
+    required this.groups,
+    this.code = '',
+    this.facultyId = '',
+    this.departmentId = '',
+    this.specialtyId = '',
+  });
 
   factory CatalogEntry.fromMap(String id, Map<String, dynamic> m) => CatalogEntry(
         id: id,
@@ -601,6 +635,9 @@ class CatalogEntry {
         year: (m['year'] ?? '').toString(),
         groups: ((m['groups'] as List?) ?? const []).map((e) => e.toString()).toList(),
         code: (m['code'] ?? '').toString(),
+        facultyId: (m['facultyId'] ?? '').toString(),
+        departmentId: (m['departmentId'] ?? '').toString(),
+        specialtyId: (m['specialtyId'] ?? '').toString(),
       );
 
   /// Loose match used to decide where a request is sent by itself: the typed

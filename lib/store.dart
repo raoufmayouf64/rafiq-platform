@@ -804,6 +804,11 @@ class FirestoreStore implements DataStore {
         'groups': groups,
         'code': code,
         'ownerUid': uid,
+        // Where it sits in the university tree. Empty when he has not linked it
+        // yet: the text above still decides then, exactly as before.
+        'facultyId': s.course.facultyId,
+        'departmentId': s.course.departmentId,
+        'specialtyId': s.course.specialtyId,
       });
       // Older builds listed one entry per teacher under his uid. Move it.
       try {

@@ -10,6 +10,7 @@ import '../auth_service.dart';
 import '../calc.dart';
 import '../chat.dart';
 import '../models.dart';
+import '../structure.dart';
 import '../pdf_service.dart';
 import '../theme.dart';
 import 'notice_banner.dart';
@@ -138,6 +139,9 @@ class FirestorePortalSource extends PortalSource {
   @override
   Future<List<ModuleCard>> cards(Account a) async {
     final db = FirebaseFirestore.instance;
+    // One read of the tree, cached for the session. If it fails, the text
+    // fields decide and the list still comes back.
+    final structure = await StructureSource.load();
     final q = await db.collection('catalog').limit(300).get();
     final entries = [
       for (final d in q.docs) CatalogEntry.fromMap(d.id, d.data())
@@ -173,7 +177,7 @@ class FirestorePortalSource extends PortalSource {
       final (reqState, reqWhy) = await _requestInfo(portal, uid);
     if (reason.isEmpty) reason = reqWhy;
     final st = cardStateOf(hasRecord: hasRecord, request: reqState);
-      final fits = fitsProfile(e, a);
+      final fits = fitsProfile(e, a, structure);
       // His modules: the ones of his specialty and year, plus every module he
       // is already in, so no approval or join is ever lost.
       if (!showsModule(fits: fits, state: st)) continue;
@@ -183,15 +187,23 @@ class FirestorePortalSource extends PortalSource {
   }
 
   /// Same specialty, and the same year when both sides have one.
-  bool fitsProfile(CatalogEntry e, Account a) => moduleFitsProfile(e, a);
+  bool fitsProfile(CatalogEntry e, Account a, [UniStructure? structure]) => moduleFitsProfile(e, a, structure: structure);
 
 /// Whether a published module belongs to this student: the teacher published it
 /// for his specialty, a year that fits, and one of his groups. A student with no
 /// group on his account still sees his specialty's modules, so a missing group
 /// never leaves him with an empty list.
-bool moduleFitsProfile(CatalogEntry e, Account a) {
-    final sp = Student.matchKey(a.specialty);
-    if (sp.isEmpty || Student.matchKey(e.specialty) != sp) return false;
+bool moduleFitsProfile(CatalogEntry e, Account a, {UniStructure? structure}) {
+    // The tree first: when both the module and the account carry a specialty id,
+    // that id decides, so two branches with the same name never merge. Without
+    // ids the text comparison below runs exactly as it always did.
+    if (e.specialtyId.isNotEmpty && a.specialtyId.isNotEmpty) {
+      if (e.specialtyId != a.specialtyId) return false;
+    } else {
+      final sp = Student.matchKey(a.specialty);
+      final fitsById = e.specialtyId.isNotEmpty && structure != null && structure.matchesText(e.specialtyId, a.specialty);
+      if (!fitsById && (sp.isEmpty || Student.matchKey(e.specialty) != sp)) return false;
+    }
     if (!Student.yearFits(a.year, e.year)) return false;
     // Membership is by profile: the teacher publishes a module for a specialty
     // and a set of groups, and a student whose account carries that specialty
@@ -1042,6 +1054,14 @@ class _StudentHomeState extends State<StudentHome> {
   }
 
 
+  /// «كلية … ← قسم … ← سنة … ← شعبة …» for the module's own place in the tree.
+  /// Empty when the module is not linked, and then nothing extra is shown.
+  String _pathOf(ModuleCard m) {
+    final s = StructureSource.cached;
+    if (s == null || m.entry.specialtyId.isEmpty) return '';
+    return s.pathOf(m.entry.specialtyId);
+  }
+
   Widget _card(ModuleCard m) {
     final (label, color, icon) = switch (m.state) {
       CardState.approved => ('تمت الموافقة', AppColors.good, Icons.check_circle_rounded),
@@ -1082,6 +1102,12 @@ class _StudentHomeState extends State<StudentHome> {
                     fontFamily: Ds.fontFamily, fontSize: 14.5, fontWeight: FontWeight.w800, color: Ds.ink)),
           ),
         ]),
+        if (_pathOf(m).isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(_pathOf(m),
+              key: ValueKey('path-${m.entry.code}'),
+              style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 11.5, height: 1.5, color: Ds.muted)),
+        ],
         const SizedBox(height: 12),
         Row(children: [Flexible(child: pill())]),
         if (m.state == CardState.approved && m.prof.isNotEmpty) ...[

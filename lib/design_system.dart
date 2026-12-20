@@ -240,7 +240,12 @@ class DsPrimary extends StatelessWidget {
               Icon(icon, size: 20, color: Ds.onTeal),
               const SizedBox(width: 8),
             ],
-            Text(label, style: TextStyle(fontFamily: Ds.fontFamily, color: Ds.onTeal, fontWeight: FontWeight.w800, fontSize: 16)),
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontFamily: Ds.fontFamily, color: Ds.onTeal, fontWeight: FontWeight.w800, fontSize: 16)),
+            ),
           ]),
         ),
       );

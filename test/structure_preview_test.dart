@@ -1,0 +1,123 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rafiq_app/auth_service.dart';
+import 'package:rafiq_app/models.dart';
+import 'package:rafiq_app/screens/portal.dart';
+import 'package:rafiq_app/screens/structure_admin.dart';
+import 'package:rafiq_app/screens/structure_picker.dart';
+import 'package:rafiq_app/structure.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'screens_test.dart' show host, shot, loadFonts;
+
+/// The same slice the app seeds, plus a second faculty so the tree looks real.
+UniStructure previewStructure() => const UniStructure(faculties: [
+      FacNode(id: 'fac-8', name: 'كلية العلوم الإنسانية و الإجتماعية', order: 8, departments: [
+        DepNode(id: 'dep-8-6', name: 'قسم علوم الإعلام و الإتصال', specialties: [
+          SpecNode(
+            id: 'sp-8-6-l1',
+            name: 'جذع مشترك علوم إنسانية',
+            cycle: 'ليسانس',
+            year: 'ليسانس 1',
+            aliases: ['علوم انسانية واجتماعية'],
+          ),
+          SpecNode(id: 'sp-8-6-lib-l2', name: 'علم المكتبات', cycle: 'ليسانس', year: 'ليسانس 2', parentId: 'sp-8-6-l1'),
+          SpecNode(id: 'sp-8-6-icom-l2', name: 'علوم الإعلام والاتصال', cycle: 'ليسانس', year: 'ليسانس 2', parentId: 'sp-8-6-l1'),
+          SpecNode(id: 'sp-8-6-l3-ittisal', name: 'اتصال', cycle: 'ليسانس', year: 'ليسانس 3', parentId: 'sp-8-6-icom-l2'),
+          SpecNode(id: 'sp-8-6-l3-ielam', name: 'إعلام', cycle: 'ليسانس', year: 'ليسانس 3', parentId: 'sp-8-6-icom-l2'),
+          SpecNode(id: 'sp-8-6-lib-l3', name: 'علم المكتبات', cycle: 'ليسانس', year: 'ليسانس 3', parentId: 'sp-8-6-lib-l2'),
+          SpecNode(id: 'sp-8-6-m1', name: 'اتصال وعلاقات عامة', cycle: 'ماستر', year: 'ماستر 1'),
+        ]),
+        DepNode(id: 'dep-8-1', name: 'قسم العلوم الإسلامية', specialties: [
+          SpecNode(id: 'sp-8-1-1', name: 'الشريعة', cycle: 'ليسانس', year: 'ليسانس 2'),
+          SpecNode(id: 'sp-8-1-2', name: 'أصول الدين', cycle: 'ليسانس', year: 'ليسانس 2'),
+        ]),
+      ]),
+      FacNode(id: 'fac-1', name: 'كلية التكنولوجيا', order: 1, departments: [
+        DepNode(id: 'dep-1-1', name: 'قسم الهندسة المدنية', specialties: [
+          SpecNode(id: 'sp-1-1-1', name: 'هندسة مدنية', cycle: 'ليسانس', year: 'ليسانس 1'),
+        ]),
+      ]),
+    ]);
+
+class _Source extends PortalSource {
+  @override
+  Future<PortalData?> fetch(String code, String regNo) async => null;
+  @override
+  Future<List<ModuleCard>> cards(Account a) async => [
+        const ModuleCard(
+          CatalogEntry(
+            id: 'x',
+            module: 'مدخل الى علم المكتبات',
+            specialty: 'علوم انسانية واجتماعية',
+            year: 'ليسانس 1',
+            groups: ['01'],
+            code: 'u7qj638m',
+            specialtyId: 'sp-8-6-l1',
+          ),
+          CardState.approved,
+          matched: true,
+          prof: 'غزال',
+        ),
+      ];
+}
+
+void main() {
+  setUpAll(() async {
+    await loadFonts();
+    SharedPreferences.setMockInitialValues({});
+    StructureSource.setCache(previewStructure());
+  });
+
+  testWidgets('the admin tree', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(host(StructureAdminScreen(
+      loader: () async => previewStructure(),
+      saver: (_) async {},
+    )));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
+    await t.tap(find.text('كلية العلوم الإنسانية و الإجتماعية'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
+    await shot(t, 'st1_admin_tree');
+  });
+
+  testWidgets('the picker, open on his department', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(host(Builder(builder: (c) => Center(
+      child: TextButton(
+        onPressed: () => pickStructureSpecialty(c, previewStructure(),
+            facultyId: 'fac-8', departmentId: 'dep-8-6'),
+        child: const Text('افتح'),
+      ),
+    ))));
+    await t.tap(find.text('افتح'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    await shot(t, 'st2_picker');
+  });
+
+  testWidgets('the student sees the module under its path', (t) async {
+    t.view.physicalSize = const Size(1080, 2200);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    const a = Account(
+      role: 'student',
+      first: 'عبد رؤوف',
+      last: '',
+      bac: '202335614219',
+      specialty: 'علوم انسانية واجتماعية',
+      year: 'ليسانس 1',
+      group: '01',
+    );
+    await t.pumpWidget(host(StudentHome(source: _Source(), account: a)));
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(const Duration(milliseconds: 400));
+    await shot(t, 'st3_student_card');
+  });
+}
