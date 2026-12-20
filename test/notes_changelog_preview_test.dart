@@ -36,7 +36,9 @@ void main() {
 
     MemoryLog.add('علامات بن عيسى أمين: بحوث 3.00 · امتحان 1 2.50 · امتحان 2 4.00 · مشاركة 1.00',
         table: 'grades', action: 'update');
-    MemoryLog.add('غياب حداد سارة: absent', table: 'attendance', action: 'insert');
+    // The sample says what the trigger now writes: the Arabic word, never the
+    // database's own «absent».
+    MemoryLog.add('حضور حداد سارة: غائب', table: 'attendance', action: 'insert');
     MemoryLog.add('برمجة امتحان 2026-12-22 09:00 — قاعة 7', table: 'exams', action: 'insert');
     MemoryLog.add('إضافة الطالب مزيان يوسف — فوج 1', table: 'students', action: 'insert');
     changeLogApiOverride = MemoryLog.new;
