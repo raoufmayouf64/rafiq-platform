@@ -10,6 +10,7 @@ import '../structure.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'minutes_page.dart';
+import 'notes_sheet.dart';
 import 'students.dart' show GroupBucket, GroupHeading, groupBuckets;
 
 /// The scale of each criterion, so a cell can say «1.00 من 6» on its own.
@@ -74,7 +75,22 @@ class _GradesScreenState extends State<GradesScreen> {
               const SizedBox(height: 2),
               Text('نقاط الأعمال الموجهة: ${Calc.fmt(Calc.average(app.view, st.id))} من 20',
                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
+              // A sentence the student will read on his own screen.
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                  onPressed: () => showModalBottomSheet<void>(
+                    context: ctx,
+                    isScrollControlled: true,
+                    builder: (_) => NotesSheet(student: st, portalCode: app.course.portalCode),
+                  ),
+                  icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
+                  label: const Text('ملاحظة للطالب'),
+                ),
+              ),
+              const SizedBox(height: 6),
               for (var i = 0; i < 4; i++) ...[
                 TextFormField(
                   controller: c[i],

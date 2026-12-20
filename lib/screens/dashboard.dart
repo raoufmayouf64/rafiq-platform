@@ -7,6 +7,7 @@ import '../app_state.dart';
 import '../assignments.dart';
 import '../calc.dart';
 import '../models.dart';
+import '../scope.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../design_system.dart';
@@ -240,12 +241,27 @@ class _GroupsCountState extends State<_GroupsCount> {
     if (widget.code.isEmpty) return;
     try {
       final uid = currentUid ?? '';
-      if (uid.isEmpty) return;
+      if (uid.isEmpty) throw StateError('no session');
       final g = await newAssignmentService().myGroups(widget.code, yearKeyOf(widget.year), uid);
       if (mounted) setState(() => _count = g.length);
     } catch (_) {
-      // No assignment, no session, or no network: the card stays at «—».
+      // No assignment, no session or no network: fall through to the roster.
     }
+    if (!mounted || (_count != null && _count! > 0)) return;
+    // The groups this module actually holds are the ones his students are in.
+    // Without that the card was the only empty one on the dashboard, and a
+    // dash where every other card has a number reads as a broken card rather
+    // than as an answer. It still says «—» when the roster has no groups at
+    // all, which is the only case where there is genuinely nothing to count.
+    try {
+      final snap = context.read<AppState>().snap;
+      final keys = <String>{};
+      for (final st in snap.students) {
+        final k = studentGroupKeyOf(st.group);
+        if (k.isNotEmpty) keys.add(k);
+      }
+      if (keys.isNotEmpty) setState(() => _count = keys.length);
+    } catch (_) {}
   }
 
   @override

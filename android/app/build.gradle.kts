@@ -73,6 +73,12 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // One architecture. `ndk { abiFilters }` above narrows what this
+            // module compiles, but the libraries that arrive from plugins are
+            // still packaged for every ABI, which is why the file stayed
+            // universal at 21 MB. These two lines are what actually remove
+            // them.
+            excludes += listOf("lib/armeabi-v7a/**", "lib/x86_64/**")
         }
     }
 

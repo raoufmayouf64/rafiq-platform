@@ -14,6 +14,7 @@ import '../models.dart';
 import '../structure.dart';
 import '../pdf_service.dart';
 import '../theme.dart';
+import 'notes_sheet.dart';
 import 'notice_banner.dart';
 import 'chat_screens.dart';
 import 'discussion_screens.dart';
@@ -886,6 +887,13 @@ class _StudentHomeState extends State<StudentHome> {
             child: SingleChildScrollView(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const DrawerSection('الأقسام'),
+                DrawerTile(
+                  icon: Icons.sticky_note_2_outlined,
+                  label: 'ملاحظات الأستاذ',
+                  hint: 'ما كتبه أستاذك على علامتك أو غيابك',
+                  onTap: () => go(() => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const MyNotesScreen()))),
+                ),
                 DrawerTile(icon: Icons.library_books_outlined, label: 'مقاييسي', selected: true, onTap: () => go(() {})),
                 DrawerTile(icon: Icons.refresh, label: 'تحديث', onTap: () => go(_reload)),
                 const DrawerSection('الحساب'),
