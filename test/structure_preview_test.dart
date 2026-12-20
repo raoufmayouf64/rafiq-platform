@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rafiq_app/auth_service.dart';
@@ -10,7 +13,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'screens_test.dart' show host, shot, loadFonts;
 
-/// The same slice the app seeds, plus a second faculty so the tree looks real.
+/// The tree exactly as it is seeded live, exported from the project itself, so
+/// the frame shows the real 9 bodies and their 39 departments.
+UniStructure liveStructure() {
+  final f = File('test/fixtures/structure_university.json');
+  if (!f.existsSync()) return previewStructure();
+  return UniStructure.fromMap(Map<String, dynamic>.from(jsonDecode(f.readAsStringSync()) as Map));
+}
+
+/// A small slice, used where the whole tree would only add noise.
 UniStructure previewStructure() => const UniStructure(faculties: [
       FacNode(id: 'fac-8', name: 'كلية العلوم الإنسانية و الإجتماعية', order: 8, departments: [
         DepNode(id: 'dep-8-6', name: 'قسم علوم الإعلام و الإتصال', specialties: [
@@ -74,15 +85,23 @@ void main() {
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
     await t.pumpWidget(host(StructureAdminScreen(
-      loader: () async => previewStructure(),
+      loader: () async => liveStructure(),
       saver: (_) async {},
     )));
     await t.pump();
     await t.pump(const Duration(milliseconds: 200));
-    await t.tap(find.text('كلية العلوم الإنسانية و الإجتماعية'));
+    await shot(t, 'st1_admin_tree');
+
+    // His faculty, open: six departments, his own with its years and branches.
+    final his = find.text('كلية العلوم الإنسانية و الإجتماعية');
+    await t.ensureVisible(his);
+    await t.pump();
+    await t.tap(his);
     await t.pump();
     await t.pump(const Duration(milliseconds: 200));
-    await shot(t, 'st1_admin_tree');
+    await t.ensureVisible(find.text('قسم علوم الإعلام و الإتصال'));
+    await t.pump();
+    await shot(t, 'st1b_his_faculty');
   });
 
   testWidgets('the picker, open on his department', (t) async {
