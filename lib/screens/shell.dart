@@ -14,6 +14,7 @@ import 'grades.dart';
 import 'groups_screen.dart';
 import 'modules.dart';
 import 'discussion_screens.dart';
+import 'exams_screen.dart';
 import 'more.dart';
 import 'requests.dart';
 import 'research_mgmt.dart';
@@ -188,6 +189,13 @@ class TeacherDrawer extends StatelessWidget {
                       divider: true,
                       onTap: () => go(() => onSelectTab(i)),
                     ),
+                  DrawerTile(
+                    icon: Icons.event_note_outlined,
+                    label: 'برمجة الامتحانات',
+                    hint: 'التاريخ والوقت والقاعة',
+                    divider: true,
+                    onTap: () => go(() => pushApp(context, const ExamsScreen())),
+                  ),
                   DrawerTile(
                     icon: Icons.groups_2_outlined,
                     label: 'أفواج',

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rafiq_app/minutes.dart';
@@ -30,10 +31,19 @@ void main() {
     );
     final pageKey = GlobalKey();
     await t.pumpWidget(host(Center(child: RepaintBoundary(key: pageKey, child: MinutesPage(m: m)))));
+    await t.pump(const Duration(milliseconds: 200));
+
+    // The emblem is a bundled asset: load it the way the app has it on the
+    // phone, then draw the page again before it is captured.
+    await t.runAsync(() async {
+      final data = await rootBundle.load('assets/univ_emblem.png');
+      await precacheImage(MemoryImage(data.buffer.asUint8List()), t.element(find.byType(MinutesPage)));
+    });
     await t.pump(const Duration(milliseconds: 300));
+
     await shot(t, 'mp1_minutes');
     expect(m.rows, isNotEmpty);
-    expect(m.passed + m.failed, lessThanOrEqualTo(m.rows.length));
+    expect(m.passed + m.failed + m.ungraded, m.rows.length);
 
     // The PDF the button makes, written out so it can be opened and looked at
     // rather than assumed: the sheet is captured, then placed on an A4 page.

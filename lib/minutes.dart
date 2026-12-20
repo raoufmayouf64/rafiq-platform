@@ -88,6 +88,11 @@ class Minutes {
     return n;
   }
 
+  /// Students the sheet cannot judge yet: no complete marks, or no attendance
+  /// record to compute from. They are counted on the sheet, never guessed at,
+  /// so the four numbers add up to the roster.
+  int get ungraded => rows.length - passed - failed;
+
   String get mean {
     var sum = 0.0;
     var n = 0;

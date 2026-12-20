@@ -82,6 +82,7 @@ flutter:
   assets:
     - assets/logo.png
     - assets/logo_mark.png
+    - assets/univ_emblem.png
     - assets/welcome.mp3
     - assets/about_voice.ogg
   fonts:

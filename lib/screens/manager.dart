@@ -10,6 +10,7 @@ import '../models.dart';
 import '../store.dart';
 import '../reports.dart';
 import '../theme.dart';
+import 'exams_screen.dart';
 import 'reports_screen.dart';
 import 'structure_admin.dart';
 import 'research_mgmt.dart' show softCard;
@@ -98,6 +99,13 @@ class ManagerQueueScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('إدارة المنصة'),
         actions: [
+          IconButton(
+            tooltip: 'الامتحانات',
+            icon: const Icon(Icons.event_note_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const ExamsScreen(readOnly: true)),
+            ),
+          ),
           if (onTeach != null)
             IconButton(
               tooltip: 'مساحة التدريس',

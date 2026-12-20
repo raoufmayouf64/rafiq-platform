@@ -38,6 +38,10 @@ class MinutesPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Center(
+                child: Image.asset('assets/univ_emblem.png', height: 92, fit: BoxFit.contain),
+              ),
+              const SizedBox(height: 6),
               _head(),
               const SizedBox(height: 8),
               const Center(
@@ -68,7 +72,7 @@ class MinutesPage extends StatelessWidget {
         if (m.departmentName.isNotEmpty) Text('قسم ${m.departmentName}', style: const TextStyle(fontSize: 12)),
       ]);
 
-  Widget _cell(String v, {bool head = false, int? flex, TextAlign align = TextAlign.center}) => Expanded(
+  Widget _cell(String v, {bool head = false, int? flex, double size = 11, TextAlign align = TextAlign.center}) => Expanded(
         flex: flex ?? 1,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
@@ -78,7 +82,7 @@ class MinutesPage extends StatelessWidget {
           ),
           child: Text(v,
               textAlign: align,
-              style: TextStyle(fontSize: 11, fontWeight: head ? FontWeight.w700 : FontWeight.w400)),
+              style: TextStyle(fontSize: size, fontWeight: head ? FontWeight.w700 : FontWeight.w400)),
         ),
       );
 
@@ -127,15 +131,19 @@ class MinutesPage extends StatelessWidget {
     return Column(children: body);
   }
 
+  /// The four counts add up to the roster: a student without a mark is
+  /// counted as غير مقيَّم rather than dropped, so a reader can check the row.
   Widget _stats(int total) => Row(children: [
-        _cell('عدد الطلبة', head: true, flex: 2),
-        _cell('$total', flex: 2),
-        _cell('الناجحين', head: true, flex: 2),
-        _cell('${m.passed}', flex: 2),
-        _cell('الراسبين', head: true, flex: 2),
-        _cell('${m.failed}', flex: 2),
-        _cell('المعدل العام', head: true, flex: 2),
-        _cell(m.mean, flex: 2),
+        _cell('عدد الطلبة', head: true, flex: 3, size: 10),
+        _cell('$total', flex: 2, size: 10),
+        _cell('الناجحين', head: true, flex: 3, size: 10),
+        _cell('${m.passed}', flex: 2, size: 10),
+        _cell('الراسبين', head: true, flex: 3, size: 10),
+        _cell('${m.failed}', flex: 2, size: 10),
+        _cell('غير مقيَّم', head: true, flex: 3, size: 10),
+        _cell('${m.ungraded}', flex: 2, size: 10),
+        _cell('المعدل العام', head: true, flex: 3, size: 10),
+        _cell(m.mean, flex: 2, size: 10),
       ]);
 
   Widget _signatures() => Row(
