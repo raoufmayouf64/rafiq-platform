@@ -27,6 +27,12 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // One architecture. `flutter build apk --target-platform` narrows what
+        // Flutter itself compiles, but plugin libraries still arrive for every
+        // ABI unless Gradle is told, which is why the build stayed universal.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     // One app: the teacher and student app.

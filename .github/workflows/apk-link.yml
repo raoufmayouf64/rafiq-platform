@@ -60,6 +60,11 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip" > /tmp/user-apk.zip
           mkdir -p /tmp/apk && unzip -o /tmp/user-apk.zip -d /tmp/apk
           APK=$(find /tmp/apk -name '*.apk' | head -1)
+          # Prove the signature before anything is published.
+          SDK="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --verbose "$APK" || { echo "ABORT: apksigner refused the file"; exit 1; }
+          python3 tools/check_apk_alignment.py "$APK" || { echo "ABORT: misaligned APK"; exit 1; }
           ls -l "$APK"
           md5sum "$APK" | tee /tmp/apk.md5
           RESP=$(curl -sS --retry 2 --retry-delay 5 -F "file=@$APK" https://upload.gofile.io/uploadfile)
