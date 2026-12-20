@@ -4,9 +4,12 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../calc.dart';
 import '../excel_io.dart';
+import '../minutes.dart';
 import '../models.dart';
+import '../structure.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'minutes_page.dart';
 import 'students.dart' show GroupBucket, GroupHeading, groupBuckets;
 
 /// The scale of each criterion, so a cell can say «1.00 من 6» on its own.
@@ -125,6 +128,55 @@ class _GradesScreenState extends State<GradesScreen> {
     );
   }
 
+  /// One محضر per فوج, which is how it is filed: pick the group, then read
+  /// the sheet before it leaves the phone.
+  Future<void> _openMinutes(Snapshot s) async {
+    final groups = Minutes.groupsOf(s);
+    if (groups.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('أضف الطلبة أولاً باش يتولّد المحضر.')),
+      );
+      return;
+    }
+    var group = groups.length == 1 ? groups.first : '';
+    if (group.isEmpty) {
+      group = await showModalBottomSheet<String>(
+            context: context,
+            builder: (c) => SafeArea(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 14, 16, 6),
+                  child: Text('اختر الفوج', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                for (final g in groups)
+                  ListTile(
+                    leading: const Icon(Icons.groups_outlined),
+                    title: Text(g),
+                    onTap: () => Navigator.pop(c, g),
+                  ),
+              ]),
+            ),
+          ) ??
+          '';
+      if (group.isEmpty) return;
+    }
+    if (!mounted) return;
+    final structure = await StructureSource.load();
+    if (!mounted) return;
+    final course = s.course;
+    final minutes = Minutes(
+      snap: s,
+      course: course,
+      structure: structure,
+      teacherName: course.profName.isEmpty ? 'الأستاذ' : course.profName,
+      date: DateTime.now(),
+      group: group,
+    );
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => MinutesScreen(minutes: minutes, onShare: shareBytes),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -155,6 +207,11 @@ class _GradesScreenState extends State<GradesScreen> {
             tooltip: 'تصدير Excel',
             icon: const Icon(Icons.download_outlined),
             onPressed: () => shareBytes(gradesXlsx(s), 'grades.xlsx'),
+          ),
+          IconButton(
+            tooltip: 'محضر النقاط',
+            icon: const Icon(Icons.description_outlined),
+            onPressed: () => _openMinutes(s),
           ),
         ],
       ),
