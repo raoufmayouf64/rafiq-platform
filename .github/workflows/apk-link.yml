@@ -1,15 +1,17 @@
 # Puts the APK the build already made on the public guest host the user chose,
-# and prints the link. It never publishes a GitHub release and never touches the
-# deliver job: it only reads the artifact of the Build APKs run for this same
-# commit and uploads that one file.
+# and publishes it as one release asset so his phone has a direct file url. It
+# reads the artifact of the Build APKs run for this same commit; it builds
+# nothing itself. Publishing is deliberate: see the gate on the job below.
 name: APK link
 on:
   push:
+    # The delivery branch only: a scratch branch, a test branch or a fork never
+    # reaches this job at all, so it can never publish anything.
+    branches: [candidate/1.6.9-29]
     paths:
       - '.github/workflows/apk-link.yml'
-      # A build is only useful to him once it has a link: a version bump starts
-      # the delivery as well, so no build lands without its gofile link and its
-      # release asset.
+      # A version bump is allowed to start the job, but starting it is not
+      # publishing: the job's own gate below decides that.
       - 'pubspec.yaml'
   workflow_dispatch:
 permissions:
@@ -17,6 +19,13 @@ permissions:
   contents: write
 jobs:
   link:
+    # Publishing is a deliberate act, never a side effect of a build. The job
+    # runs only when it is started by hand, or when the commit itself says
+    # [ship]. A version bump alone, a CI-only push, or a build pushed to prove
+    # a fix publishes nothing: no release tag, no asset, no link. Moving
+    # app/latest, which is what his phone reads, is not in CI at all and stays
+    # a separate step taken after the file is checked.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ship]')
     runs-on: ubuntu-latest
     steps:
       - name: Wait for this commit's Build APKs run, then upload its APK
