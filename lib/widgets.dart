@@ -9,6 +9,43 @@ import 'models.dart';
 import 'design_system.dart';
 import 'theme.dart';
 
+/// A thin line that says the screen is showing the copy kept on the phone,
+/// and how old it is. It never guesses: without a copy it says nothing, and a
+/// server snapshot removes it the moment one arrives.
+class OfflineStrip extends StatelessWidget {
+  const OfflineStrip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    AppState app;
+    try {
+      app = context.watch<AppState>();
+    } catch (_) {
+      return const SizedBox.shrink();
+    }
+    if (!app.fromCache) return const SizedBox.shrink();
+    final at = app.cachedAt;
+    final when = at == null
+        ? ''
+        : ' · آخر تحديث ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+    return Container(
+      width: double.infinity,
+      color: AppColors.warn.withValues(alpha: 0.14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      child: Row(children: [
+        Icon(Icons.cloud_off_outlined, size: 16, color: AppColors.warn),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'بلا اتصال — هذه آخر نسخة محفوظة$when',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.warn),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 class Panel extends StatelessWidget {
   final String? title;
   final Widget? trailing;

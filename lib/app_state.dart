@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'calc.dart';
 import 'models.dart';
+import 'offline_cache.dart';
 import 'store.dart';
 
 /// Holds the latest snapshot and forwards actions to the store.
@@ -17,18 +18,42 @@ class AppState extends ChangeNotifier {
   Map<String, Submission> submissions = {};
   StreamSubscription<Snapshot>? _sub;
 
+  /// When the screen is showing the copy kept on the phone rather than what
+  /// the server said, and how old that copy is. The screens say so instead of
+  /// pretending the data is current.
+  bool fromCache = false;
+  DateTime? cachedAt;
+
   AppState(this.store) {
+    unawaited(_warmFromCache());
     _sub = store.watch().listen((s) {
       snap = s;
       loading = false;
       error = null;
+      fromCache = false;
       notifyListeners();
+      unawaited(OfflineCache.save(s));
       unawaited(refreshPortalStudents());
     }, onError: (Object e) {
       loading = false;
-      error = e.toString();
+      // A failed read with a copy on the phone is not an empty app: keep the
+      // copy on screen and let the banner say how old it is.
+      if (!fromCache) error = e.toString();
       notifyListeners();
     });
+  }
+
+  /// Shows the last copy before the network answers, so a cold start with no
+  /// signal is not a blank screen. The server's own snapshot replaces it the
+  /// moment it arrives.
+  Future<void> _warmFromCache() async {
+    final cached = await OfflineCache.load();
+    if (cached == null || !loading) return;
+    snap = cached.$1;
+    cachedAt = cached.$2;
+    fromCache = true;
+    loading = false;
+    notifyListeners();
   }
 
   @override

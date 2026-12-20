@@ -47,7 +47,7 @@ class _TeacherShellState extends State<TeacherShell> {
         appBar: AppBar(title: const Text('لوحة القيادة')),
         drawer: _drawer(0),
         body: const Column(
-          children: [NoticeBanner(), Expanded(child: DashboardScreen())],
+          children: [OfflineStrip(), NoticeBanner(), Expanded(child: DashboardScreen())],
         ),
       ),
       StudentsScreen(drawer: _drawer(1)),
