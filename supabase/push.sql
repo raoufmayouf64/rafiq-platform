@@ -16,14 +16,22 @@ create extension if not exists pg_net;
 create table if not exists public.push_config (
   id int primary key default 1 check (id = 1),
   url text not null default '',
-  secret text not null default ''
+  secret text not null default '',
+  -- The sender's Google values. They are set in the database, never in the
+  -- repo: this file carries the shape, not the credential.
+  client_id text not null default '',
+  client_secret text not null default '',
+  refresh_token text not null default '',
+  project text not null default 'rafiq-platform-cad61'
 );
 alter table public.push_config enable row level security;
 
--- Fill it once, after the push function is deployed:
+-- Filled once, after the push function is deployed. The function reads this
+-- row itself, so nothing has to be typed into the dashboard:
 --   update public.push_config
---      set url = 'https://<project>.supabase.co/functions/v1/push',
---          secret = '<the same word you set as PUSH_SECRET>'
+--      set url = 'https://gwhdomxemowxefaviiog.supabase.co/functions/v1/push',
+--          secret = '<a word you invent>',
+--          client_id = '...', client_secret = '...', refresh_token = '...'
 --    where id = 1;
 
 -- The one way to send. Fire and forget: pg_net queues the call, so a slow
@@ -170,6 +178,26 @@ end $$;
 drop trigger if exists teacher_approved_push on public.profiles;
 create trigger teacher_approved_push after update on public.profiles
   for each row execute function public.on_teacher_approved();
+
+-- One button that proves the whole path: it sends a notification to the
+-- manager's own account. The sender answers a second later, in net._http_response,
+-- so a wrong word or a wrong credential is visible without opening a log:
+--   select public.push_selftest();
+--   select status_code, content from net._http_response order by id desc limit 1;
+create or replace function public.push_selftest()
+returns text
+language plpgsql security definer set search_path = public as $$
+declare who uuid; cfg public.push_config;
+begin
+  select * into cfg from public.push_config where id = 1;
+  if cfg.url = '' then return 'push_config is empty: set url and secret first'; end if;
+  select id into who from public.profiles where role = 'admin' order by created_at limit 1;
+  if who is null then return 'no manager account to send to'; end if;
+  perform public.push_to(who, 'رفيق', 'الإشعارات مربوطة. هذه رسالة تجربة من القاعدة.', 'selftest', '{}'::jsonb);
+  return 'sent; read net._http_response for the answer';
+end $$;
+
+revoke all on function public.push_selftest() from public, anon, authenticated;
 
 -- What is in place now.
 select 'push_config' as part, (select count(*) from public.push_config) as rows
