@@ -42,6 +42,10 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      # The installer refuses an APK whose stored libraries or resources table
+      # are not aligned. Check the file we are about to publish, not the build
+      # output of some other step.
+      - run: python3 tools/check_apk_alignment.py build/app/outputs/flutter-apk/app-${{ matrix.flavor }}-release.apk
       - run: |
           cp build/app/outputs/flutter-apk/app-${{ matrix.flavor }}-release.apk ${{ matrix.apk }}
           md5sum ${{ matrix.apk }} | tee ${{ matrix.apk }}.md5

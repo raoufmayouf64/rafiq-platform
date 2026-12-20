@@ -59,6 +59,17 @@ android {
         }
     }
 
+    // The native libraries ship compressed inside the APK. Stored uncompressed
+    // they must be page-aligned in the file, and a build that gets that
+    // alignment wrong is refused by the installer with "package appears to be
+    // invalid". Compressed libraries have no alignment rule at all, and the
+    // file is smaller, which matters on a phone download.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = if (file("rafiq-release.jks").exists()) {
