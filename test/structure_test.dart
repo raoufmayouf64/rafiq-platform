@@ -144,7 +144,7 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('هيكل الجامعة'), findsOneWidget);
+    expect(find.text('لوحة التحكم'), findsOneWidget);
     expect(find.text('كلية العلوم الإنسانية و الإجتماعية'), findsOneWidget);
     // Open the faculty to reach the department and its branches.
     await t.tap(find.text('كلية العلوم الإنسانية و الإجتماعية'));

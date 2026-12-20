@@ -24,6 +24,10 @@ class SpecNode {
   /// Other spellings of the same specialty, so an account that typed one of
   /// them still lands on this node after the structure arrives.
   final List<String> aliases;
+  /// The أفواج that hang off this branch. Not a level of the tree: a group is a
+  /// slice of this branch's students, and the student picks one of these at
+  /// sign-up instead of typing it.
+  final List<String> groups;
 
   const SpecNode({
     required this.id,
@@ -34,9 +38,10 @@ class SpecNode {
     this.order = 0,
     this.active = true,
     this.aliases = const [],
+    this.groups = const [],
   });
 
-  SpecNode copyWith({String? name, String? cycle, String? year, String? parentId, int? order, bool? active, List<String>? aliases}) =>
+  SpecNode copyWith({String? name, String? cycle, String? year, String? parentId, int? order, bool? active, List<String>? aliases, List<String>? groups}) =>
       SpecNode(
         id: id,
         name: name ?? this.name,
@@ -46,6 +51,7 @@ class SpecNode {
         order: order ?? this.order,
         active: active ?? this.active,
         aliases: aliases ?? this.aliases,
+        groups: groups ?? this.groups,
       );
 
   Map<String, dynamic> toMap() => {
@@ -57,6 +63,7 @@ class SpecNode {
         'order': order,
         'active': active,
         'aliases': aliases,
+        if (groups.isNotEmpty) 'groups': groups,
       };
 
   factory SpecNode.fromMap(Map<String, dynamic> m) => SpecNode(
@@ -68,6 +75,7 @@ class SpecNode {
         order: (m['order'] as num?)?.toInt() ?? 0,
         active: m['active'] != false,
         aliases: ((m['aliases'] as List?) ?? const []).map((e) => e.toString()).toList(),
+        groups: ((m['groups'] as List?) ?? const []).map((e) => e.toString()).toList(),
       );
 }
 
@@ -214,6 +222,12 @@ class UniStructure {
   List<SpecNode> branchesOf(String facultyId) {
     final f = faculty(facultyId);
     return f == null ? const [] : f.branches.where((b) => b.active).toList();
+  }
+
+  /// The groups a branch carries, in the order the admin set them.
+  List<String> groupsOf(String specialtyId) {
+    final s = specialty(specialtyId);
+    return s == null ? const [] : s.groups;
   }
 
   /// Whether this node is a faculty-level branch rather than a department's.

@@ -155,8 +155,9 @@ class _StructurePickerState extends State<_StructurePicker> {
 /// changing an earlier answer clears everything after it. There is no free text
 /// anywhere in it.
 class StructurePath {
-  final String facultyId, departmentId, year, specialtyId;
-  const StructurePath({this.facultyId = '', this.departmentId = '', this.year = '', this.specialtyId = ''});
+  final String facultyId, departmentId, year, specialtyId, group;
+  const StructurePath(
+      {this.facultyId = '', this.departmentId = '', this.year = '', this.specialtyId = '', this.group = ''});
 }
 
 class StructureSelectors extends StatelessWidget {
@@ -272,6 +273,24 @@ class StructureSelectors extends StatelessWidget {
           },
         ),
       ],
+      if (spec != null && s.groupsOf(spec.id).isNotEmpty)
+        _selector(
+          label: 'الفوج',
+          hint: 'اختر الفوج',
+          chosen: value.group,
+          enabled: true,
+          onTap: () async {
+            final g = await _choose(context, 'الفوج', [for (final x in s.groupsOf(spec.id)) _Choice(x, x, '')],
+                current: value.group);
+            if (g == null) return;
+            onChanged(StructurePath(
+                facultyId: value.facultyId,
+                departmentId: value.departmentId,
+                year: value.year,
+                specialtyId: value.specialtyId,
+                group: g));
+          },
+        ),
       if (spec != null) ...[
         const SizedBox(height: 4),
         Container(

@@ -197,6 +197,45 @@ void main() {
     expect(find.textContaining('ليسانس 1'), findsWidgets);
   });
 
+
+  testWidgets('a first-year student picks his group from the branch', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    StructureSource.setCache(liveStructure());
+    await t.pumpWidget(host(AuthScreen(service: AuthService(listsLoader: () async => const CatalogLists()))));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.text('إنشاء حساب جديد'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('طالب'));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('اختر الكلية'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('اختر الكلية'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('كلية العلوم الإنسانية و الإجتماعية').last);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('اختر القسم أو الجذع'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('اختر القسم أو الجذع'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('جذع مشترك علوم إنسانية').last);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('اختر الفوج'));
+    await t.pumpAndSettle();
+    await shot(t, 'gr1_signup_group');
+    await t.tap(find.text('اختر الفوج'));
+    await t.pumpAndSettle();
+    await shot(t, 'gr2_group_list');
+    await t.tap(find.text('فوج 2').last);
+    await t.pumpAndSettle();
+    await shot(t, 'gr3_group_chosen');
+    expect(find.textContaining('فوج 2'), findsWidgets);
+  });
+
   testWidgets('the picker, open on his department', (t) async {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.75;

@@ -30,7 +30,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final pass = TextEditingController();
   CatalogLists lists = const CatalogLists();
   UniStructure structure = UniStructure.empty;
-  String facultyId = '', departmentId = '', year = '', specialtyId = '';
+  String facultyId = '', departmentId = '', year = '', specialtyId = '', group = '';
   /// loading | ready | failed. The picker is never silently replaced by a free
   /// text field: while it loads it says so, and if it fails it says that and
   /// offers another try.
@@ -68,6 +68,9 @@ class _AuthScreenState extends State<AuthScreen> {
       return 'الأستاذ يسجّل ببريده الجامعي (مثل name@univ-xxx.dz).';
     }
     if (signup && !teacher && !isValidBac(bac.text)) return 'أدخل رقم تسجيل البكالوريا (4 إلى 24 حرفاً أو رقماً).';
+    if (signup && !teacher && specialtyId.isNotEmpty && group.isEmpty && structure.groupsOf(specialtyId).isNotEmpty) {
+      return 'اختر فوجك من القائمة.';
+    }
     if (signup && !teacher && specialtyId.isEmpty) {
       return structureState == 'ready'
           ? 'اختر مسارك من هيكل الجامعة: الكلية والقسم والسنة والتخصص.'
@@ -103,7 +106,7 @@ class _AuthScreenState extends State<AuthScreen> {
           bac: teacher ? '' : bac.text,
           specialty: picked?.name ?? '',
           year: picked?.year ?? '',
-          group: '',
+          group: teacher ? '' : group,
           facultyId: facultyId,
           departmentId: departmentId,
           specialtyId: specialtyId,
@@ -202,12 +205,14 @@ class _AuthScreenState extends State<AuthScreen> {
     }
     return StructureSelectors(
       structure: structure,
-      value: StructurePath(facultyId: facultyId, departmentId: departmentId, year: year, specialtyId: specialtyId),
+      value: StructurePath(
+          facultyId: facultyId, departmentId: departmentId, year: year, specialtyId: specialtyId, group: group),
       onChanged: (v) => setState(() {
         facultyId = v.facultyId;
         departmentId = v.departmentId;
         year = v.year;
         specialtyId = v.specialtyId;
+        group = v.group;
       }),
     );
   }

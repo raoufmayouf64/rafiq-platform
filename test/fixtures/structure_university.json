@@ -22,6 +22,11 @@
       "علوم إنسانية واجتماعية",
       "علوم انسانية والاجتماعية",
       "جذع مشترك"
+     ],
+     "groups": [
+      "فوج 1",
+      "فوج 2",
+      "فوج 3"
      ]
     },
     {
@@ -32,7 +37,11 @@
      "parentId": "",
      "order": 2,
      "active": true,
-     "aliases": []
+     "aliases": [],
+     "groups": [
+      "فوج 1",
+      "فوج 2"
+     ]
     },
     {
      "id": "sp-8-y1-islamic",
@@ -42,7 +51,10 @@
      "parentId": "",
      "order": 3,
      "active": true,
-     "aliases": []
+     "aliases": [],
+     "groups": [
+      "فوج 1"
+     ]
     }
    ],
    "departments": [
@@ -60,7 +72,8 @@
        "parentId": "",
        "order": 1,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-1-2",
@@ -70,7 +83,8 @@
        "parentId": "",
        "order": 2,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-1-3",
@@ -80,7 +94,8 @@
        "parentId": "",
        "order": 3,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-1-4",
@@ -90,7 +105,8 @@
        "parentId": "",
        "order": 4,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-1-5",
@@ -100,7 +116,8 @@
        "parentId": "",
        "order": 5,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       }
      ]
     },
@@ -118,7 +135,8 @@
        "parentId": "",
        "order": 1,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-2-2",
@@ -128,7 +146,8 @@
        "parentId": "",
        "order": 2,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       }
      ]
     },
@@ -146,7 +165,8 @@
        "parentId": "",
        "order": 1,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-3-2",
@@ -156,7 +176,8 @@
        "parentId": "",
        "order": 2,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-3-3",
@@ -166,7 +187,8 @@
        "parentId": "",
        "order": 3,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-3-4",
@@ -176,7 +198,8 @@
        "parentId": "",
        "order": 4,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-3-5",
@@ -186,7 +209,8 @@
        "parentId": "",
        "order": 5,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-3-6",
@@ -196,7 +220,8 @@
        "parentId": "",
        "order": 6,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-3-7",
@@ -206,7 +231,8 @@
        "parentId": "",
        "order": 7,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-3-8",
@@ -216,7 +242,8 @@
        "parentId": "",
        "order": 8,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-3-9",
@@ -226,7 +253,8 @@
        "parentId": "",
        "order": 9,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       }
      ]
     },
@@ -244,7 +272,8 @@
        "parentId": "",
        "order": 1,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-4-2",
@@ -254,7 +283,8 @@
        "parentId": "",
        "order": 2,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-4-3",
@@ -264,7 +294,8 @@
        "parentId": "",
        "order": 3,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-4-4",
@@ -274,7 +305,8 @@
        "parentId": "",
        "order": 4,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       }
      ]
     },
@@ -292,7 +324,8 @@
        "parentId": "",
        "order": 1,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-5-2",
@@ -302,7 +335,8 @@
        "parentId": "",
        "order": 2,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-5-3",
@@ -312,7 +346,8 @@
        "parentId": "",
        "order": 3,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-5-4",
@@ -322,7 +357,8 @@
        "parentId": "",
        "order": 4,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       }
      ]
     },
@@ -340,7 +376,8 @@
        "parentId": "",
        "order": 2,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-6-icom-l2",
@@ -352,7 +389,8 @@
        "active": true,
        "aliases": [
         "علوم الاعلام والاتصال"
-       ]
+       ],
+       "groups": []
       },
       {
        "id": "sp-8-6-l3-ittisal",
@@ -362,7 +400,8 @@
        "parentId": "sp-8-6-icom-l2",
        "order": 4,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-6-l3-ielam",
@@ -374,7 +413,8 @@
        "active": true,
        "aliases": [
         "اعلام"
-       ]
+       ],
+       "groups": []
       },
       {
        "id": "sp-8-6-lib-l3",
@@ -384,7 +424,8 @@
        "parentId": "sp-8-6-lib-l2",
        "order": 6,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-6-m1",
@@ -394,7 +435,8 @@
        "parentId": "",
        "order": 7,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-6-m2",
@@ -404,7 +446,8 @@
        "parentId": "",
        "order": 8,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-6-m3",
@@ -414,7 +457,8 @@
        "parentId": "",
        "order": 9,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       },
       {
        "id": "sp-8-6-m4",
@@ -424,7 +468,8 @@
        "parentId": "",
        "order": 10,
        "active": true,
-       "aliases": []
+       "aliases": [],
+       "groups": []
       }
      ]
     }

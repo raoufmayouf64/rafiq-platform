@@ -255,7 +255,7 @@ class _StructureAdminScreenState extends State<StructureAdminScreen> {
   Widget build(BuildContext context) {
     final s = _s;
     return DsPage(
-      title: 'هيكل الجامعة',
+      title: 'لوحة التحكم',
       action: IconButton(
         icon: const Icon(Icons.refresh),
         tooltip: 'تحديث',
@@ -267,7 +267,7 @@ class _StructureAdminScreenState extends State<StructureAdminScreen> {
             const DsHead(icon: Icons.account_balance_outlined, title: 'الجامعة', subtitle: 'كلية/معهد ← قسم ← سنة ← شعبة'),
             const SizedBox(height: 10),
             Text(
-              'هذا الهيكل هو ما تختار منه الأقسام والشعب عند نشر المقياس وعند تسجيل الطالب. لا يوجد فيه مستوى أفواج: الفوج يخصّ قائمة المقياس وحده.',
+              'هذه اللوحة هي ما تختار منه الجذوع والأقسام والشعب عند تسجيل الطالب ونشر المقياس. الفوج ليس مستوى في الهيكل: لكل شعبة أفواجها، والطالب يختار فوجه منها عند التسجيل.',
               style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 12.5, height: 1.6, color: Ds.muted),
             ),
             const SizedBox(height: 12),
@@ -388,8 +388,97 @@ class _StructureAdminScreenState extends State<StructureAdminScreen> {
             child: Padding(padding: const EdgeInsets.all(6), child: Icon(Icons.event_outlined, size: 16, color: Ds.muted)),
           ),
         ]),
+        _groupsBlock(f, b),
       ]),
     );
+  }
+
+  /// The أفواج of one branch: chips you add, rename and remove. They belong to
+  /// the branch, not to a level of the tree.
+  Widget _groupsBlock(FacNode f, SpecNode s) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, right: 8, left: 8),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('الأفواج',
+              style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 11.5, fontWeight: FontWeight.w700, color: Ds.muted)),
+          for (final g in s.groups)
+            InkWell(
+              borderRadius: const BorderRadius.all(Ds.rCard),
+              onTap: () => _groupMenu(f, s, g),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Ds.card,
+                  borderRadius: const BorderRadius.all(Ds.rCard),
+                  border: Border.all(color: Ds.line),
+                ),
+                child: Text(g, style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 11.5, fontWeight: FontWeight.w700, color: Ds.ink)),
+              ),
+            ),
+          InkWell(
+            borderRadius: const BorderRadius.all(Ds.rCard),
+            onTap: () => _addGroup(f, s),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: Ds.pale,
+                borderRadius: const BorderRadius.all(Ds.rCard),
+                border: Border.all(color: Ds.teal.withValues(alpha: 0.4)),
+              ),
+              child: Text('+ فوج',
+                  style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 11.5, fontWeight: FontWeight.w800, color: Ds.teal)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _addGroup(FacNode f, SpecNode s) async {
+    final name = await _ask('اسم الفوج', initial: 'فوج ${s.groups.length + 1}');
+    if (name == null || name.trim().isEmpty) return;
+    await _saveNode(f, s.copyWith(groups: [...s.groups, name.trim()]));
+  }
+
+  Future<void> _groupMenu(FacNode f, SpecNode s, String g) async {
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(g),
+        children: [
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'rename'), child: const Text('تغيير الاسم')),
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'delete'), child: const Text('حذف')),
+        ],
+      ),
+    );
+    if (action == null || !mounted) return;
+    if (action == 'rename') {
+      final name = await _ask('اسم الفوج', initial: g);
+      if (name == null || name.trim().isEmpty) return;
+      await _saveNode(f, s.copyWith(groups: [for (final x in s.groups) x == g ? name.trim() : x]));
+    } else if (action == 'delete') {
+      await _saveNode(f, s.copyWith(groups: [for (final x in s.groups) if (x != g) x]));
+    }
+  }
+
+  /// Saves one node wherever it lives: a faculty branch or a department's.
+  Future<void> _saveNode(FacNode f, SpecNode s) async {
+    await _save(_withFaculties([
+      for (final x in _fac)
+        x.id != f.id
+            ? x
+            : x.copyWith(
+                branches: [for (final b in x.branches) b.id == s.id ? s : b],
+                departments: [
+                  for (final d in x.departments)
+                    d.copyWith(specialties: [for (final z in d.specialties) z.id == s.id ? s : z])
+                ],
+              )
+    ]));
   }
 
   Future<void> _addBranch(FacNode f) async {
@@ -484,7 +573,7 @@ class _StructureAdminScreenState extends State<StructureAdminScreen> {
           const SizedBox(height: 6),
           Text(y, style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 12, fontWeight: FontWeight.w700, color: Ds.teal)),
           const SizedBox(height: 4),
-          for (final s in byYear[y]!)
+          for (final s in byYear[y]!) ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Row(children: [
@@ -507,6 +596,11 @@ class _StructureAdminScreenState extends State<StructureAdminScreen> {
                 ),
               ]),
             ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _groupsBlock(f, s),
+          ),
+          ],
         ],
       ]),
     );

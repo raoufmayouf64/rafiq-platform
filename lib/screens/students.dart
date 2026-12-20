@@ -10,6 +10,7 @@ import '../scope.dart';
 import '../app_state.dart';
 import '../excel_io.dart';
 import '../models.dart';
+import '../structure.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -157,6 +158,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
     final email = TextEditingController(text: st?.email ?? '');
     final phone = TextEditingController(text: st?.phone ?? '');
     final formKey = GlobalKey<FormState>();
+    final branchGroups = StructureSource.cached?.groupsOf(app.course.specialtyId) ?? const <String>[];
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -188,15 +190,22 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 validator: (v) => (v ?? '').trim().isEmpty ? 'مطلوب' : null,
               ),
               const SizedBox(height: 10),
-              TextFormField(
-                controller: grp,
-                decoration: const InputDecoration(
-                  labelText: 'الفوج',
-                  hintText: 'مثال: 1',
-                  helperText: 'رقم الفوج أو «فوج 1». مطلوب: به يربط الطالب نفسه بالمقياس.',
+              // The group is not typed here: it comes from the branch's own list
+              // when the structure has one, and the student picks his at sign-up.
+              if (branchGroups.isNotEmpty)
+                DropdownButtonFormField<String>(
+                  initialValue: branchGroups.contains(grp.text) ? grp.text : null,
+                  decoration: const InputDecoration(labelText: 'الفوج'),
+                  items: [for (final g in branchGroups) DropdownMenuItem(value: g, child: Text(g))],
+                  onChanged: (v) => grp.text = v ?? '',
+                  validator: (v) => (v ?? '').trim().isEmpty ? 'مطلوب' : null,
+                )
+              else
+                TextFormField(
+                  controller: grp,
+                  decoration: const InputDecoration(labelText: 'الفوج', hintText: 'مثال: 1'),
+                  validator: (v) => (v ?? '').trim().isEmpty ? 'مطلوب' : null,
                 ),
-                validator: (v) => (v ?? '').trim().isEmpty ? 'مطلوب' : null,
-              ),
               const SizedBox(height: 10),
               TextFormField(controller: spec, decoration: const InputDecoration(labelText: 'التخصص')),
               const SizedBox(height: 10),
