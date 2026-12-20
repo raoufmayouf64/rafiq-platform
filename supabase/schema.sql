@@ -293,6 +293,24 @@ language sql stable security definer set search_path = public as $$
   select public.my_role() = 'admin'
 $$;
 
+-- Two helpers read the other table with the definer's rights, so a policy on
+-- modules and a policy on join_requests never evaluate each other in a loop.
+create or replace function public.is_module_teacher(mid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.modules m where m.id = mid and m.teacher_id = auth.uid())
+$$;
+
+create or replace function public.is_module_student(mid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.join_requests r
+                 where r.module_id = mid and r.profile_id = auth.uid() and r.status = 'approved')
+$$;
+
+create or replace function public.is_thread_reader(tid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.threads t where t.id = tid and (public.is_module_teacher(t.module_id) or public.is_module_student(t.module_id)))
+$$;
+
 -- A new auth user gets his profile row, so the app never creates it.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -389,9 +407,7 @@ create policy modules_teacher on public.modules
   for all to authenticated using (teacher_id = auth.uid()) with check (teacher_id = auth.uid());
 
 drop policy if exists modules_student_read on public.modules;
-create policy modules_student_read on public.modules for select to authenticated using (
-  exists (select 1 from public.join_requests r where r.module_id = modules.id and r.profile_id = auth.uid() and r.status = 'approved')
-);
+create policy modules_student_read on public.modules for select to authenticated using (public.is_module_student(id));
 
 drop policy if exists modules_admin on public.modules;
 create policy modules_admin on public.modules for all to authenticated using (public.is_admin()) with check (public.is_admin());
@@ -402,9 +418,9 @@ declare t text;
 begin
   foreach t in array array['module_groups','announcements','assignments','threads'] loop
     execute format('drop policy if exists %I_owner on public.%I', t, t);
-    execute format('create policy %I_owner on public.%I for all to authenticated using (exists (select 1 from public.modules m where m.id = %I.module_id and m.teacher_id = auth.uid())) with check (exists (select 1 from public.modules m where m.id = %I.module_id and m.teacher_id = auth.uid()))', t, t, t, t);
+    execute format('create policy %I_owner on public.%I for all to authenticated using (public.is_module_teacher(module_id)) with check (public.is_module_teacher(module_id))', t, t);
     execute format('drop policy if exists %I_student_read on public.%I', t, t);
-    execute format('create policy %I_student_read on public.%I for select to authenticated using (exists (select 1 from public.join_requests r where r.module_id = %I.module_id and r.profile_id = auth.uid() and r.status = ''approved''))', t, t, t);
+    execute format('create policy %I_student_read on public.%I for select to authenticated using (public.is_module_student(module_id))', t, t);
   end loop;
 end $$;
 
@@ -422,16 +438,9 @@ drop policy if exists join_requests_student on public.join_requests;
 create policy join_requests_student on public.join_requests
   for insert to authenticated with check (profile_id = auth.uid());
 drop policy if exists join_requests_read on public.join_requests;
-create policy join_requests_read on public.join_requests for select to authenticated using (
-  profile_id = auth.uid()
-  or exists (select 1 from public.modules m where m.id = join_requests.module_id and m.teacher_id = auth.uid())
-);
+create policy join_requests_read on public.join_requests for select to authenticated using (profile_id = auth.uid() or public.is_module_teacher(module_id));
 drop policy if exists join_requests_teacher on public.join_requests;
-create policy join_requests_teacher on public.join_requests for update to authenticated using (
-  exists (select 1 from public.modules m where m.id = join_requests.module_id and m.teacher_id = auth.uid())
-) with check (
-  exists (select 1 from public.modules m where m.id = join_requests.module_id and m.teacher_id = auth.uid())
-);
+create policy join_requests_teacher on public.join_requests for update to authenticated using (public.is_module_teacher(module_id)) with check (public.is_module_teacher(module_id));
 
 -- sessions, attendance, grades: teacher owns; the student reads his own.
 drop policy if exists sessions_owner on public.sessions;
@@ -460,20 +469,12 @@ create policy submissions_student on public.submissions for all to authenticated
   exists (select 1 from public.students st where st.id = submissions.student_id and st.profile_id = auth.uid())
 );
 drop policy if exists submissions_teacher on public.submissions;
-create policy submissions_teacher on public.submissions for select to authenticated using (
-  exists (select 1 from public.modules m where m.id = submissions.module_id and m.teacher_id = auth.uid())
-);
+create policy submissions_teacher on public.submissions for select to authenticated using (public.is_module_teacher(module_id));
 
 drop policy if exists messages_author on public.messages;
 create policy messages_author on public.messages for insert to authenticated with check (author_id = auth.uid());
 drop policy if exists messages_read on public.messages;
-create policy messages_read on public.messages for select to authenticated using (
-  exists (select 1 from public.threads t join public.modules m on m.id = t.module_id
-          where t.id = messages.thread_id
-            and (m.teacher_id = auth.uid()
-                 or exists (select 1 from public.join_requests r
-                            where r.module_id = m.id and r.profile_id = auth.uid() and r.status = 'approved')))
-);
+create policy messages_read on public.messages for select to authenticated using (public.is_thread_reader(thread_id));
 
 -- reports and notices: anyone signed in may write a report; the admin reads.
 drop policy if exists reports_insert on public.reports;
@@ -487,11 +488,7 @@ drop policy if exists notices_admin on public.notices;
 create policy notices_admin on public.notices for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists group_locks_owner on public.group_locks;
-create policy group_locks_owner on public.group_locks for all to authenticated using (
-  exists (select 1 from public.modules m where m.id = group_locks.module_id and m.teacher_id = auth.uid())
-) with check (
-  exists (select 1 from public.modules m where m.id = group_locks.module_id and m.teacher_id = auth.uid())
-);
+create policy group_locks_owner on public.group_locks for all to authenticated using (public.is_module_teacher(module_id)) with check (public.is_module_teacher(module_id));
 
 drop policy if exists verifications_owner on public.verifications;
 create policy verifications_owner on public.verifications for all to authenticated using (
