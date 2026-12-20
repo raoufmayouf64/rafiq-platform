@@ -16,22 +16,16 @@ create extension if not exists pg_net;
 create table if not exists public.push_config (
   id int primary key default 1 check (id = 1),
   url text not null default '',
-  secret text not null default '',
-  -- The sender's Google values. They are set in the database, never in the
-  -- repo: this file carries the shape, not the credential.
-  client_id text not null default '',
-  client_secret text not null default '',
-  refresh_token text not null default '',
-  project text not null default 'rafiq-platform-cad61'
+  secret text not null default ''
 );
 alter table public.push_config enable row level security;
 
--- Filled once, after the push function is deployed. The function reads this
--- row itself, so nothing has to be typed into the dashboard:
+-- Two things only: where the sender lives, and the word it expects. The
+-- sender's own Google credential is never here: it is a function secret, set
+-- once in the dashboard and never written to a table or a message.
 --   update public.push_config
 --      set url = 'https://gwhdomxemowxefaviiog.supabase.co/functions/v1/push',
---          secret = '<a word you invent>',
---          client_id = '...', client_secret = '...', refresh_token = '...'
+--          secret = '<the same word you set as PUSH_SECRET>'
 --    where id = 1;
 
 -- The one way to send. Fire and forget: pg_net queues the call, so a slow

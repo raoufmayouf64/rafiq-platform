@@ -5,10 +5,9 @@
 // It is called by the database (public.push_to, over pg_net), never by the app,
 // so the credential that can send never leaves the server.
 //
-// Everything it needs is in public.push_config, one row: the shared word the
-// database sends, and the sender's Google values. Nothing is typed into the
-// dashboard except the code itself, and nothing here is readable by the app
-// (that table has row level security on with no policy).
+// Where to send and with what word comes from public.push_config, one row that
+// the app cannot read. The credential that can actually send is a function
+// secret: a service account for the Firebase project, or its refresh token.
 //
 // Deploy with JWT verification OFF: the caller is the database, and the only
 // key it carries is the shared word below.
@@ -18,10 +17,6 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 type Config = {
   url: string;
   secret: string;
-  client_id: string;
-  client_secret: string;
-  refresh_token: string;
-  project: string;
 };
 
 let cachedToken: { token: string; until: number } | null = null;
@@ -48,12 +43,14 @@ async function readConfig(): Promise<Config | null> {
 async function accessToken(cfg: Config): Promise<string> {
   const now = Date.now();
   if (cachedToken && cachedToken.until > now + 60_000) return cachedToken.token;
-  // The row wins; a function secret is the alternative place to keep them.
+  // The sender's credential is a function secret, set once in the dashboard:
+  // a service account for the Firebase project, or its refresh token. It is
+  // never stored in a table and never travels through a message.
   const form = new URLSearchParams({
     grant_type: 'refresh_token',
-    client_id: cfg.client_id || (Deno.env.get('GOOGLE_CLIENT_ID') ?? ''),
-    client_secret: cfg.client_secret || (Deno.env.get('GOOGLE_CLIENT_SECRET') ?? ''),
-    refresh_token: cfg.refresh_token || (Deno.env.get('GOOGLE_REFRESH_TOKEN') ?? ''),
+    client_id: Deno.env.get('GOOGLE_CLIENT_ID') ?? '',
+    client_secret: Deno.env.get('GOOGLE_CLIENT_SECRET') ?? '',
+    refresh_token: Deno.env.get('GOOGLE_REFRESH_TOKEN') ?? '',
   });
   const r = await fetch(TOKEN_URL, { method: 'POST', body: form });
   const j = await r.json();
@@ -113,7 +110,7 @@ Deno.serve(async (req) => {
       },
     };
     const r = await fetch(
-      `https://fcm.googleapis.com/v1/projects/${cfg.project || 'rafiq-platform-cad61'}/messages:send`,
+      `https://fcm.googleapis.com/v1/projects/${Deno.env.get('FCM_PROJECT') ?? 'rafiq-platform-cad61'}/messages:send`,
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
