@@ -247,7 +247,6 @@ class SupabaseAuthService implements AuthService {
       'first_name': first.trim(),
       'last_name': last.trim(),
       'email': email.trim().toLowerCase(),
-      if (role == 'teacher') 'approved': false,
       if (role == 'student') ...{
         'bac': Student.regKeyOf(bac),
         'specialty': specialty,

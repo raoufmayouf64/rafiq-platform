@@ -813,21 +813,14 @@ class SupabaseStore implements DataStore {
   @override
   Future<void> reviewVerification(String studentUid,
       {required bool approve, String reason = ''}) async {
-    final now = DateTime.now().toUtc().toIso8601String();
-    await sb.from('verifications').update({
-      'status': approve ? 'approved' : 'rejected',
-      'reason': approve ? '' : (reason.length > 140 ? reason.substring(0, 140) : reason),
-      'reviewed_by': uid,
-      'reviewed_at': now,
-      'img': '',
-    }).eq('profile_id', studentUid);
-    if (approve) {
-      await sb.from('profiles').update({
-        'verified': true,
-        'verified_by': uid,
-        'verified_at': now,
-      }).eq('id', studentUid);
-    }
+    // One call: the card and the person's verified flag move together, and the
+    // server checks that the caller may decide it.
+    final ok = await sb.rpc('review_card', params: {
+      'p_uid': studentUid,
+      'p_approve': approve,
+      'p_reason': reason,
+    });
+    if (ok != true) throw StateError('refused');
   }
 
   @override
@@ -851,14 +844,12 @@ class SupabaseStore implements DataStore {
 
   @override
   Future<void> decideTeacher(String teacherUid, {required bool approve}) async {
-    if (!approve) {
-      await sb.from('profiles').delete().eq('id', teacherUid);
-      return;
-    }
-    await sb.from('profiles').update({
-      'approved': true,
-      'approved_by': uid,
-      'approved_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', teacherUid);
+    // The manager's decision goes through the server, which is the only place
+    // allowed to write approval on someone else's row.
+    final ok = await sb.rpc('decide_teacher', params: {
+      'p_uid': teacherUid,
+      'p_approve': approve,
+    });
+    if (ok != true) throw StateError('refused');
   }
 }
