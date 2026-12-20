@@ -241,7 +241,7 @@ class _GroupsCountState extends State<_GroupsCount> {
     try {
       final uid = currentUid ?? '';
       if (uid.isEmpty) return;
-      final g = await AssignmentService().myGroups(widget.code, yearKeyOf(widget.year), uid);
+      final g = await newAssignmentService().myGroups(widget.code, yearKeyOf(widget.year), uid);
       if (mounted) setState(() => _count = g.length);
     } catch (_) {
       // No assignment, no session, or no network: the card stays at «—».

@@ -423,7 +423,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final uid = currentUid ?? '';
     if (uid.isEmpty || code.isEmpty) return;
     try {
-      _svc = AssignmentService();
+      _svc = newAssignmentService();
       final g = await _svc!.myGroups(code, yearKeyOf(app.course.level), uid);
       List<String> opts = const [];
       try {

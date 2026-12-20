@@ -806,3 +806,59 @@ alter table public.reports add column if not exists version text not null defaul
 -- A notice has a title and an author as well as its text.
 alter table public.notices add column if not exists title text not null default '';
 alter table public.notices add column if not exists by_name text not null default '';
+
+-- The module's announcements are for the people who hold its code, exactly as
+-- the published portal carried them before.
+drop policy if exists announcements_public on public.announcements;
+create policy announcements_public on public.announcements for select using (
+  exists (select 1 from public.modules m where m.id = announcements.module_id and m.published)
+);
+
+-- A submitted file is keyed by the registration number it was sent under, so a
+-- student who joined with the code can hand his file in before the teacher adds
+-- him to the roster.
+alter table public.submissions add column if not exists reg_no text not null default '';
+
+drop policy if exists submissions_reg on public.submissions;
+create policy submissions_reg on public.submissions for all to authenticated using (
+  exists (select 1 from public.join_requests r where r.module_id = submissions.module_id and r.profile_id = auth.uid() and r.status = 'approved' and r.reg_no = submissions.reg_no)
+) with check (
+  exists (select 1 from public.join_requests r where r.module_id = submissions.module_id and r.profile_id = auth.uid() and r.status = 'approved' and r.reg_no = submissions.reg_no)
+);
+
+-- Research files: private, one folder per module and registration number.
+insert into storage.buckets (id, name, public)
+values ('research', 'research', false)
+on conflict (id) do nothing;
+
+drop policy if exists research_student on storage.objects;
+create policy research_student on storage.objects for all to authenticated using (
+  bucket_id = 'research'
+  and exists (
+    select 1 from public.modules m
+    join public.join_requests r on r.module_id = m.id
+    where m.portal_code = (storage.foldername(name))[1]
+      and r.profile_id = auth.uid()
+      and r.status = 'approved'
+      and r.reg_no = (storage.foldername(name))[2]
+  )
+) with check (
+  bucket_id = 'research'
+  and exists (
+    select 1 from public.modules m
+    join public.join_requests r on r.module_id = m.id
+    where m.portal_code = (storage.foldername(name))[1]
+      and r.profile_id = auth.uid()
+      and r.status = 'approved'
+      and r.reg_no = (storage.foldername(name))[2]
+  )
+);
+
+drop policy if exists research_teacher on storage.objects;
+create policy research_teacher on storage.objects for select to authenticated using (
+  bucket_id = 'research'
+  and exists (
+    select 1 from public.modules m
+    where m.portal_code = (storage.foldername(name))[1] and public.is_module_teacher(m.id)
+  )
+);

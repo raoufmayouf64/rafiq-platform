@@ -1,7 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 
+import '../assignments.dart';
 import '../auth_service.dart';
 import '../store.dart';
+import 'supabase_assignments.dart';
 import 'sb.dart';
 import 'supabase_auth_service.dart';
 import 'supabase_store.dart';
@@ -10,6 +12,9 @@ import 'supabase_store.dart';
 
 AuthService newAuthService() =>
     kUseSupabase ? SupabaseAuthService() : FirebaseAuthService();
+
+AssignmentService newAssignmentService() =>
+    kUseSupabase ? SupabaseAssignmentService() : FirestoreAssignmentService();
 
 DataStore newStore(String uid) =>
     kUseSupabase ? SupabaseStore(uid) : FirestoreStore(uid);

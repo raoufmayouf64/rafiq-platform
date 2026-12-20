@@ -7,6 +7,7 @@ import 'app_state.dart';
 import 'auth_service.dart';
 import 'data/backend.dart';
 import 'data/sb.dart';
+import 'data/supabase_portal.dart';
 import 'firebase_options.dart';
 import 'screens/account_state.dart';
 import 'screens/login.dart';
@@ -158,7 +159,7 @@ class _AuthGateState extends State<AuthGate> {
             if (a.isStudent) {
               return ExitGuard(
                 child: StudentHome(
-                  source: FirestorePortalSource(),
+                  source: kUseSupabase ? SupabasePortalSource() : FirestorePortalSource(),
                   account: a,
                   onSignOut: service.signOut,
                 ),

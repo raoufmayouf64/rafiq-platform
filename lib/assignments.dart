@@ -106,12 +106,29 @@ class TakenGroup {
   const TakenGroup(this.groupKey, this.teacherName);
 }
 
-class AssignmentService {
-  AssignmentService({FirebaseFirestore? db}) : db = db ?? FirebaseFirestore.instance;
+/// Who holds which group of a module for a year, whichever database is behind
+/// it.
+abstract class AssignmentService {
+  Future<List<TakenGroup>> takenGroups(String moduleId, String yearKey);
+  Future<GroupClaim> claimGroups({
+    required String moduleId,
+    required String moduleName,
+    required String specialty,
+    required String year,
+    required String portalCode,
+    required String teacherUid,
+    required List<String> groups,
+  });
+  Future<List<String>> myGroups(String moduleId, String yearKey, String teacherUid);
+}
+
+class FirestoreAssignmentService implements AssignmentService {
+  FirestoreAssignmentService({FirebaseFirestore? db}) : db = db ?? FirebaseFirestore.instance;
   final FirebaseFirestore db;
 
   /// The groups of this module and year that already belong to someone else,
   /// with the teacher's name so the message can be plain.
+  @override
   Future<List<TakenGroup>> takenGroups(String moduleId, String yearKey) async {
     final snap = await db
         .collection('groupLocks')
@@ -142,6 +159,7 @@ class AssignmentService {
   /// Writes the assignment and claims each group. Groups already held by
   /// another teacher come back in `taken`; the rest are his, and the refusal
   /// itself happens in the security rules, not in this function.
+  @override
   Future<GroupClaim> claimGroups({
     required String moduleId,
     required String moduleName,
@@ -251,6 +269,7 @@ class AssignmentService {
   }
 
   /// The groups this teacher holds for a module and year, as written.
+  @override
   Future<List<String>> myGroups(String moduleId, String yearKey, String teacherUid) async {
     try {
       final d = await db

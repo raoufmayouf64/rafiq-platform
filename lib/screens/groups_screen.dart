@@ -78,7 +78,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
       return;
     }
     try {
-      final svc = AssignmentService();
+      final svc = newAssignmentService();
       final mine = await svc.myGroups(code, yearKeyOf(app.course.level), uid);
       List<String> opts = const [];
       try {
