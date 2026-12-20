@@ -21,7 +21,7 @@ import 'theme.dart';
 /// The build this binary is. It is written here, not read from the store, so
 /// it has to be bumped with `pubspec.yaml` on every release: build 66 shipped
 /// saying 65, and every launch offered an update to a build it already was.
-const int kBuildNumber = 78;
+const int kBuildNumber = 79;
 const String kVersionName = '1.6.9';
 
 class UpdateInfo {
