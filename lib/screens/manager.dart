@@ -15,6 +15,23 @@ import 'structure_admin.dart';
 import 'research_mgmt.dart' show softCard;
 
 /// One student card waiting for the manager's attestation.
+
+/// A failed write, described for what it was. The database refusing a row and
+/// a phone with no signal are not the same thing, and the screen must not send
+/// him to check his connection when the server said no.
+String saveFailure(Object e) {
+  final s = e.toString().toLowerCase();
+  final refused = s.contains('refused') ||
+      s.contains('permission') ||
+      s.contains('42501') ||
+      s.contains('pgrst') ||
+      s.contains('rpc') ||
+      s.contains('policy');
+  return refused
+      ? 'رفض الخادم تنفيذ العملية. هذه صلاحية في قاعدة البيانات، وليست مشكلة في اتصالك.'
+      : 'لم يتم الحفظ. تحقق من الاتصال ثم أعد المحاولة.';
+}
+
 class CardQueueItem {
   final String uid, name, regNo, specialty, year, group, photo;
   const CardQueueItem({
@@ -509,10 +526,10 @@ class _ManagerScreenState extends State<ManagerScreen> {
         _busy = false;
       });
       _say(approve ? 'تم تأكيد بطاقة ${v.name}' : 'تم رفض بطاقة ${v.name}');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _say('لم يتم الحفظ. تحقق من الاتصال ثم أعد المحاولة.');
+      _say(saveFailure(e));
     }
   }
 
@@ -530,10 +547,10 @@ class _ManagerScreenState extends State<ManagerScreen> {
         _busy = false;
       });
       _say(approve ? 'تم قبول ${t.name}' : 'تم رفض طلب ${t.name}');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _say('لم يتم الحفظ. تحقق من الاتصال ثم أعد المحاولة.');
+      _say(saveFailure(e));
     }
   }
 
