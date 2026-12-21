@@ -808,9 +808,12 @@ class SupabaseStore implements DataStore {
   Future<List<Joiner>> listJoiners(String code) async {
     final mid = await _moduleIdOf(code);
     if (mid.isEmpty) return const [];
+    // Compared by the same key the roster uses, so «2023/356» and «2023 356»
+    // are one student: an approved request whose number is already on the list
+    // is not offered again as a second row.
     final roster = {
       for (final r in await sb.from('students').select('reg_no').eq('module_id', mid))
-        (r['reg_no'] ?? '').toString()
+        Student.regKeyOf((r['reg_no'] ?? '').toString())
     };
     final rows = await sb
         .from('join_requests')
@@ -819,7 +822,7 @@ class SupabaseStore implements DataStore {
         .eq('status', 'approved');
     final out = <Joiner>[
       for (final r in rows)
-        if (!roster.contains((r['reg_no'] ?? '').toString()))
+        if (!roster.contains(Student.regKeyOf((r['reg_no'] ?? '').toString())))
           Joiner(
             reg: (r['reg_no'] ?? '').toString(),
             name: (r['full_name'] ?? '').toString(),
@@ -834,6 +837,21 @@ class SupabaseStore implements DataStore {
   Future<void> approveRequest(String code, JoinRequest r) async {
     final mid = await _moduleIdOf(code);
     if (mid.isEmpty) return;
+    // One call decides the request and lands the student on the roster row that
+    // already carries his registration number, so a teacher who imported his
+    // list first does not end up with the same student twice.
+    try {
+      await sb.rpc('rafiq_approve_join', params: {
+        'p_module': mid,
+        'p_profile': r.uid,
+        'p_group': r.group,
+      });
+      return;
+    } on PostgrestException catch (e) {
+      // The function is not deployed yet: the plain approval still stands, and
+      // the roster's own duplicate rule keeps the list honest.
+      if (e.code != 'PGRST202' && !e.message.contains('rafiq_approve_join')) rethrow;
+    }
     await sb.from('join_requests').update({
       'status': 'approved',
       'decided_at': DateTime.now().toUtc().toIso8601String(),
