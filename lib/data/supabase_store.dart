@@ -352,6 +352,29 @@ class SupabaseStore implements DataStore {
     }
   }
 
+  @override
+  Future<List<String>> moduleGroups() async {
+    await _ensureLoaded();
+    if (_active.isEmpty) return const [];
+    try {
+      final rows = await sb
+          .from('module_groups')
+          .select('group_name')
+          .eq('module_id', _active)
+          .order('group_name');
+      final out = <String>[];
+      for (final r in rows) {
+        final g = (r['group_name'] ?? '').toString().trim();
+        if (g.isNotEmpty && !out.contains(g)) out.add(g);
+      }
+      return out;
+    } catch (_) {
+      // Unreadable list is not an error here: the roster's own group column is
+      // still offered, and typing still works.
+      return const [];
+    }
+  }
+
   /// The sentence the SQL trigger raises, and the sentence the sheet shows.
   static const moduleTakenMarker = 'HIS_MODULE_ALREADY_TAKEN';
 

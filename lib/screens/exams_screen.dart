@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
 import '../failure_text.dart';
 import '../exams.dart';
+import '../models.dart';
 import '../minutes.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -34,13 +37,34 @@ class _ExamsScreenState extends State<ExamsScreen> {
     }
   }
 
+  /// The groups his module actually carries, from both places they can live:
+  /// the groups he chose on «أفواج» (module_groups) and the group written on
+  /// each student's row. The roster's own column alone was not enough: a
+  /// module whose groups were chosen before its roster was filled offered
+  /// nothing but «كل الأفواج».
   List<String> get _groups {
-    try {
-      return Minutes.groupsOf(context.read<AppState>().snap);
-    } catch (_) {
-      return const [];
+    final keys = <String, String>{};
+    void add(String v) {
+      final t = v.trim();
+      final k = Student.groupKey(t);
+      if (t.isEmpty || k.isEmpty) return;
+      keys.putIfAbsent(k, () => t);
     }
+
+    try {
+      for (final g in Minutes.groupsOf(context.read<AppState>().snap)) {
+        if (g != 'بلا فوج') add(g);
+      }
+    } catch (_) {}
+    for (final g in _chosenGroups) {
+      add(g);
+    }
+    final list = keys.values.toList()..sort();
+    return list;
   }
+
+  /// Groups read from the module itself, loaded with the exams.
+  List<String> _chosenGroups = const [];
 
   @override
   void initState() {
@@ -48,11 +72,19 @@ class _ExamsScreenState extends State<ExamsScreen> {
     _load();
   }
 
+  Future<void> _loadGroups() async {
+    try {
+      final g = await context.read<AppState>().moduleGroups();
+      if (mounted) setState(() => _chosenGroups = g);
+    } catch (_) {}
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
+    unawaited(_loadGroups());
     try {
       final list = widget.readOnly ? await _api.all() : await _api.list(_code);
       list.sort((a, b) => a.at.compareTo(b.at));
@@ -255,11 +287,20 @@ class _ExamSheetState extends State<_ExamSheet> {
   late String _group = widget.exam?.group ?? '';
   late final _room = TextEditingController(text: widget.exam?.room ?? '');
   late final _note = TextEditingController(text: widget.exam?.note ?? '');
+  /// The group typed by hand. A module one day old has no groups yet, and an
+  /// exam still has to be able to name the group it is for.
+  late final _groupTyped = TextEditingController(text: widget.exam?.group ?? '');
+  late bool _typing = widget.exam != null &&
+      widget.exam!.group.isNotEmpty &&
+      !widget.groups.contains(widget.exam!.group);
+
+  String get _groupValue => _typing ? _groupTyped.text.trim() : _group;
 
   @override
   void dispose() {
     _room.dispose();
     _note.dispose();
+    _groupTyped.dispose();
     super.dispose();
   }
 
@@ -318,15 +359,52 @@ class _ExamSheetState extends State<_ExamSheet> {
               onChanged: (v) => setState(() => _minutes = v ?? 90),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _group,
-              decoration: const InputDecoration(labelText: 'الفوج'),
-              items: [
-                const DropdownMenuItem(value: '', child: Text('كل الأفواج')),
-                for (final g in widget.groups) DropdownMenuItem(value: g, child: Text(g)),
-              ],
-              onChanged: (v) => setState(() => _group = v ?? ''),
-            ),
+            // The group this exam is for. The list is the groups his roster
+            // actually carries; when the module has none yet the field is
+            // typed instead, and says in one line where groups come from.
+            if (widget.groups.isEmpty)
+              TextField(
+                controller: _groupTyped,
+                decoration: const InputDecoration(
+                  labelText: 'الفوج',
+                  hintText: 'مثال: 1',
+                  helperText: 'لا أفواج في هذا المقياس بعد. الفوج يُكتب مع كل طالب في «الطلبة»، '
+                      'أو هنا الآن إن أردت تحديد الفوج لهذا الامتحان.',
+                  helperMaxLines: 3,
+                ),
+              )
+            else if (_typing)
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _groupTyped,
+                    decoration: const InputDecoration(labelText: 'الفوج', hintText: 'مثال: 1'),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'اختر من الأفواج',
+                  icon: const Icon(Icons.list),
+                  onPressed: () => setState(() => _typing = false),
+                ),
+              ])
+            else
+              DropdownButtonFormField<String>(
+                initialValue: widget.groups.contains(_group) ? _group : '',
+                decoration: const InputDecoration(labelText: 'الفوج'),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('كل الأفواج')),
+                  for (final g in widget.groups) DropdownMenuItem(value: g, child: Text(g)),
+                  const DropdownMenuItem(value: '__type__', child: Text('إدخال يدوي…')),
+                ],
+                onChanged: (v) => setState(() {
+                  if (v == '__type__') {
+                    _typing = true;
+                    _groupTyped.text = '';
+                  } else {
+                    _group = v ?? '';
+                  }
+                }),
+              ),
             const SizedBox(height: 12),
             TextField(
               controller: _room,
@@ -345,7 +423,7 @@ class _ExamSheetState extends State<_ExamSheet> {
                 context,
                 Exam(
                   id: widget.exam?.id ?? '',
-                  group: _group,
+                  group: _groupValue,
                   date: _date,
                   start: _start,
                   minutes: _minutes,

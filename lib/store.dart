@@ -163,6 +163,11 @@ abstract class DataStore {
   /// list cannot be read, and the sheet then falls back to typing the name.
   Future<List<ModuleName>> moduleNames({String specialty = '', String level = ''}) async => const [];
 
+  /// The groups this module carries, from the same place the «أفواج» screen
+  /// writes them. The exam form reads this together with the roster's own
+  /// group column, so a group he chose shows up wherever it was entered.
+  Future<List<String>> moduleGroups() async => const [];
+
   /// Deletes a module: its course document, its catalog entry and its portal
   /// with everything published under it. Refused when the module still has
   /// students, because their records live under it.
@@ -180,14 +185,17 @@ class MemoryStore implements DataStore {
   Snapshot get _s => _mods[_active] ?? const Snapshot();
   set _s(Snapshot v) => _mods[_active] = v;
 
-  MemoryStore([Snapshot? initial]) {
+  /// Groups chosen on «أفواج» for this module, independent of the roster.
+  List<String> chosenGroups;
+
+  MemoryStore([Snapshot? initial, this.chosenGroups = const []]) {
     _mods['main'] = initial ?? const Snapshot();
   }
 
   /// A store with no module at all: what a new teacher's account holds before
   /// he adds his first module. The app shows the empty «مقاييسي» and the add
   /// button, and nothing is created behind his back.
-  MemoryStore.empty() {
+  MemoryStore.empty() : chosenGroups = const [] {
     _active = '';
   }
 
@@ -245,6 +253,20 @@ class MemoryStore implements DataStore {
           ModuleName(e.value.course.name,
               taken: e.value.course.name.isNotEmpty && e.key != _active)
       ];
+
+  @override
+  Future<List<String>> moduleGroups() async {
+    final keys = <String, String>{};
+    for (final g in chosenGroups) {
+      final t = g.trim();
+      if (t.isNotEmpty) keys.putIfAbsent(Student.groupKey(t), () => t);
+    }
+    for (final s in _s.students) {
+      final t = s.group.trim();
+      if (t.isNotEmpty) keys.putIfAbsent(Student.groupKey(t), () => t);
+    }
+    return keys.values.toList()..sort();
+  }
 
   void _emit(Snapshot s) {
     _s = s;
@@ -534,6 +556,11 @@ class FirestoreStore implements DataStore {
   /// back to typing a name, which is what it always did there.
   @override
   Future<List<ModuleName>> moduleNames({String specialty = '', String level = ''}) async => const [];
+
+  /// The Firestore build has no module_groups table: the roster's own group
+  /// column is the only source there, and the exam form reads it directly.
+  @override
+  Future<List<String>> moduleGroups() async => const [];
 
   @override
   Future<void> deleteModule(String id) async {

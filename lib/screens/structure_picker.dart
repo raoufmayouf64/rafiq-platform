@@ -273,24 +273,10 @@ class StructureSelectors extends StatelessWidget {
           },
         ),
       ],
-      if (spec != null && s.groupsOf(spec.id).isNotEmpty)
-        _selector(
-          label: 'الفوج',
-          hint: 'اختر الفوج',
-          chosen: value.group,
-          enabled: true,
-          onTap: () async {
-            final g = await _choose(context, 'الفوج', [for (final x in s.groupsOf(spec.id)) _Choice(x, x, '')],
-                current: value.group);
-            if (g == null) return;
-            onChanged(StructurePath(
-                facultyId: value.facultyId,
-                departmentId: value.departmentId,
-                year: value.year,
-                specialtyId: value.specialtyId,
-                group: g));
-          },
-        ),
+      // No group field here on purpose: a group belongs to the roster, not to
+      // the module's place in the university tree. An empty picker in the
+      // settings read as "my groups are missing", and the groups he teaches are
+      // chosen on «أفواج» and carried by each student's own row.
       if (spec != null) ...[
         const SizedBox(height: 4),
         Container(

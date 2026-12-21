@@ -147,6 +147,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The groups this module carries, from the same place «أفواج» writes them.
+  Future<List<String>> moduleGroups() => store.moduleGroups();
+
   /// The module names the platform already carries, for the add sheet's list.
   Future<List<ModuleName>> moduleNames({String specialty = '', String level = ''}) =>
       store.moduleNames(specialty: specialty, level: level);
