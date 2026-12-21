@@ -56,4 +56,13 @@ void main() {
     });
     expect(await OfflineCache.load(), isNull);
   });
+
+  // The copy on the phone belongs to the account that wrote it: a different
+  // account starting a session must not inherit another teacher's module.
+  test('a snapshot is dropped only when a different account takes over', () {
+    expect(OfflineCache.belongsToAnother('a', 'b'), isTrue);
+    expect(OfflineCache.belongsToAnother('a', 'a'), isFalse);
+    expect(OfflineCache.belongsToAnother(null, 'a'), isFalse);
+    expect(OfflineCache.belongsToAnother('a', null), isFalse);
+  });
 }

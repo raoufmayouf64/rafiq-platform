@@ -16,6 +16,7 @@ import 'screens/login.dart';
 import 'screens/manager.dart';
 import 'screens/verify_card.dart';
 import 'screens/onboarding.dart';
+import 'offline_cache.dart';
 import 'push.dart';
 import 'screens/portal.dart';
 import 'screens/shell.dart';
@@ -83,6 +84,9 @@ class _AuthGateState extends State<AuthGate> {
   StreamSubscription<SignedIn?>? _sub;
   SignedIn? _user;
   bool _ready = false;
+  /// Who was signed in before this session, so the module copy on the phone is
+  /// dropped the moment a different account takes over.
+  String? _lastUid;
 
   @override
   void initState() {
@@ -100,6 +104,13 @@ class _AuthGateState extends State<AuthGate> {
   /// screen is still mounted at that moment, so a refusal is a line he reads
   /// there instead of a screen that flashes and comes back empty.
   Future<void> _onSession(SignedIn? u) async {
+    // The last module read is kept on the phone for a teacher with no signal.
+    // It is not keyed by account, so a different account must not inherit it:
+    // one teacher's students and marks must never flash on another's screen.
+    if (OfflineCache.belongsToAnother(_lastUid, u?.uid)) {
+      await OfflineCache.clear();
+    }
+    if (u != null) _lastUid = u.uid;
     if (u == null) {
       if (mounted) setState(() { _user = null; _ready = true; });
       return;

@@ -96,6 +96,12 @@ class OfflineCache {
     }
   }
 
+  /// Whether the copy on the phone was written by a different account. A
+  /// snapshot belongs to whoever was signed in when it was saved, and it must
+  /// never surface for someone else.
+  static bool belongsToAnother(String? previousUid, String? nextUid) =>
+      previousUid != null && nextUid != null && previousUid != nextUid;
+
   static Future<void> clear() async {
     final f = await _path();
     try {
