@@ -144,7 +144,7 @@ void main() {
     await t.enterText(fields.at(3), 'longenough1');
     await t.tap(find.text('إنشاء الحساب'));
     await t.pump();
-    expect(find.textContaining('بريده الجامعي'), findsOneWidget);
+    expect(find.textContaining('univ-msila.dz'), findsOneWidget);
     await t.pump(const Duration(milliseconds: 400));
     await shot(t, '01b_signup_teacher');
     // Student sign-up needs a bac number.
