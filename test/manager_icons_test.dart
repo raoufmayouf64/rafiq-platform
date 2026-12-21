@@ -88,7 +88,8 @@ void main() {
     }
     expect(find.text('أستاذ كل مقياس'), findsNothing);
     expect(find.text('مدير'), findsOneWidget);
-    // The two queues are two words, nothing under them.
+    // The drawer is labels only: no hint lines under any entry.
+    expect(find.text('الكلية، القسم، الشعبة، الفوج'), findsNothing);
     expect(find.text('الموافقة تفتح مساحة التدريس'), findsNothing);
     expect(find.text('تأكيد البطاقة يفتح التطبيق للطالب'), findsNothing);
   });

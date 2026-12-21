@@ -137,7 +137,6 @@ class ManagerDrawer extends StatelessWidget {
                     DrawerTile(
                       icon: Icons.account_balance_outlined,
                       label: 'هيكل الجامعة',
-                      hint: 'الكلية، القسم، الشعبة، الفوج',
                       divider: true,
                       onTap: () => go(onStructure!),
                     ),
