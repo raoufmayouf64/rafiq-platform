@@ -77,10 +77,11 @@ void main() {
     await shot(t, 'mg2_manager_drawer');
     for (final label in [
       'هيكل الجامعة',
-      'الأساتذة في الانتظار',
-      'بطاقات الطلبة',
+      'الأساتذة',
+      'الطلبة',
       'عندي مشكل',
       'تحديث',
+      'الإعدادات',
       'تسجيل الخروج',
     ]) {
       expect(find.text(label), findsWidgets, reason: 'drawer is missing $label');

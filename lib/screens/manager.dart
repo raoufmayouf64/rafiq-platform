@@ -13,6 +13,7 @@ import '../design_system.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../failure_text.dart';
+import 'more.dart';
 import 'reports_screen.dart';
 import 'structure_admin.dart';
 import 'research_mgmt.dart' show softCard;
@@ -55,6 +56,7 @@ class ManagerDrawer extends StatelessWidget {
   final VoidCallback? onTeachers;
   final VoidCallback? onReports;
   final VoidCallback? onRefresh;
+  final VoidCallback? onSettings;
   final Future<void> Function()? onSignOut;
   final bool signingOut;
   final int unreadReports;
@@ -65,6 +67,7 @@ class ManagerDrawer extends StatelessWidget {
     this.onTeachers,
     this.onReports,
     this.onRefresh,
+    this.onSettings,
     this.onSignOut,
     this.signingOut = false,
     this.unreadReports = 0,
@@ -141,7 +144,7 @@ class ManagerDrawer extends StatelessWidget {
                   if (onTeachers != null)
                     DrawerTile(
                       icon: Icons.groups_outlined,
-                      label: 'الأساتذة في الانتظار',
+                      label: 'الأساتذة',
                       hint: 'الموافقة تفتح مساحة التدريس',
                       divider: true,
                       onTap: () => go(onTeachers!),
@@ -149,7 +152,7 @@ class ManagerDrawer extends StatelessWidget {
                   if (onCards != null)
                     DrawerTile(
                       icon: Icons.badge_outlined,
-                      label: 'بطاقات الطلبة',
+                      label: 'الطلبة',
                       hint: 'تأكيد البطاقة يفتح التطبيق للطالب',
                       divider: true,
                       onTap: () => go(onCards!),
@@ -168,6 +171,13 @@ class ManagerDrawer extends StatelessWidget {
                       label: 'تحديث',
                       divider: true,
                       onTap: () => go(onRefresh!),
+                    ),
+                  if (onSettings != null)
+                    DrawerTile(
+                      icon: Icons.settings_outlined,
+                      label: 'الإعدادات',
+                      divider: true,
+                      onTap: () => go(onSettings!),
                     ),
                   if (onSignOut != null)
                     DrawerTile(
@@ -266,6 +276,7 @@ class _ManagerQueueScreenState extends State<ManagerQueueScreen> {
         onTeachers: () => _show(_teachersKey),
         onReports: onOpenReports,
         onRefresh: onRefresh,
+        onSettings: () => pushApp(context, SettingsScreen(onSignOut: onSignOut)),
         onSignOut: onSignOut,
         signingOut: signingOut,
         unreadReports: unreadReports,
