@@ -126,6 +126,14 @@ class SupabaseAuthService implements AuthService {
   }
 
   @override
+  Future<Account?> currentAccount() async {
+    final u = sb.auth.currentUser;
+    if (u == null) return null;
+    final r = await sb.from('profiles').select().eq('id', u.id).maybeSingle();
+    return r == null ? null : _account(r);
+  }
+
+  @override
   Stream<SignedIn?> sessionStream() => sb.auth.onAuthStateChange.map((e) {
         final u = e.session?.user;
         if (u == null) return null;

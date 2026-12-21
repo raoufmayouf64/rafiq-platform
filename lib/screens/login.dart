@@ -64,9 +64,7 @@ class _AuthScreenState extends State<AuthScreen> {
   String? _validate() {
     if (signup && (first.text.trim().isEmpty || last.text.trim().isEmpty)) return 'أدخل الاسم واللقب.';
     if (!isValidEmail(email.text)) return 'أدخل بريداً إلكترونياً صحيحاً.';
-    if (signup && teacher && !isAcademicDzEmail(email.text)) {
-      return 'الأستاذ يسجّل ببريده الجامعي (مثل name@univ-xxx.dz).';
-    }
+    if (signup && teacher && !isUniversityEmail(email.text)) return teacherEmailText;
     if (signup && !teacher && !isValidBac(bac.text)) return 'أدخل رقم تسجيل البكالوريا (4 إلى 24 حرفاً أو رقماً).';
     if (signup && !teacher && specialtyId.isNotEmpty && group.isEmpty && structure.groupsOf(specialtyId).isNotEmpty) {
       return 'اختر فوجك من القائمة.';
@@ -113,6 +111,20 @@ class _AuthScreenState extends State<AuthScreen> {
         );
       } else {
         await widget.service.signIn(email.text, pass.text);
+        // The role picked on this screen is a choice, not the account's role:
+        // a student who switches to «أستاذ» must not walk into the teacher side.
+        final acc = await widget.service.currentAccount();
+        final wrongRole = acc == null ? '' : roleMismatchText(teacher: teacher, role: acc.role);
+        if (wrongRole.isNotEmpty) {
+          await widget.service.signOut();
+          if (mounted) setState(() => error = wrongRole);
+          return;
+        }
+        if (teacher && acc != null && !isUniversityEmail(email.text)) {
+          await widget.service.signOut();
+          if (mounted) setState(() => error = teacherEmailText);
+          return;
+        }
       }
     } catch (e) {
       if (mounted) setState(() => error = authError(e));

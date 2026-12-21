@@ -25,6 +25,24 @@ bool isAcademicDzEmail(String input) {
   return _academicMarkers.any(e.split('@').last.contains);
 }
 
+/// The university's own mail domain, subdomains included. Only real accounts
+/// use it (univ-msila.dz); nothing else does, so nothing else counts.
+bool isUniversityEmail(String input) => RegExp(
+      r'^[^@\s]+@([a-z0-9-]+\.)*univ-msila\.dz$',
+      caseSensitive: false,
+    ).hasMatch(input.trim());
+
+/// What a teacher sees when the address is not a university one.
+const teacherEmailText = 'حساب الأستاذ يتطلب بريداً جامعياً على نطاق univ-msila.dz.';
+
+/// The line shown when the account's real role is not the role picked on the
+/// login screen. Empty when they agree.
+String roleMismatchText({required bool teacher, required String role}) {
+  if (role == (teacher ? 'teacher' : 'student')) return '';
+  final actual = role == 'teacher' ? 'أستاذ' : role == 'student' ? 'طالب' : 'حساب إدارة';
+  return 'هذا حساب $actual — بدّل الدور إلى $actual، ومن بعد سجّل الدخول.';
+}
+
 bool isValidBac(String input) => RegExp(r'^[A-Za-z0-9/_\-]{4,24}$').hasMatch(input.trim());
 
 /// A refusal that is not a Firebase code: the screen shows its text as it is.
@@ -37,6 +55,8 @@ class SignUpRefused implements Exception {
 
 String authError(Object e) {
   if (e is SignUpRefused) return e.message;
+  // The database trigger refuses a teacher profile on a non-university address.
+  if (e.toString().contains('HIS_TEACHER_NEEDS_UNIVERSITY_EMAIL')) return teacherEmailText;
   if (e is FirebaseAuthException) {
     switch (e.code) {
       case 'email-already-in-use':
@@ -160,6 +180,8 @@ abstract class AuthService {
   Future<List<CatalogEntry>> loadCatalog();
   Future<CatalogLists> loadLists();
   Stream<Account?> accountStream(String uid);
+  /// The account of whoever is signed in now, or null if nobody is.
+  Future<Account?> currentAccount();
   Stream<SignedIn?> sessionStream();
   Future<void> reloadUser();
   Stream<void> get verifiedEvents;
@@ -230,6 +252,13 @@ class FirebaseAuthService implements AuthService {
   @override
   Stream<Account?> accountStream(String uid) =>
       db.collection('accounts').doc(uid).snapshots().map(Account.fromDoc);
+
+  @override
+  Future<Account?> currentAccount() async {
+    final u = auth.currentUser;
+    if (u == null) return null;
+    return Account.fromDoc(await db.collection('accounts').doc(u.uid).get());
+  }
 
   /// The duplicate registry: one document per registration number and one per
   /// full name, keyed by a hash so the collection itself leaks nothing. A hash
