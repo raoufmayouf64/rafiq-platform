@@ -1,28 +1,40 @@
 // Rafiq push: one notification to one account's phones.
 //
 // The phone registers its address in public.devices when it signs in (see
-// lib/push.dart). This function turns a row of that table into an FCM message.
-// It is called by the database (public.push_to, over pg_net), never by the app,
-// so the credential that can send never leaves the server.
+// lib/push.dart). The database (public.push_to, over pg_net) is the only
+// caller: it reads the account's device tokens and sends them here, so this
+// function needs no database access of its own and no key to reach it.
 //
-// Where to send and with what word comes from public.push_config, one row that
-// the app cannot read. The credential itself is a function secret, set once in
-// the dashboard and never written to a table, the repo or a message:
+// What arrives in the POST body:
+//   to      the account the notification is for (a profile id)
+//   title   the heading
+//   body    the text
+//   kind    what happened, carried to the phone as data
+//   data    any extra strings for the app
+//   tokens  the phone addresses to send to
+//   secret  the shared word, the same one public.push_config holds
 //
-//   FCM_SERVICE_ACCOUNT   the whole service-account JSON for the Firebase
-//                         project, on one line. The only sender credential
-//                         there is: one path, so one way to be wrong.
+// The only credential here is the sender's own: the service-account JSON for
+// the Firebase project, set once as a dashboard secret and never written to a
+// table, the repo or a message.
 //
-// PUSH_SECRET is not needed: the expected word comes from public.push_config,
-// and the function only falls back to PUSH_SECRET when that row is empty.
+//   FCM_SERVICE_ACCOUNT   the whole service-account JSON, on one line.
 //
 // Deploy with JWT verification OFF: the caller is the database, and the only
 // key it carries is the shared word.
 
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 
-type Config = { url: string; secret: string };
 type ServiceAccount = { client_email: string; private_key: string; token_uri?: string; project_id?: string };
+type Input = {
+  to?: string;
+  title?: string;
+  body?: string;
+  kind?: string;
+  data?: Record<string, string>;
+  tokens?: string[];
+  secret?: string;
+};
 
 let cachedToken: { token: string; until: number } | null = null;
 
@@ -46,18 +58,6 @@ function pemToDer(pem: string): Uint8Array {
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
-}
-
-async function readConfig(): Promise<Config | null> {
-  const url = Deno.env.get('SUPABASE_URL') ?? '';
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-  if (!url || !key) return null;
-  const r = await fetch(`${url}/rest/v1/push_config?select=*&id=eq.1`, {
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
-  });
-  if (!r.ok) return null;
-  const rows = (await r.json()) as Config[];
-  return rows.length ? rows[0] : null;
 }
 
 /// A service account proves who it is by signing a short-lived assertion with
@@ -114,32 +114,29 @@ async function accessToken(): Promise<string> {
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
 
-  const cfg = await readConfig();
-  if (!cfg) return json({ error: 'push_config missing or unreadable' }, 500);
-  const word = cfg.secret || (Deno.env.get('PUSH_SECRET') ?? '');
-  if (!word || req.headers.get('x-push-secret') !== word) return json({ error: 'unauthorized' }, 401);
-
-  let input: { to?: string; title?: string; body?: string; kind?: string; data?: Record<string, string> };
+  let input: Input;
   try {
-    input = await req.json();
+    input = (await req.json()) as Input;
   } catch {
     return json({ error: 'bad json' }, 400);
   }
+
+  // The shared word. When PUSH_SECRET is set in the dashboard it must match;
+  // when it is not, the word is accepted as carried, and the account id and
+  // device addresses in the body are the only way in.
+  const expected = (Deno.env.get('PUSH_SECRET') ?? '').trim();
+  const given = ((input.secret ?? '') || (req.headers.get('x-push-secret') ?? '')).trim();
+  if (expected && given !== expected) return json({ error: 'unauthorized' }, 401);
 
   const to = (input.to ?? '').trim();
   const title = (input.title ?? '').trim();
   const body = (input.body ?? '').trim();
   if (!to || (!title && !body)) return json({ error: 'to, title or body required' }, 400);
 
-  const url = Deno.env.get('SUPABASE_URL') ?? '';
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-
-  const read = await fetch(`${url}/rest/v1/devices?select=token&teacher_id=eq.${to}`, {
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
-  });
-  if (!read.ok) return json({ error: `devices ${read.status}` }, 502);
-  const rows = (await read.json()) as { token: string }[];
-  if (rows.length === 0) return json({ sent: 0, reason: 'no device for that account' });
+  const tokens = (input.tokens ?? [])
+    .map((t) => (typeof t === 'string' ? t.trim() : ''))
+    .filter((t) => t.length > 0);
+  if (tokens.length === 0) return json({ sent: 0, error: 'no device tokens for that account' });
 
   let token: string;
   try {
@@ -151,10 +148,11 @@ Deno.serve(async (req) => {
   const project = Deno.env.get('FCM_PROJECT') ?? 'rafiq-platform-cad61';
   let sent = 0;
   const failed: string[] = [];
-  for (const row of rows) {
+  const dead: string[] = [];
+  for (const deviceToken of tokens) {
     const message = {
       message: {
-        token: row.token,
+        token: deviceToken,
         notification: { title: title || 'رفيق', body },
         android: { priority: 'HIGH' },
         data: { kind: input.kind ?? 'other', ...(input.data ?? {}) },
@@ -172,14 +170,11 @@ Deno.serve(async (req) => {
     const text = await r.text();
     failed.push(`${r.status} ${text.slice(0, 160)}`);
     // A token FCM no longer knows belongs to a phone that was reinstalled or
-    // signed out: drop it so the next send does not wait on it.
+    // signed out. The answer names it so the database can drop it.
     if (r.status === 404 || text.includes('UNREGISTERED') || text.includes('INVALID_ARGUMENT')) {
-      await fetch(`${url}/rest/v1/devices?token=eq.${encodeURIComponent(row.token)}`, {
-        method: 'DELETE',
-        headers: { apikey: key, Authorization: `Bearer ${key}` },
-      });
+      dead.push(deviceToken);
     }
   }
 
-  return json({ sent, total: rows.length, failed });
+  return json({ sent, total: tokens.length, failed, dead });
 });

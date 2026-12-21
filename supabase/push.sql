@@ -30,6 +30,11 @@ alter table public.push_config enable row level security;
 
 -- The one way to send. Fire and forget: pg_net queues the call, so a slow
 -- sender never holds up the save that caused it.
+--
+-- The database does the reading and the function does the sending: the phone
+-- addresses come from public.devices here, and the shared word travels in the
+-- body as well as the header, so the function needs no database access and no
+-- key to reach one.
 create or replace function public.push_to(
   p_uid uuid,
   p_title text,
@@ -38,11 +43,19 @@ create or replace function public.push_to(
   p_data jsonb default '{}'::jsonb
 ) returns void
 language plpgsql security definer set search_path = public as $$
-declare cfg public.push_config;
+declare
+  cfg   public.push_config;
+  toks  text[];
 begin
   if p_uid is null then return; end if;
   select * into cfg from public.push_config where id = 1;
   if cfg.url = '' or cfg.secret = '' then return; end if;
+
+  select coalesce(array_agg(d.token), '{}'::text[]) into toks
+    from public.devices d
+   where d.teacher_id = p_uid
+     and coalesce(d.token, '') <> '';
+
   perform net.http_post(
     url := cfg.url,
     headers := jsonb_build_object(
@@ -54,7 +67,9 @@ begin
       'title', p_title,
       'body', p_body,
       'kind', p_kind,
-      'data', coalesce(p_data, '{}'::jsonb)
+      'data', coalesce(p_data, '{}'::jsonb),
+      'tokens', to_jsonb(coalesce(toks, '{}'::text[])),
+      'secret', cfg.secret
     ),
     timeout_milliseconds := 5000
   );
@@ -178,6 +193,9 @@ create trigger teacher_approved_push after update on public.profiles
 -- so a wrong word or a wrong credential is visible without opening a log:
 --   select public.push_selftest();
 --   select status_code, content from net._http_response order by id desc limit 1;
+-- The answer is one of: {"sent":1,...} a notification went out;
+-- {"sent":0,"error":"no device tokens for that account"} nobody is signed in on
+-- a phone yet; {"error":"..."} the sender names its own problem.
 create or replace function public.push_selftest()
 returns text
 language plpgsql security definer set search_path = public as $$

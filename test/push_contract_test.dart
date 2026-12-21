@@ -46,6 +46,9 @@ void main() {
 
   test('there is exactly one sender credential, and it is the service account', () {
     expect(ts, contains('FCM_SERVICE_ACCOUNT'));
+    // The function reaches no database at all: the tokens arrive in the body.
+    expect(ts.contains('SUPABASE_SERVICE_ROLE_KEY'), isFalse,
+        reason: 'the function must not need a service key: push_to sends the tokens');
     expect(RegExp(r'GOOGLE_(CLIENT_ID|CLIENT_SECRET|REFRESH_TOKEN)').hasMatch(ts), isFalse,
         reason: 'the refresh-token path was removed on purpose: one credential, one way to fail');
   });
@@ -65,8 +68,7 @@ void main() {
   });
 
   test('the function answers with words, not bare codes', () {
-    expect(ts, contains('push_config missing or unreadable'));
-    expect(ts, contains('no device for that account'));
+    expect(ts, contains('no device tokens for that account'));
     expect(ts, contains('FCM_SERVICE_ACCOUNT is not set'));
   });
 }
