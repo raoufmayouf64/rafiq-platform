@@ -11,8 +11,6 @@ import '../store.dart';
 import '../reports.dart';
 import '../theme.dart';
 import '../failure_text.dart';
-import 'change_log_screen.dart';
-import 'exams_screen.dart';
 import 'module_owners_screen.dart';
 import 'reports_screen.dart';
 import 'structure_admin.dart';
@@ -96,20 +94,6 @@ class ManagerQueueScreen extends StatelessWidget {
             icon: const Icon(Icons.manage_accounts_outlined),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const ModuleOwnersScreen()),
-            ),
-          ),
-          IconButton(
-            tooltip: 'سجل التغييرات',
-            icon: const Icon(Icons.history),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const ChangeLogScreen(readOnly: true)),
-            ),
-          ),
-          IconButton(
-            tooltip: 'الامتحانات',
-            icon: const Icon(Icons.event_note_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const ExamsScreen(readOnly: true)),
             ),
           ),
           if (onTeach != null)
