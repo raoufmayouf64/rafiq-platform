@@ -10,11 +10,11 @@
 // the dashboard and never written to a table, the repo or a message:
 //
 //   FCM_SERVICE_ACCOUNT   the whole service-account JSON for the Firebase
-//                         project, on one line. This is the route to use.
-//   PUSH_SECRET           the same word public.push_config holds.
+//                         project, on one line. The only sender credential
+//                         there is: one path, so one way to be wrong.
 //
-// GOOGLE_REFRESH_TOKEN (with GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET) is the
-// older alternative and is only used when no service account is set.
+// PUSH_SECRET is not needed: the expected word comes from public.push_config,
+// and the function only falls back to PUSH_SECRET when that row is empty.
 //
 // Deploy with JWT verification OFF: the caller is the database, and the only
 // key it carries is the shared word.
@@ -93,27 +93,22 @@ async function fromServiceAccount(sa: ServiceAccount): Promise<string> {
   return cachedToken.token;
 }
 
-async function fromRefreshToken(): Promise<string> {
-  const now = Date.now();
-  const form = new URLSearchParams({
-    grant_type: 'refresh_token',
-    client_id: Deno.env.get('GOOGLE_CLIENT_ID') ?? '',
-    client_secret: Deno.env.get('GOOGLE_CLIENT_SECRET') ?? '',
-    refresh_token: Deno.env.get('GOOGLE_REFRESH_TOKEN') ?? '',
-  });
-  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', body: form });
-  const j = await r.json();
-  if (!r.ok) throw new Error(`refresh token ${r.status} ${JSON.stringify(j)}`);
-  cachedToken = { token: j.access_token, until: now + (Number(j.expires_in) || 3600) * 1000 };
-  return cachedToken.token;
-}
-
 async function accessToken(): Promise<string> {
   if (cachedToken && cachedToken.until > Date.now() + 60_000) return cachedToken.token;
-  const raw = Deno.env.get('FCM_SERVICE_ACCOUNT') ?? '';
-  if (raw.trim()) return await fromServiceAccount(JSON.parse(raw) as ServiceAccount);
-  if (Deno.env.get('GOOGLE_REFRESH_TOKEN')) return await fromRefreshToken();
-  throw new Error('no sender credential: set FCM_SERVICE_ACCOUNT');
+  const raw = (Deno.env.get('FCM_SERVICE_ACCOUNT') ?? '').trim();
+  if (!raw) {
+    throw new Error('FCM_SERVICE_ACCOUNT is not set: add the whole service-account JSON as one function secret');
+  }
+  let sa: ServiceAccount;
+  try {
+    sa = JSON.parse(raw) as ServiceAccount;
+  } catch {
+    throw new Error('FCM_SERVICE_ACCOUNT is not valid JSON: paste the service-account file exactly as downloaded, on one line');
+  }
+  if (!sa.client_email || !sa.private_key) {
+    throw new Error('FCM_SERVICE_ACCOUNT has no client_email or no private_key: it is not a service-account key');
+  }
+  return await fromServiceAccount(sa);
 }
 
 Deno.serve(async (req) => {
