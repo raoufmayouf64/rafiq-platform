@@ -96,12 +96,6 @@ class ManagerQueueScreen extends StatelessWidget {
               MaterialPageRoute<void>(builder: (_) => const ModuleOwnersScreen()),
             ),
           ),
-          if (onTeach != null)
-            IconButton(
-              tooltip: 'مساحة التدريس',
-              icon: const Icon(Icons.school_outlined),
-              onPressed: busy ? null : onTeach,
-            ),
           if (onRefresh != null)
             IconButton(
               tooltip: 'تحديث',
