@@ -49,13 +49,12 @@ class SupabaseStore implements DataStore {
           .order('created_at');
       final ids = [for (final m in mods) m['id'].toString()];
       if (ids.isEmpty) {
-        // A brand-new teacher gets the one module the app always starts with.
-        final created = await sb
-            .from('modules')
-            .insert({'teacher_id': uid})
-            .select('id')
-            .single();
-        id = created['id'].toString();
+        // A new teacher starts with nothing. No module is created here: he
+        // sees the empty «مقاييسي» with the add button and chooses his own
+        // module, so the account never carries a module he did not make.
+        _active = '';
+        await sb.from('profiles').update({'active_module_id': null}).eq('id', uid);
+        return;
       } else if (!ids.contains(id)) {
         id = ids.first;
       }
@@ -65,6 +64,13 @@ class SupabaseStore implements DataStore {
       _loaded = null;
       rethrow;
     }
+  }
+
+  /// A write that hangs off a module refuses to run when the account has no
+  /// module yet: there is nothing to attach it to, and an empty uuid is not a
+  /// module id.
+  void _requireModule() {
+    if (_active.isEmpty) throw StateError('no-module');
   }
 
   static List<String> _strList(Object? v) =>
@@ -83,6 +89,8 @@ class SupabaseStore implements DataStore {
   Future<Snapshot> _fetch() async {
     await _ensureLoaded();
     final mid = _active;
+    // No module yet: an empty snapshot, not a query with an empty uuid.
+    if (mid.isEmpty) return const Snapshot();
     final mod = await sb.from('modules').select().eq('id', mid).maybeSingle();
     final anns = await sb
         .from('announcements')
@@ -323,16 +331,49 @@ class SupabaseStore implements DataStore {
   Future<String> addModule(
       {required String name, required String specialty, required String level}) async {
     await _ensureLoaded();
-    final row = await sb
-        .from('modules')
-        .insert({'teacher_id': uid, 'name': name, 'specialty': specialty, 'level': level})
-        .select('id')
-        .single();
-    final id = row['id'].toString();
-    _active = id;
-    await sb.from('profiles').update({'active_module_id': id}).eq('id', uid);
-    await _poke();
-    return id;
+    try {
+      final row = await sb
+          .from('modules')
+          .insert({'teacher_id': uid, 'name': name, 'specialty': specialty, 'level': level})
+          .select('id')
+          .single();
+      final id = row['id'].toString();
+      _active = id;
+      await sb.from('profiles').update({'active_module_id': id}).eq('id', uid);
+      await _poke();
+      return id;
+    } on PostgrestException catch (e) {
+      // The database refuses a module another teacher already holds. That is a
+      // rule, not a connection problem, and it is said in words.
+      if (e.message.contains(moduleTakenMarker) || e.code == '23505') {
+        throw StateError('module-taken');
+      }
+      rethrow;
+    }
+  }
+
+  /// The sentence the SQL trigger raises, and the sentence the sheet shows.
+  static const moduleTakenMarker = 'HIS_MODULE_ALREADY_TAKEN';
+
+  @override
+  Future<List<ModuleName>> moduleNames({String specialty = '', String level = ''}) async {
+    try {
+      final rows = await sb.rpc('module_catalog', params: {
+        'p_specialty': specialty,
+        'p_level': level,
+      });
+      return [
+        for (final r in (rows as List? ?? const []))
+          if (r is Map && (r['name'] ?? '').toString().trim().isNotEmpty)
+            ModuleName(
+              r['name'].toString().trim(),
+              taken: r['taken'] == true,
+            )
+      ];
+    } catch (_) {
+      // No list readable: the sheet lets him type the name, as before.
+      return const [];
+    }
   }
 
   @override
@@ -348,17 +389,12 @@ class SupabaseStore implements DataStore {
           .eq('teacher_id', uid)
           .order('created_at')
           .limit(1);
-      if (left.isEmpty) {
-        final created = await sb
-            .from('modules')
-            .insert({'teacher_id': uid})
-            .select('id')
-            .single();
-        _active = created['id'].toString();
-      } else {
-        _active = left.first['id'].toString();
-      }
-      await sb.from('profiles').update({'active_module_id': _active}).eq('id', uid);
+      // Nothing left: an account with no module, which is where a new teacher
+      // starts. No replacement row is created.
+      _active = left.isEmpty ? '' : left.first['id'].toString();
+      await sb.from('profiles').update({
+        'active_module_id': _active.isEmpty ? null : _active
+      }).eq('id', uid);
     }
     await _poke();
   }
@@ -366,6 +402,7 @@ class SupabaseStore implements DataStore {
   @override
   Future<void> saveCourse(Course c) async {
     await _ensureLoaded();
+    _requireModule();
     await sb.from('modules').update(_rowOf(c)).eq('id', _active).eq('teacher_id', uid);
     await sb.from('announcements').delete().eq('module_id', _active);
     if (c.announcements.isNotEmpty) {
@@ -382,6 +419,7 @@ class SupabaseStore implements DataStore {
   @override
   Future<void> saveStudent(Student s) async {
     await _ensureLoaded();
+    _requireModule();
     final row = {
       'teacher_id': uid,
       'module_id': _active,
@@ -421,6 +459,7 @@ class SupabaseStore implements DataStore {
   @override
   Future<void> replaceStudents(List<Student> list, {required bool replace}) async {
     await _ensureLoaded();
+    _requireModule();
     if (replace) {
       await sb.from('students').delete().eq('module_id', _active);
     }
@@ -465,6 +504,7 @@ class SupabaseStore implements DataStore {
   @override
   Future<void> addSession(Session s) async {
     await _ensureLoaded();
+    _requireModule();
     await sb.from('sessions').insert({
       'teacher_id': uid,
       'module_id': _active,

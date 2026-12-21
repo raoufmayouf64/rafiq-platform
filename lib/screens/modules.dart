@@ -155,6 +155,9 @@ class _AddModuleSheetState extends State<AddModuleSheet> {
   final level = TextEditingController();
   bool busy = false;
   CatalogLists lists = const CatalogLists();
+  /// The module names the platform already carries, so he picks one instead of
+  /// retyping it. Empty means the list could not be read and he types instead.
+  List<ModuleName> names = const [];
 
   @override
   void initState() {
@@ -162,6 +165,15 @@ class _AddModuleSheetState extends State<AddModuleSheet> {
     loadPlatformLists().then((v) {
       if (mounted) setState(() => lists = v);
     }).catchError((_) {});
+    _loadNames();
+  }
+
+  Future<void> _loadNames() async {
+    final app = context.read<AppState>();
+    try {
+      final v = await app.moduleNames();
+      if (mounted) setState(() => names = v);
+    } catch (_) {}
   }
 
   @override
@@ -172,11 +184,20 @@ class _AddModuleSheetState extends State<AddModuleSheet> {
     super.dispose();
   }
 
-  InputDecoration _dec(String l) => InputDecoration(
-      labelText: l,
-      filled: true,
-      fillColor: AppColors.soft,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none));
+  /// Says, in words, that this module belongs to another teacher. Never a
+  /// silent duplicate row and never a bare database error.
+  Future<void> _refuse(String moduleName) => showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('هذا المقياس مسجّل عند أستاذ آخر'),
+          content: Text(
+              'مقياس «$moduleName» مسجّل عند أستاذ آخر في نفس التخصص والمستوى، فلا يمكن تسجيله مرتين. '
+              'اختر مقياساً آخر من القائمة، أو غيّر التخصص أو المستوى إذا كان مقياسك مختلفاً عنه.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(c).pop(), child: const Text('حسناً')),
+          ],
+        ),
+      );
 
   Future<void> _save() async {
     final n = name.text.trim();
@@ -187,14 +208,34 @@ class _AddModuleSheetState extends State<AddModuleSheet> {
     final app = context.read<AppState>();
     final nav = Navigator.of(context);
     setState(() => busy = true);
+    final spec = specialty.text.trim();
+    final lvl = level.text.trim();
+    // Checked before the write, so he hears the refusal instead of watching a
+    // row appear twice. The database enforces the same rule behind it.
     try {
-      await app.addModule(name: n, specialty: specialty.text.trim(), level: level.text.trim());
-      if (nav.canPop()) nav.pop();
-    } catch (_) {
-      if (mounted) {
-        setState(() => busy = false);
-        toast(context, 'تعذّرت الإضافة. تأكد من الاتصال وحاول مجدداً.');
+      final fresh = await app.moduleNames(specialty: spec, level: lvl);
+      final key = Student.matchKey(n);
+      final held = fresh.any((x) => x.taken && Student.matchKey(x.name) == key);
+      if (held) {
+        if (mounted) setState(() => busy = false);
+        if (mounted) await _refuse(n);
+        return;
       }
+    } catch (_) {
+      // The list could not be read: the write still goes, and the database
+      // still refuses a duplicate. Nothing is decided here on a failed read.
+    }
+    try {
+      await app.addModule(name: n, specialty: spec, level: lvl);
+      if (nav.canPop()) nav.pop();
+    } catch (e) {
+      if (mounted) setState(() => busy = false);
+      if (!mounted) return;
+      if (e.toString().contains('module-taken')) {
+        await _refuse(n);
+        return;
+      }
+      toast(context, 'تعذّرت الإضافة. تأكد من الاتصال وحاول مجدداً.');
     }
   }
 
@@ -205,7 +246,12 @@ class _AddModuleSheetState extends State<AddModuleSheet> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('إضافة مقياس جديد', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             const SizedBox(height: 12),
-            Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(controller: name, decoration: _dec('اسم المقياس'))),
+            PickOrType(
+              controller: name,
+              label: 'اسم المقياس',
+              hint: 'اختر من مقاييس القسم أو اكتب اسماً جديداً',
+              options: [for (final m in names) m.name],
+            ),
             PickOrType(controller: specialty, label: 'التخصص', hint: 'مثال: علوم انسانية', options: lists.specialties),
             PickOrType(controller: level, label: 'المستوى / السنة', hint: 'مثال: ليسانس 1', options: lists.years),
             FilledButton(
@@ -253,8 +299,13 @@ class _ModulesScreenState extends State<ModulesScreen> {
               label: const Text('إضافة مقياس جديد'),
               style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
             ),
-            const SizedBox(height: 10),
-            Text('لكل مقياس طلبته وحضوره ونقاطه وبحوثه ورمز بوابته. التبديل لا يحذف شيئاً.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            // With no module yet the screen is the add button and nothing
+            // else: the note explains switching between modules, which is not
+            // what a new account is doing.
+            if (snap.data!.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text('لكل مقياس طلبته وحضوره ونقاطه وبحوثه ورمز بوابته. التبديل لا يحذف شيئاً.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            ],
           ]);
         },
       ),

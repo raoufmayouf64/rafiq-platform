@@ -147,6 +147,10 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The module names the platform already carries, for the add sheet's list.
+  Future<List<ModuleName>> moduleNames({String specialty = '', String level = ''}) =>
+      store.moduleNames(specialty: specialty, level: level);
+
   Future<void> addModule({required String name, required String specialty, required String level}) async {
     loading = true;
     submissions = {};

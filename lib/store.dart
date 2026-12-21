@@ -157,6 +157,12 @@ abstract class DataStore {
   /// Creates a module and makes it the current one. Returns its id.
   Future<String> addModule({required String name, required String specialty, required String level});
 
+  /// The module names a teacher may pick from when he adds a module: the names
+  /// already registered in the platform, each marked [ModuleName.taken] when
+  /// another teacher holds it for the same specialty and level. Empty when the
+  /// list cannot be read, and the sheet then falls back to typing the name.
+  Future<List<ModuleName>> moduleNames({String specialty = '', String level = ''}) async => const [];
+
   /// Deletes a module: its course document, its catalog entry and its portal
   /// with everything published under it. Refused when the module still has
   /// students, because their records live under it.
@@ -171,11 +177,18 @@ class MemoryStore implements DataStore {
   int _n = 0;
   int portalWrites = 0;
 
-  Snapshot get _s => _mods[_active]!;
+  Snapshot get _s => _mods[_active] ?? const Snapshot();
   set _s(Snapshot v) => _mods[_active] = v;
 
   MemoryStore([Snapshot? initial]) {
     _mods['main'] = initial ?? const Snapshot();
+  }
+
+  /// A store with no module at all: what a new teacher's account holds before
+  /// he adds his first module. The app shows the empty «مقاييسي» and the add
+  /// button, and nothing is created behind his back.
+  MemoryStore.empty() {
+    _active = '';
   }
 
   @override
@@ -204,9 +217,12 @@ class MemoryStore implements DataStore {
   @override
   Future<void> deleteModule(String id) async {
     if (_mods.length <= 1) {
-      _mods['main'] = const Snapshot();
-      _active = 'main';
-      _c.add(_s);
+      // The last module goes and nothing is put back in its place: an account
+      // with no module is the state a new account starts in, and the screen
+      // offers the add button there.
+      _mods.clear();
+      _active = '';
+      _c.add(const Snapshot());
       return;
     }
     _mods.remove(id);
@@ -214,6 +230,7 @@ class MemoryStore implements DataStore {
     _c.add(_s);
   }
 
+  @override
   Future<String> addModule({required String name, required String specialty, required String level}) async {
     final id = 'mod${_mods.length}';
     _mods[id] = Snapshot(course: Course(name: name, specialty: specialty, level: level));
@@ -221,6 +238,13 @@ class MemoryStore implements DataStore {
     _c.add(_s);
     return id;
   }
+
+  @override
+  Future<List<ModuleName>> moduleNames({String specialty = '', String level = ''}) async => [
+        for (final e in _mods.entries)
+          ModuleName(e.value.course.name,
+              taken: e.value.course.name.isNotEmpty && e.key != _active)
+      ];
 
   void _emit(Snapshot s) {
     _s = s;
@@ -505,6 +529,11 @@ class FirestoreStore implements DataStore {
     _switches.add(null);
     return id;
   }
+
+  /// The Firestore build keeps no platform-wide module list; the sheet falls
+  /// back to typing a name, which is what it always did there.
+  @override
+  Future<List<ModuleName>> moduleNames({String specialty = '', String level = ''}) async => const [];
 
   @override
   Future<void> deleteModule(String id) async {

@@ -692,6 +692,17 @@ class CatalogLists {
   const CatalogLists({this.specialties = const [], this.years = const [], this.groups = const []});
 }
 
+/// One module name a teacher can pick when he adds a module.
+///
+/// [taken] is true when another teacher already registered this name in the
+/// same specialty and level. The name is still shown, so he can see it exists;
+/// picking it is refused in words rather than silently duplicated.
+class ModuleName {
+  final String name;
+  final bool taken;
+  const ModuleName(this.name, {this.taken = false});
+}
+
 /// A student's request to see a module's results. It grants nothing until the
 /// teacher approves it.
 class JoinRequest {
