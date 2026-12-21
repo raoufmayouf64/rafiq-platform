@@ -145,7 +145,6 @@ class ManagerDrawer extends StatelessWidget {
                     DrawerTile(
                       icon: Icons.groups_outlined,
                       label: 'الأساتذة',
-                      hint: 'الموافقة تفتح مساحة التدريس',
                       divider: true,
                       onTap: () => go(onTeachers!),
                     ),
@@ -153,7 +152,6 @@ class ManagerDrawer extends StatelessWidget {
                     DrawerTile(
                       icon: Icons.badge_outlined,
                       label: 'الطلبة',
-                      hint: 'تأكيد البطاقة يفتح التطبيق للطالب',
                       divider: true,
                       onTap: () => go(onCards!),
                     ),

@@ -88,5 +88,8 @@ void main() {
     }
     expect(find.text('أستاذ كل مقياس'), findsNothing);
     expect(find.text('مدير'), findsOneWidget);
+    // The two queues are two words, nothing under them.
+    expect(find.text('الموافقة تفتح مساحة التدريس'), findsNothing);
+    expect(find.text('تأكيد البطاقة يفتح التطبيق للطالب'), findsNothing);
   });
 }
