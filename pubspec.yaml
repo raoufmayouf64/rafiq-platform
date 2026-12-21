@@ -102,3 +102,5 @@ flutter_launcher_icons:
   adaptive_icon_foreground: assets/icon_fg.png
   remove_alpha_ios: true
 
+
+# Build 86: the role guard and the university-email rule on the login screen.
