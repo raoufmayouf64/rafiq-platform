@@ -6,6 +6,10 @@
 --      add-module sheet offers a list instead of making him retype a name that
 --      already exists. Each name says whether it is taken, and whether it is
 --      already his own.
+--
+-- A module whose owner is not a live profile is ignored by both: a row left
+-- behind by an account that no longer exists must never block a real teacher
+-- from creating his own module with that name, and must never show as taken.
 --   2. a trigger that refuses a second module with the same name, specialty and
 --      level. The refusal is a sentence the app shows, never a silent
 --      duplicate row and never a bare database error.
@@ -31,6 +35,8 @@ as $$
       from public.modules m
      where trim(coalesce(m.name, '')) <> ''
        and upper(trim(m.name)) <> upper('اسم المقياس')
+       -- live owner only: a ghost row blocks nothing
+       and exists (select 1 from public.profiles p where p.id = m.teacher_id)
        and (trim(coalesce(p_specialty, '')) = ''
             or upper(trim(coalesce(m.specialty, ''))) = upper(trim(p_specialty)))
        and (trim(coalesce(p_level, '')) = ''
@@ -64,6 +70,8 @@ begin
     select 1
       from public.modules m
      where m.id is distinct from new.id
+       -- live owner only: a module nobody owns cannot stand in the way
+       and exists (select 1 from public.profiles p where p.id = m.teacher_id)
        and upper(trim(coalesce(m.name, ''))) = upper(trim(new.name))
        and upper(trim(coalesce(m.specialty, ''))) = upper(trim(coalesce(new.specialty, '')))
        and upper(trim(coalesce(m.level, ''))) = upper(trim(coalesce(new.level, '')))
