@@ -147,7 +147,7 @@ class _AuthScreenState extends State<AuthScreen> {
       await widget.service.resetPassword(email.text);
       if (mounted) {
         setState(() {
-          info = 'أرسلنا رابط إعادة التعيين إلى بريدك إن كان مسجلاً.';
+          info = 'إن كان هذا البريد مسجلاً، وصلك رابط لإعادة التعيين. افتحه في المتصفح واكتب كلمة السر الجديدة.';
           error = null;
         });
       }

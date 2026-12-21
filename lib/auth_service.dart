@@ -33,6 +33,14 @@ bool isUniversityEmail(String input) => RegExp(
       caseSensitive: false,
     ).hasMatch(input.trim());
 
+/// Where a password-recovery link lands. It has to be a page that opens in a
+/// phone browser and lets the person type a new password: the app cannot open
+/// it, and Supabase's default localhost address is a dead page on a phone.
+/// The page is web/reset.html in this repository, served pinned to the commit
+/// that holds it. Changing the page means changing this line with it.
+const String kResetPageUrl =
+    'https://raw.githack.com/raoufmayouf64/rafiq-platform/4f787ab58ad13940cb647e442b42a6ed07b34621/web/reset.html';
+
 /// What a teacher sees when the address is not a university one.
 const teacherEmailText = 'حساب الأستاذ يتطلب بريداً جامعياً على نطاق univ-msila.dz.';
 

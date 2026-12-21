@@ -294,8 +294,10 @@ class SupabaseAuthService implements AuthService {
       sb.auth.signInWithPassword(email: email.trim().toLowerCase(), password: password);
 
   @override
-  Future<void> resetPassword(String email) =>
-      sb.auth.resetPasswordForEmail(email.trim().toLowerCase());
+  Future<void> resetPassword(String email) => sb.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        redirectTo: kResetPageUrl,
+      );
 
   @override
   Future<void> changePassword({required String current, required String next}) async {
