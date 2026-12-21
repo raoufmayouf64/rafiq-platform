@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>رفيق — كلمة سر جديدة</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+         background:#f2f6f9; color:#0f2233; display:flex; min-height:100vh; align-items:center; justify-content:center; }
+  .card { background:#fff; width:min(420px, 92vw); border-radius:18px; padding:26px 22px;
+          box-shadow:0 10px 30px rgba(15,34,51,.10); }
+  h1 { font-size:19px; margin:0 0 6px; }
+  p  { font-size:14px; line-height:1.7; color:#4a6272; margin:0 0 16px; }
+  label { display:block; font-size:13px; margin:14px 0 6px; color:#0f2233; }
+  input { width:100%; box-sizing:border-box; padding:13px 14px; font-size:15px; border:1px solid #cfdde7;
+          border-radius:12px; background:#fff; }
+  button { width:100%; margin-top:18px; padding:14px; font-size:15px; font-weight:700; color:#fff;
+           background:#0f6f9c; border:0; border-radius:12px; }
+  button:disabled { opacity:.6; }
+  .ok { background:#e8f6ee; color:#14603a; border-radius:12px; padding:12px 14px; font-size:14px; line-height:1.7; }
+  .bad { background:#fdecec; color:#8a1c1c; border-radius:12px; padding:12px 14px; font-size:14px; line-height:1.7; }
+  .hide { display:none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>كلمة سر جديدة</h1>
+  <p id="intro">اكتب كلمة السر الجديدة لحسابك في رفيق.</p>
+
+  <div id="done" class="ok hide">تم حفظ كلمة السر. ارجع إلى تطبيق رفيق وسجّل الدخول بكلمة السر الجديدة.</div>
+  <div id="dead" class="bad hide">هذا الرابط غير صالح أو انتهت صلاحيته. اطلب رابطاً جديداً من شاشة الدخول في التطبيق.</div>
+  <div id="error" class="bad hide"></div>
+
+  <form id="form" class="hide">
+    <label for="p1">كلمة السر الجديدة</label>
+    <input id="p1" type="password" autocomplete="new-password" minlength="8" required>
+    <label for="p2">أعد كتابتها</label>
+    <input id="p2" type="password" autocomplete="new-password" minlength="8" required>
+    <button id="go" type="submit">حفظ كلمة السر</button>
+  </form>
+</div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const supabase = createClient(
+  'https://gwhdomxemowxefaviiog.supabase.co',
+  'sb_publishable_Dxhsv4g2LewVJiUjKZdH4Q_gw3si-f6',
+  { auth: { detectSessionInUrl: true, persistSession: false, flowType: 'implicit' } }
+);
+
+const form = document.getElementById('form');
+const done = document.getElementById('done');
+const dead = document.getElementById('dead');
+const errorBox = document.getElementById('error');
+const intro = document.getElementById('intro');
+
+function show(el, text) { if (text) el.textContent = text; el.classList.remove('hide'); }
+
+const { data: { session } } = await supabase.auth.getSession();
+if (session) {
+  form.classList.remove('hide');
+} else {
+  intro.classList.add('hide');
+  show(dead);
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  errorBox.classList.add('hide');
+  const p1 = document.getElementById('p1').value;
+  const p2 = document.getElementById('p2').value;
+  if (p1.length < 8) { show(errorBox, 'كلمة السر 8 أحرف على الأقل.'); return; }
+  if (p1 !== p2) { show(errorBox, 'الكلمتان غير متطابقتين.'); return; }
+  document.getElementById('go').disabled = true;
+  const { error } = await supabase.auth.updateUser({ password: p1 });
+  document.getElementById('go').disabled = false;
+  if (error) { show(errorBox, 'تعذر حفظ كلمة السر: ' + error.message); return; }
+  form.classList.add('hide');
+  intro.classList.add('hide');
+  show(done);
+  await supabase.auth.signOut();
+});
+</script>
+</body>
+</html>
