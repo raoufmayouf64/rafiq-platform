@@ -188,8 +188,20 @@ declare who uuid; cfg public.push_config;
 begin
   select * into cfg from public.push_config where id = 1;
   if cfg.url = '' or cfg.secret = '' then return 'push_config is empty: set url and secret first'; end if;
-  select id into who from public.profiles where role = 'admin' order by created_at limit 1;
-  if who is null then return 'no manager account to send to'; end if;
+
+  -- The account to prove the path with: whoever signed in on a phone most
+  -- recently and has a live profile. The manager's account usually has no
+  -- device, so sending there proved nothing.
+  select d.teacher_id into who
+    from public.devices d
+    join public.profiles p on p.id = d.teacher_id
+   where coalesce(d.token, '') <> ''
+   order by d.updated_at desc
+   limit 1;
+  if who is null then
+    select id into who from public.profiles where role = 'admin' order by created_at limit 1;
+  end if;
+  if who is null then return 'no account with a phone signed in, and no manager account'; end if;
   perform public.rafiq_push_to(who, 'رفيق', 'الإشعارات مربوطة. هذه رسالة تجربة من القاعدة.', 'selftest', '{}'::jsonb);
   return 'sent; run push_test.sql for the answer';
 end $$;

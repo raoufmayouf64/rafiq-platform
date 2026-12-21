@@ -1,3 +1,8 @@
+-- SUPERSEDED in a shared project: this file creates public.push_to, and this
+-- project also carries another app whose push_to has the same signature, so
+-- running this would replace theirs silently. Use supabase/push_rafiq.sql,
+-- which names everything rafiq_* and leaves theirs alone.
+--
 -- Rafiq: the four notifications he asked for, sent from the database.
 --
 -- A notification is a row of public.devices (the phone's address, written by
