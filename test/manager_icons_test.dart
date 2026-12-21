@@ -26,9 +26,11 @@ void main() {
     expect(find.byTooltip('الامتحانات'), findsNothing);
     // The manager does not teach from here either.
     expect(find.byTooltip('مساحة التدريس'), findsNothing);
-    // What stays: the structure, the module owners, the refresh, the queues.
+    // A teacher adds his own module from «مقاييسي»: the manager does not
+    // assign modules to teachers.
+    expect(find.byTooltip('أستاذ كل مقياس'), findsNothing);
+    // What stays: the structure, the refresh, the queues and the cards.
     expect(find.byTooltip('هيكل الجامعة'), findsOneWidget);
-    expect(find.byTooltip('أستاذ كل مقياس'), findsOneWidget);
     expect(find.byTooltip('تحديث'), findsOneWidget);
     expect(find.text('بطاقات الطلبة'), findsOneWidget);
     expect(find.text('الأساتذة في الانتظار'), findsOneWidget);

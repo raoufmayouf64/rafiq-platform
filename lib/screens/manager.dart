@@ -11,7 +11,6 @@ import '../store.dart';
 import '../reports.dart';
 import '../theme.dart';
 import '../failure_text.dart';
-import 'module_owners_screen.dart';
 import 'reports_screen.dart';
 import 'structure_admin.dart';
 import 'research_mgmt.dart' show softCard;
@@ -89,13 +88,6 @@ class ManagerQueueScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('إدارة المنصة'),
         actions: [
-          IconButton(
-            tooltip: 'أستاذ كل مقياس',
-            icon: const Icon(Icons.manage_accounts_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const ModuleOwnersScreen()),
-            ),
-          ),
           if (onRefresh != null)
             IconButton(
               tooltip: 'تحديث',
