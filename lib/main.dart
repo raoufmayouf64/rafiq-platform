@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -78,6 +80,54 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> {
   final service = newAuthService();
+  StreamSubscription<SignedIn?>? _sub;
+  SignedIn? _user;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = service.sessionStream().listen(_onSession);
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  /// Every new session passes the role guard before any screen opens. The login
+  /// screen is still mounted at that moment, so a refusal is a line he reads
+  /// there instead of a screen that flashes and comes back empty.
+  Future<void> _onSession(SignedIn? u) async {
+    if (u == null) {
+      if (mounted) setState(() { _user = null; _ready = true; });
+      return;
+    }
+    final intent = pendingSignIn.value;
+    if (intent == null) {
+      if (mounted) setState(() { _user = u; _ready = true; });
+      return;
+    }
+    String refusal = '';
+    try {
+      final acc = await service.currentAccount();
+      if (acc != null) {
+        refusal = signInRefusal(teacher: intent.teacher, email: intent.email, role: acc.role);
+      }
+    } catch (_) {
+      // The account could not be read; the gate below says that in its own line
+      // rather than turning him away for a reason it does not know.
+    }
+    pendingSignIn.value = null;
+    if (refusal.isNotEmpty) {
+      loginRefusal.value = refusal;
+      await service.signOut();
+      if (mounted) setState(() { _user = null; _ready = true; });
+      return;
+    }
+    if (mounted) setState(() { _user = u; _ready = true; });
+  }
 
   Widget _waiting({bool signOut = false}) => Scaffold(
         body: Center(
@@ -103,13 +153,10 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<SignedIn?>(
-      stream: service.sessionStream(),
-      builder: (c, snap) {
-        if (snap.connectionState == ConnectionState.waiting) return _waiting();
-        final user = snap.data;
-        if (user == null) return AuthScreen(service: service);
-        return PushLink(uid: user.uid, child: StreamBuilder<Account?>(
+    if (!_ready) return _waiting();
+    final user = _user;
+    if (user == null) return AuthScreen(service: service);
+    return PushLink(uid: user.uid, child: StreamBuilder<Account?>(
           key: ValueKey(user.uid),
           stream: service.accountStream(user.uid),
           builder: (c, acc) {
@@ -167,8 +214,8 @@ class _AuthGateState extends State<AuthGate> {
                 ),
               );
             }
-            if (!emailOf(user).toLowerCase().endsWith('.dz')) {
-              return _notice('حساب الأستاذ يتطلب بريداً جامعياً ينتهي بـ .dz');
+            if (!isUniversityEmail(emailOf(user))) {
+              return _notice(teacherEmailText);
             }
             return ChangeNotifierProvider(
               key: ValueKey(user.uid),
@@ -177,7 +224,5 @@ class _AuthGateState extends State<AuthGate> {
             );
           },
         ));
-      },
-    );
   }
 }

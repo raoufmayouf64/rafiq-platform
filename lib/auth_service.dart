@@ -1,6 +1,7 @@
 import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
@@ -34,6 +35,30 @@ bool isUniversityEmail(String input) => RegExp(
 
 /// What a teacher sees when the address is not a university one.
 const teacherEmailText = 'حساب الأستاذ يتطلب بريداً جامعياً على نطاق univ-msila.dz.';
+
+/// What the gate must say before it lets this account through, given the role
+/// and the address typed on the login screen. Empty when nothing is wrong.
+String signInRefusal({required bool teacher, required String email, required String role}) {
+  final wrongRole = roleMismatchText(teacher: teacher, role: role);
+  if (wrongRole.isNotEmpty) return wrongRole;
+  if (teacher && !isUniversityEmail(email)) return teacherEmailText;
+  return '';
+}
+
+/// The sign-in in flight, as the login screen typed it. The gate reads it the
+/// moment a session appears, so a role that does not match is refused while the
+/// login screen is still the one on screen.
+class SignInIntent {
+  final bool teacher;
+  final String email;
+  const SignInIntent({required this.teacher, required this.email});
+}
+
+final ValueNotifier<SignInIntent?> pendingSignIn = ValueNotifier<SignInIntent?>(null);
+
+/// The line the login screen shows on its next build, put there by the gate
+/// after it turned a mismatched sign-in away. Taken once and cleared.
+final ValueNotifier<String?> loginRefusal = ValueNotifier<String?>(null);
 
 /// The line shown when the account's real role is not the role picked on the
 /// login screen. Empty when they agree.

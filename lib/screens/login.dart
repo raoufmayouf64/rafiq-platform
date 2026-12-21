@@ -39,6 +39,13 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void initState() {
     super.initState();
+    // A refusal the gate just made (wrong role, non-university teacher address)
+    // lands here, so the person reads it on the screen he is standing on.
+    final refused = loginRefusal.value;
+    if (refused != null) {
+      error = refused;
+      loginRefusal.value = null;
+    }
     widget.service.loadLists().then((v) {
       if (mounted) setState(() => lists = v);
     }).catchError((_) {});
@@ -110,20 +117,15 @@ class _AuthScreenState extends State<AuthScreen> {
           specialtyId: specialtyId,
         );
       } else {
-        await widget.service.signIn(email.text, pass.text);
-        // The role picked on this screen is a choice, not the account's role:
-        // a student who switches to «أستاذ» must not walk into the teacher side.
-        final acc = await widget.service.currentAccount();
-        final wrongRole = acc == null ? '' : roleMismatchText(teacher: teacher, role: acc.role);
-        if (wrongRole.isNotEmpty) {
-          await widget.service.signOut();
-          if (mounted) setState(() => error = wrongRole);
-          return;
-        }
-        if (teacher && acc != null && !isUniversityEmail(email.text)) {
-          await widget.service.signOut();
-          if (mounted) setState(() => error = teacherEmailText);
-          return;
+        // The role picked here is a choice, not the account's role. The gate
+        // checks it the moment the session appears and turns a mismatch back
+        // with a line, so the login screen is never swapped away in silence.
+        pendingSignIn.value = SignInIntent(teacher: teacher, email: email.text.trim());
+        try {
+          await widget.service.signIn(email.text, pass.text);
+        } catch (e) {
+          pendingSignIn.value = null;
+          rethrow;
         }
       }
     } catch (e) {

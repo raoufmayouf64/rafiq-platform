@@ -21,6 +21,20 @@ void main() {
     expect(roleMismatchText(teacher: false, role: 'student'), '');
   });
 
+  test('the gate refuses the four cases before any screen opens', () {
+    // Student account, teacher tab.
+    expect(signInRefusal(teacher: true, email: 's@univ-msila.dz', role: 'student'),
+        contains('هذا حساب طالب'));
+    // Teacher account, student tab.
+    expect(signInRefusal(teacher: false, email: 'p@univ-msila.dz', role: 'teacher'),
+        contains('هذا حساب أستاذ'));
+    // Teacher tab with an address outside the university domain.
+    expect(signInRefusal(teacher: true, email: 'p@gmail.com', role: 'teacher'), teacherEmailText);
+    // The two that must pass.
+    expect(signInRefusal(teacher: true, email: 'p@univ-msila.dz', role: 'teacher'), '');
+    expect(signInRefusal(teacher: false, email: 's@gmail.com', role: 'student'), '');
+  });
+
   test('the database refusal marker reads as the plain teacher line', () {
     expect(authError(Exception('PostgrestException: HIS_TEACHER_NEEDS_UNIVERSITY_EMAIL')),
         teacherEmailText);
