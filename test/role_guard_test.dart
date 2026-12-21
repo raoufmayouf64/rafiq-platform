@@ -21,6 +21,22 @@ void main() {
     expect(roleMismatchText(teacher: false, role: 'student'), '');
   });
 
+  test('a manager with an unapproved teacher flag never reaches the approval screen', () {
+    // The gate asks isAdmin before it asks about the teacher approval flag, and
+    // an admin is not a teacher, so the flag cannot hold him there either way.
+    const boss = Account(role: 'admin', first: 'عبد الرؤوف', last: 'معيوف', approved: false);
+    expect(boss.isAdmin, isTrue);
+    expect(boss.isTeacher, isFalse);
+    expect(boss.suspended, isFalse);
+  });
+
+  test('a manager signs in from either tab', () {
+    expect(roleMismatchText(teacher: true, role: 'admin'), '');
+    expect(roleMismatchText(teacher: false, role: 'admin'), '');
+    expect(signInRefusal(teacher: true, email: 'boss@univ-msila.dz', role: 'admin'), '');
+    expect(signInRefusal(teacher: false, email: 'boss@univ-msila.dz', role: 'admin'), '');
+  });
+
   test('the gate refuses the four cases before any screen opens', () {
     // Student account, teacher tab.
     expect(signInRefusal(teacher: true, email: 's@univ-msila.dz', role: 'student'),

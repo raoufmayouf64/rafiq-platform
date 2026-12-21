@@ -63,6 +63,9 @@ final ValueNotifier<String?> loginRefusal = ValueNotifier<String?>(null);
 /// The line shown when the account's real role is not the role picked on the
 /// login screen. Empty when they agree.
 String roleMismatchText({required bool teacher, required String role}) {
+  // A manager runs the platform from either tab: the role guard is about a
+  // student walking into the teacher side, not about the account that decides.
+  if (role == 'admin') return '';
   if (role == (teacher ? 'teacher' : 'student')) return '';
   final actual = role == 'teacher' ? 'أستاذ' : role == 'student' ? 'طالب' : 'حساب إدارة';
   return 'هذا حساب $actual — بدّل الدور إلى $actual، ومن بعد سجّل الدخول.';
