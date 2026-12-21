@@ -573,6 +573,9 @@ class _StructureTile extends StatelessWidget {
                   year: c.level,
                   specialtyId: c.specialtyId,
                 ),
+                // The group belongs to the roster, not to the module's place
+                // in the tree: no group picker on this screen.
+                showGroup: false,
                 onChanged: (v) async {
                   final spec = s.specialty(v.specialtyId);
                   final next = c.copyWith(
