@@ -9,7 +9,9 @@ import '../data/supabase_reports.dart';
 import '../models.dart';
 import '../store.dart';
 import '../reports.dart';
+import '../design_system.dart';
 import '../theme.dart';
+import '../widgets.dart';
 import '../failure_text.dart';
 import 'reports_screen.dart';
 import 'structure_admin.dart';
@@ -44,7 +46,147 @@ class TeacherQueueItem {
 /// The manager's queue as pixels: the two decisions only a manager can make,
 /// on one screen, in the app's own look. Shown only to accounts with the
 /// manager role; teachers and students never see it.
-class ManagerQueueScreen extends StatelessWidget {
+/// The manager's sheet, in the same language as the teacher's and the
+/// student's: a drawer that names the sections, not a row of icons that has to
+/// be guessed at. Every action the manager had is here.
+class ManagerDrawer extends StatelessWidget {
+  final VoidCallback? onStructure;
+  final VoidCallback? onCards;
+  final VoidCallback? onTeachers;
+  final VoidCallback? onReports;
+  final VoidCallback? onRefresh;
+  final Future<void> Function()? onSignOut;
+  final bool signingOut;
+  final int unreadReports;
+  const ManagerDrawer({
+    super.key,
+    this.onStructure,
+    this.onCards,
+    this.onTeachers,
+    this.onReports,
+    this.onRefresh,
+    this.onSignOut,
+    this.signingOut = false,
+    this.unreadReports = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    void go(VoidCallback f) {
+      Navigator.pop(context);
+      f();
+    }
+
+    return Drawer(
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.horizontal(left: Radius.circular(24))),
+      child: SafeArea(
+        child: Column(children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Align(
+                alignment: AlignmentDirectional.topStart,
+                child: Image.asset('assets/logo.png', height: 56, fit: BoxFit.contain),
+              ),
+              const SizedBox(height: 14),
+              Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Flexible(
+                  child: Text('إدارة المنصة',
+                      style: TextStyle(
+                          fontFamily: Ds.fontFamily,
+                          fontSize: 18,
+                          height: 1.3,
+                          fontWeight: FontWeight.w800,
+                          color: Ds.ink)),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+                    decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.10),
+                        borderRadius: const BorderRadius.all(Ds.rPill)),
+                    child: Text('مدير',
+                        style: TextStyle(
+                            fontFamily: Ds.fontFamily,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary)),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Container(height: 1, color: Ds.line),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (onStructure != null)
+                    DrawerTile(
+                      icon: Icons.account_balance_outlined,
+                      label: 'هيكل الجامعة',
+                      hint: 'الكلية، القسم، الشعبة، الفوج',
+                      divider: true,
+                      onTap: () => go(onStructure!),
+                    ),
+                  if (onTeachers != null)
+                    DrawerTile(
+                      icon: Icons.groups_outlined,
+                      label: 'الأساتذة في الانتظار',
+                      hint: 'الموافقة تفتح مساحة التدريس',
+                      divider: true,
+                      onTap: () => go(onTeachers!),
+                    ),
+                  if (onCards != null)
+                    DrawerTile(
+                      icon: Icons.badge_outlined,
+                      label: 'بطاقات الطلبة',
+                      hint: 'تأكيد البطاقة يفتح التطبيق للطالب',
+                      divider: true,
+                      onTap: () => go(onCards!),
+                    ),
+                  if (onReports != null)
+                    DrawerTile(
+                      icon: Icons.report_outlined,
+                      label: 'عندي مشكل',
+                      hint: unreadReports > 0 ? '$unreadReports غير مقروء' : null,
+                      divider: true,
+                      onTap: () => go(onReports!),
+                    ),
+                  if (onRefresh != null)
+                    DrawerTile(
+                      icon: Icons.refresh,
+                      label: 'تحديث',
+                      divider: true,
+                      onTap: () => go(onRefresh!),
+                    ),
+                  if (onSignOut != null)
+                    DrawerTile(
+                      icon: Icons.logout,
+                      label: 'تسجيل الخروج',
+                      tone: AppColors.bad,
+                      onTap: signingOut ? () => Navigator.pop(context) : () => go(() => onSignOut!()),
+                    ),
+                ]),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class ManagerQueueScreen extends StatefulWidget {
   final List<CardQueueItem> cards;
   final List<TeacherQueueItem> teachers;
   final void Function(CardQueueItem)? onApproveCard;
@@ -82,37 +224,53 @@ class ManagerQueueScreen extends StatelessWidget {
   });
 
   @override
+  State<ManagerQueueScreen> createState() => _ManagerQueueScreenState();
+}
+
+class _ManagerQueueScreenState extends State<ManagerQueueScreen> {
+  /// The two queues sit in one scroll view; the drawer points at them instead
+  /// of at a tab that would only repeat the same list.
+  final _cardsKey = GlobalKey();
+  final _teachersKey = GlobalKey();
+
+  Future<void> _show(GlobalKey key) async {
+    final c = key.currentContext;
+    if (c == null) return;
+    await Scrollable.ensureVisible(c,
+        duration: const Duration(milliseconds: 260), alignment: 0.05);
+  }
+
+  List<CardQueueItem> get cards => widget.cards;
+  List<TeacherQueueItem> get teachers => widget.teachers;
+  void Function(CardQueueItem)? get onApproveCard => widget.onApproveCard;
+  void Function(CardQueueItem)? get onRejectCard => widget.onRejectCard;
+  void Function(TeacherQueueItem)? get onApproveTeacher => widget.onApproveTeacher;
+  void Function(TeacherQueueItem)? get onRejectTeacher => widget.onRejectTeacher;
+  bool get busy => widget.busy;
+  String? get error => widget.error;
+  bool get loading => widget.loading;
+  Future<void> Function()? get onRefresh => widget.onRefresh;
+  Future<void> Function()? get onSignOut => widget.onSignOut;
+  bool get signingOut => widget.signingOut;
+  int get unreadReports => widget.unreadReports;
+  VoidCallback? get onOpenReports => widget.onOpenReports;
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        title: const Text('إدارة المنصة'),
-        actions: [
-          if (onRefresh != null)
-            IconButton(
-              tooltip: 'تحديث',
-              icon: const Icon(Icons.refresh),
-              onPressed: busy ? null : () => onRefresh!(),
-            ),
-          if (onSignOut != null)
-            IconButton(
-              tooltip: 'هيكل الجامعة',
-              icon: const Icon(Icons.account_balance_outlined),
-              onPressed: busy
-                  ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => const StructureAdminScreen())),
-            ),
-            IconButton(
-              tooltip: 'تسجيل الخروج',
-              icon: signingOut
-                  ? const SizedBox(
-                      width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.logout),
-              onPressed: (busy || signingOut) ? null : () => onSignOut!(),
-            ),
-        ],
+      drawer: ManagerDrawer(
+        onStructure: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const StructureAdminScreen())),
+        onCards: () => _show(_cardsKey),
+        onTeachers: () => _show(_teachersKey),
+        onReports: onOpenReports,
+        onRefresh: onRefresh,
+        onSignOut: onSignOut,
+        signingOut: signingOut,
+        unreadReports: unreadReports,
       ),
+      appBar: AppBar(title: const Text('إدارة المنصة')),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -129,13 +287,19 @@ class ManagerQueueScreen extends StatelessWidget {
                   Expanded(child: _tally('${teachers.length}', 'أستاذ جديد', Icons.groups_outlined, AppColors.primary)),
                 ]),
                 const SizedBox(height: 18),
-                _section('بطاقات الطلبة', 'تأكيد بطاقة الطالب يفتح له التطبيق', cards.length),
+                KeyedSubtree(
+                  key: _cardsKey,
+                  child: _section('بطاقات الطلبة', 'تأكيد بطاقة الطالب يفتح له التطبيق', cards.length),
+                ),
                 if (cards.isEmpty)
                   _empty('لا توجد بطاقة في الانتظار.')
                 else
                   for (final c in cards) _cardRow(context, c),
                 const SizedBox(height: 20),
-                _section('الأساتذة في الانتظار', 'الموافقة تفتح للأستاذ مساحة التدريس', teachers.length),
+                KeyedSubtree(
+                  key: _teachersKey,
+                  child: _section('الأساتذة في الانتظار', 'الموافقة تفتح للأستاذ مساحة التدريس', teachers.length),
+                ),
                 if (teachers.isEmpty)
                   _empty('لا يوجد أستاذ في الانتظار.')
                 else
