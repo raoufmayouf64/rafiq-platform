@@ -29,6 +29,10 @@ jobs:
       - name: Decode release keystore
         run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/rafiq-release.jks
       - run: flutter pub get
+      # The build number lives in pubspec.yaml only. Copy it into Dart before
+      # anything reads it, so a build can never report a number it is not.
+      - name: Build info from pubspec
+        run: python3 tools/gen_build_info.py
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
         env:

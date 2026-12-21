@@ -15,14 +15,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'data/sb.dart';
 
+import 'build_info.dart';
 import 'theme.dart';
 
-/// Build number of this app. Keep in step with pubspec.yaml (+N).
-/// The build this binary is. It is written here, not read from the store, so
-/// it has to be bumped with `pubspec.yaml` on every release: build 66 shipped
-/// saying 65, and every launch offered an update to a build it already was.
-const int kBuildNumber = 90;
-const String kVersionName = '1.6.9';
+/// The build this binary is, taken from pubspec.yaml by
+/// tools/gen_build_info.py before every test and every build. One home for the
+/// number, and no way to ship a binary that misreports itself.
+const int kBuildNumber = kGeneratedBuildNumber;
+const String kVersionName = kGeneratedVersionName;
 
 class UpdateInfo {
   final int build;
