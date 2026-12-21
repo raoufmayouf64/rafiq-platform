@@ -8,6 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'models.dart';
+import 'signin_error.dart';
 import 'verify/card_image.dart';
 
 const _academicMarkers = ['univ', 'edu', 'ens', 'esi', 'cu-', 'ecole', 'usthb', 'ummto'];
@@ -60,7 +61,21 @@ String authError(Object e) {
     if (e.code == 'permission-denied') return 'رفض الخادم حفظ الملف الشخصي (permission-denied).';
     return 'تعذر الحفظ على الخادم (${e.code}).';
   }
-  return 'خطأ غير متوقع في التطبيق (${e.runtimeType}).';
+  // A refusal that came back from the server, or a socket that never reached
+  // it, in the words the sign-in mapper uses. Only a genuinely unknown failure
+  // falls through, and even that one says what happened without blaming the
+  // connection for a refusal.
+  // The two refusals a sign-up meets on Supabase, said as they are.
+  final low = e.toString().toLowerCase();
+  if (low.contains('already registered') || low.contains('user_already_exists')) {
+    return 'هذا البريد مسجّل بالفعل. سجّل الدخول بدلاً من ذلك.';
+  }
+  if (low.contains('password should be at least') || low.contains('weak password')) {
+    return 'كلمة السر ضعيفة. استعمل 8 أحرف على الأقل.';
+  }
+  final signIn = classifySignIn(e);
+  if (signIn != SignInFailure.unknown) return signInFailureText(signIn);
+  return 'ما قدرناش نكملو العملية. عاود جرّب، وإن تكرر أرسل لنا هذه الرسالة: (${e.runtimeType}).';
 }
 
 /// Profile written once at sign-up (the rules forbid later changes), so the
