@@ -1,0 +1,262 @@
+{
+ "note": "Reconciliation of the university structure import (commit 0afaf16) against the 33 specialty rows that already existed in the project. Read-only record: no rows were changed to produce it.",
+ "inventory_entries": 187,
+ "rows_written_from_inventory": 187,
+ "rows_with_a_new_key": 157,
+ "rows_that_reused_an_existing_id": 30,
+ "legacy_rows_before_import": 33,
+ "legacy_rows_reused": 30,
+ "legacy_rows_untouched": 3,
+ "specialties_in_table_after_import": 190,
+ "formula": "157 new + 30 reused + 3 untouched = 190",
+ "name_changed_on_a_legacy_row": [
+  {
+   "id": "sp-8-6-l3-ielam",
+   "before": "إعلام",
+   "after": "اعلام",
+   "cycle": "ليسانس",
+   "department": "قسم علوم الإعلام و الإتصال"
+  }
+ ],
+ "matched": [
+  {
+   "id": "sp-8-1-1",
+   "before": "الشريعة",
+   "after": "الشريعة",
+   "cycle": "ليسانس",
+   "department": "قسم العلوم الإسلامية"
+  },
+  {
+   "id": "sp-8-1-2",
+   "before": "أصول الدين",
+   "after": "أصول الدين",
+   "cycle": "ليسانس",
+   "department": "قسم العلوم الإسلامية"
+  },
+  {
+   "id": "sp-8-1-3",
+   "before": "فقه و أصول",
+   "after": "فقه و أصول",
+   "cycle": "ليسانس",
+   "department": "قسم العلوم الإسلامية"
+  },
+  {
+   "id": "sp-8-1-4",
+   "before": "الشريعة",
+   "after": "الشريعة",
+   "cycle": "ماستر",
+   "department": "قسم العلوم الإسلامية"
+  },
+  {
+   "id": "sp-8-1-5",
+   "before": "فقه مقارن",
+   "after": "فقه مقارن",
+   "cycle": "ماستر",
+   "department": "قسم العلوم الإسلامية"
+  },
+  {
+   "id": "sp-8-2-1",
+   "before": "الفلسفة",
+   "after": "الفلسفة",
+   "cycle": "ليسانس",
+   "department": "قسم الفلسفة"
+  },
+  {
+   "id": "sp-8-2-2",
+   "before": "الفلسفة",
+   "after": "الفلسفة",
+   "cycle": "ماستر",
+   "department": "قسم الفلسفة"
+  },
+  {
+   "id": "sp-8-3-1",
+   "before": "توجيه و ارشاد",
+   "after": "توجيه و ارشاد",
+   "cycle": "ليسانس",
+   "department": "قسم علم النفس"
+  },
+  {
+   "id": "sp-8-3-2",
+   "before": "التنظيم والعمل",
+   "after": "التنظيم والعمل",
+   "cycle": "ليسانس",
+   "department": "قسم علم النفس"
+  },
+  {
+   "id": "sp-8-3-3",
+   "before": "علم النفس العيادي",
+   "after": "علم النفس العيادي",
+   "cycle": "ليسانس",
+   "department": "قسم علم النفس"
+  },
+  {
+   "id": "sp-8-3-4",
+   "before": "علم النفس",
+   "after": "علم النفس",
+   "cycle": "ليسانس",
+   "department": "قسم علم النفس"
+  },
+  {
+   "id": "sp-8-3-5",
+   "before": "الأرطفونيا",
+   "after": "الأرطفونيا",
+   "cycle": "ليسانس",
+   "department": "قسم علم النفس"
+  },
+  {
+   "id": "sp-8-3-6",
+   "before": "ارشاد وتوجيه",
+   "after": "ارشاد وتوجيه",
+   "cycle": "ماستر",
+   "department": "قسم علم النفس"
+  },
+  {
+   "id": "sp-8-3-7",
+   "before": "تسيير الموارد البشرية",
+   "after": "تسيير الموارد البشرية",
+   "cycle": "ماستر",
+   "department": "قسم علم النفس"
+  },
+  {
+   "id": "sp-8-3-8",
+   "before": "علم النفس العيادي",
+   "after": "علم النفس العيادي",
+   "cycle": "ماستر",
+   "department": "قسم علم النفس"
+  },
+  {
+   "id": "sp-8-3-9",
+   "before": "القياس النفسي",
+   "after": "القياس النفسي",
+   "cycle": "ماستر",
+   "department": "قسم علم النفس"
+  },
+  {
+   "id": "sp-8-4-1",
+   "before": "التاريخ",
+   "after": "التاريخ",
+   "cycle": "ليسانس",
+   "department": "قسم التاريخ"
+  },
+  {
+   "id": "sp-8-4-2",
+   "before": "تاريخ الغرب الاسلامي",
+   "after": "تاريخ الغرب الاسلامي",
+   "cycle": "ماستر",
+   "department": "قسم التاريخ"
+  },
+  {
+   "id": "sp-8-4-3",
+   "before": "تاريخ الجزائر الحديث",
+   "after": "تاريخ الجزائر الحديث",
+   "cycle": "ماستر",
+   "department": "قسم التاريخ"
+  },
+  {
+   "id": "sp-8-4-4",
+   "before": "تاريخ الوطن العربي",
+   "after": "تاريخ الوطن العربي",
+   "cycle": "ماستر",
+   "department": "قسم التاريخ"
+  },
+  {
+   "id": "sp-8-5-1",
+   "before": "علم الاجتماع",
+   "after": "علم الاجتماع",
+   "cycle": "ليسانس",
+   "department": "قسم علم الاجتماع"
+  },
+  {
+   "id": "sp-8-5-2",
+   "before": "علم اجتماع التربية",
+   "after": "علم اجتماع التربية",
+   "cycle": "ماستر",
+   "department": "قسم علم الاجتماع"
+  },
+  {
+   "id": "sp-8-5-3",
+   "before": "التنظيم والعمل",
+   "after": "التنظيم والعمل",
+   "cycle": "ماستر",
+   "department": "قسم علم الاجتماع"
+  },
+  {
+   "id": "sp-8-5-4",
+   "before": "الجريمة والانحراف",
+   "after": "الجريمة والانحراف",
+   "cycle": "ماستر",
+   "department": "قسم علم الاجتماع"
+  },
+  {
+   "id": "sp-8-6-l3-ielam",
+   "before": "إعلام",
+   "after": "اعلام",
+   "cycle": "ليسانس",
+   "department": "قسم علوم الإعلام و الإتصال"
+  },
+  {
+   "id": "sp-8-6-l3-ittisal",
+   "before": "اتصال",
+   "after": "اتصال",
+   "cycle": "ليسانس",
+   "department": "قسم علوم الإعلام و الإتصال"
+  },
+  {
+   "id": "sp-8-6-m1",
+   "before": "اتصال وعلاقات عامة",
+   "after": "اتصال وعلاقات عامة",
+   "cycle": "ماستر",
+   "department": "قسم علوم الإعلام و الإتصال"
+  },
+  {
+   "id": "sp-8-6-m2",
+   "before": "اتصال جماهيري",
+   "after": "اتصال جماهيري",
+   "cycle": "ماستر",
+   "department": "قسم علوم الإعلام و الإتصال"
+  },
+  {
+   "id": "sp-8-6-m3",
+   "before": "صحافة مطبوعة",
+   "after": "صحافة مطبوعة",
+   "cycle": "ماستر",
+   "department": "قسم علوم الإعلام و الإتصال"
+  },
+  {
+   "id": "sp-8-6-m4",
+   "before": "سمعي بصري",
+   "after": "سمعي بصري",
+   "cycle": "ماستر",
+   "department": "قسم علوم الإعلام و الإتصال"
+  }
+ ],
+ "untouched": [
+  {
+   "id": "sp-8-6-icom-l2",
+   "name": "جذع مشترك",
+   "department_id": "dep-8-6"
+  },
+  {
+   "id": "sp-8-6-lib-l2",
+   "name": "علم المكتبات",
+   "department_id": "dep-8-6"
+  },
+  {
+   "id": "sp-8-6-lib-l3",
+   "name": "علم المكتبات",
+   "department_id": "dep-8-6"
+  }
+ ],
+ "module_references": [
+  {
+   "module": "مدخل الى علم المكتبات",
+   "specialty_id": "sp-8-6-l1",
+   "exists": false,
+   "candidates": []
+  }
+ ],
+ "open_questions": [
+  "The module «مدخل الى علم المكتبات» points at sp-8-6-l1, which is not in the specialties table at all. It was dangling before the import.",
+  "The official file carries no library-science programme for that faculty, so the only real rows that could take the module are the two legacy ones: sp-8-6-lib-l2 and sp-8-6-lib-l3."
+ ]
+}
