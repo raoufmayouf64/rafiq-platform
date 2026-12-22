@@ -129,7 +129,7 @@
         </div>
       </div>
       <div class="note ok">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.2L4 17.2z"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.6L16 9.5"/></svg>
         <span>ارجع إلى تطبيق رفيق وسجّل الدخول بالبريد وكلمة السر الجديدة.</span>
       </div>
       <a id="continue-done" class="hide" href="#"><button class="primary" type="button">الرجوع إلى رفيق</button></a>
@@ -147,7 +147,7 @@
         </div>
       </div>
       <div class="note ok">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.2L4 17.2z"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.6L16 9.5"/></svg>
         <span>ارجع إلى تطبيق رفيق وواصل عملك.</span>
       </div>
       <a id="continue-verified" class="hide" href="#"><button class="primary" type="button">الرجوع إلى رفيق</button></a>
@@ -166,7 +166,7 @@
       </div>
       <p class="who" id="recovered-email"></p>
       <div class="note ok">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.2L4 17.2z"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.6L16 9.5"/></svg>
         <span>ارجع إلى تطبيق رفيق وسجّل الدخول بالعنوان المسترجع.</span>
       </div>
       <a id="continue-recovered" class="hide" href="#"><button class="primary" type="button">الرجوع إلى رفيق</button></a>
@@ -216,11 +216,15 @@ const showDead = (title, sub, body) => {
   if (body) $('dead-body').textContent = body;
   show('s-dead');
 };
+// The continue URL is only useful when it points somewhere other than this
+// page: a button that reloads the page the person is already reading says
+// nothing. Firebase puts this page there when the app sends no settings.
 const wireContinue = (id) => {
   if (!continueUrl) return;
   try {
     const u = new URL(continueUrl);
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return;
+    if (u.host === location.host) return;
     const a = $(id);
     a.href = u.toString();
     a.classList.remove('hide');
