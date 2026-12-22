@@ -1,6 +1,8 @@
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuthException;
 import 'package:material_ui/material_ui.dart';
 
 import '../auth_service.dart';
+import '../data/sb.dart' show kUseSupabase;
 import '../models.dart';
 import '../design_system.dart';
 import '../theme.dart';
@@ -136,6 +138,12 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _forgot() async {
+    if (!kUseSupabase) {
+      await Navigator.of(context).push<void>(MaterialPageRoute(
+        builder: (_) => ResetEmailScreen(service: widget.service, initialEmail: email.text.trim()),
+      ));
+      return;
+    }
     if (!isValidEmail(email.text)) {
       setState(() {
         error = 'اكتب بريدك في الحقل أولاً.';
@@ -359,6 +367,128 @@ class _AuthScreenState extends State<AuthScreen> {
     ),
     );
   }
+}
+
+/// Requests the email link only. The linked page is where a new password
+/// is set; this screen does not ask for or handle a password.
+class ResetEmailScreen extends StatefulWidget {
+  final AuthService service;
+  final String initialEmail;
+  const ResetEmailScreen({super.key, required this.service, this.initialEmail = ''});
+
+  @override
+  State<ResetEmailScreen> createState() => _ResetEmailScreenState();
+}
+
+class _ResetEmailScreenState extends State<ResetEmailScreen> {
+  late final _email = TextEditingController(text: widget.initialEmail);
+  bool _busy = false;
+  bool _submitted = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_busy || _submitted) return;
+    final address = _email.text.trim().toLowerCase();
+    if (!isValidEmail(address)) {
+      setState(() => _error = 'أدخل بريداً إلكترونياً صحيحاً.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    var accepted = false;
+    String? error;
+    try {
+      await widget.service.resetPassword(address);
+      accepted = true;
+    } on FirebaseAuthException catch (e) {
+      // Match the response for an existing address without exposing whether
+      // this address is registered on projects without enumeration protection.
+      if (e.code == 'user-not-found') {
+        accepted = true;
+      } else {
+        error = switch (e.code) {
+          'invalid-email' => 'أدخل بريداً إلكترونياً صحيحاً.',
+          'network-request-failed' => 'تعذر الاتصال. تحقق من الإنترنت ثم أعد المحاولة.',
+          'too-many-requests' => 'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.',
+          _ => 'تعذر إرسال الرابط الآن. حاول مرة أخرى.',
+        };
+      }
+    } catch (_) {
+      error = 'تعذر إرسال الرابط الآن. حاول مرة أخرى.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _submitted = accepted;
+      _error = error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Ds.page,
+        appBar: AppBar(backgroundColor: Ds.page, elevation: 0),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: DsCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    const DsHead(
+                      icon: Icons.lock_reset_outlined,
+                      title: 'إعادة تعيين كلمة السر',
+                      subtitle: 'أدخل بريد حسابك لإرسال رابط إعادة التعيين.',
+                    ),
+                    const SizedBox(height: 18),
+                    TextField(
+                      controller: _email,
+                      readOnly: _busy || _submitted,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.send,
+                      autofillHints: const [AutofillHints.email],
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.left,
+                      onSubmitted: (_) => _send(),
+                      decoration: const InputDecoration(labelText: 'البريد الإلكتروني'),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_error != null) ...[
+                      DsInfoRow(_error!, icon: Icons.error_outline),
+                      const SizedBox(height: 12),
+                    ],
+                    if (_submitted) ...[
+                      const DsInfoRow(
+                        'إذا كان البريد مسجّلاً، سيصلك رابط إعادة التعيين.',
+                        icon: Icons.mark_email_read_outlined,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    DsPrimary(
+                      label: 'إرسال الرابط',
+                      icon: Icons.mail_outline,
+                      busy: _busy,
+                      onPressed: _busy || _submitted ? null : _send,
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 /// Shown after sign-up until the email link has been used.
