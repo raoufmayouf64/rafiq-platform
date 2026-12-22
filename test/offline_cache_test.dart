@@ -31,8 +31,8 @@ void main() {
       },
     );
 
-    await OfflineCache.save(snap);
-    final back = await OfflineCache.load();
+    await OfflineCache.save(snap, owner: 'firebase:teacher-a');
+    final back = await OfflineCache.load(owner: 'firebase:teacher-a');
     expect(back, isNotNull);
     final (s, at) = back!;
     expect(s.course.name, snap.course.name);
@@ -54,15 +54,28 @@ void main() {
       OfflineCache.overrideDir = null;
       await dir.delete(recursive: true);
     });
-    expect(await OfflineCache.load(), isNull);
+    expect(await OfflineCache.load(owner: 'firebase:teacher-a'), isNull);
   });
 
-  // The copy on the phone belongs to the account that wrote it: a different
-  // account starting a session must not inherit another teacher's module.
-  test('a snapshot is dropped only when a different account takes over', () {
-    expect(OfflineCache.belongsToAnother('a', 'b'), isTrue);
-    expect(OfflineCache.belongsToAnother('a', 'a'), isFalse);
-    expect(OfflineCache.belongsToAnother(null, 'a'), isFalse);
-    expect(OfflineCache.belongsToAnother('a', null), isFalse);
+  test('a cold start never shows the snapshot to another account or backend', () async {
+    final dir = await Directory.systemTemp.createTemp('rafiq-cache-owner');
+    OfflineCache.overrideDir = dir.path;
+    addTearDown(() async {
+      OfflineCache.overrideDir = null;
+      await dir.delete(recursive: true);
+    });
+    await File('${dir.path}/rafiq_last_snapshot.json').writeAsString(
+      '{"at":"2026-12-22T00:00:00Z","course":{"name":"Legacy private data"}}',
+    );
+    expect(await OfflineCache.load(owner: 'firebase:teacher-a'), isNull);
+    await OfflineCache.save(const Snapshot(course: Course(name: 'module A')),
+      owner: 'firebase:teacher-a');
+    expect(await OfflineCache.load(owner: 'firebase:teacher-b'), isNull);
+    expect(await OfflineCache.load(owner: 'supabase:teacher-a'), isNull);
+    expect(await OfflineCache.load(owner: ''), isNull);
+    await OfflineCache.save(const Snapshot(course: Course(name: 'module B')),
+      owner: 'firebase:teacher-b');
+    expect((await OfflineCache.load(owner: 'firebase:teacher-a'))?.$1.course.name, 'module A');
+    expect((await OfflineCache.load(owner: 'firebase:teacher-b'))?.$1.course.name, 'module B');
   });
 }
