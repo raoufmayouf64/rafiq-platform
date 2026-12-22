@@ -303,7 +303,13 @@ class _GradesScreenState extends State<GradesScreen> {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
                             ),
-                            Text(Calc.fmt(avg), style: numStyle(size: 19, weight: FontWeight.w800)),
+                            // The number, or the plain «قيد الرصد» while nothing is
+                            // recorded yet. No pass/remedial word next to either.
+                            if (avg == null)
+                              Text('قيد الرصد',
+                                  style: TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w600))
+                            else
+                              Text(Calc.fmt(avg), style: numStyle(size: 19, weight: FontWeight.w800)),
                           ]),
                           const SizedBox(height: 10),
                           Row(children: [
