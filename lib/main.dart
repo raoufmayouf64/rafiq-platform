@@ -27,6 +27,11 @@ import 'widgets.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: firebaseOptions);
+  // The emails Firebase sends (password reset, address verification, address
+  // change) and the page their links open both follow this language code. One
+  // line here is what makes them Arabic instead of English; without it every
+  // one of those links is in English whatever the app's own language is.
+  if (!kUseSupabase) await FirebaseAuth.instance.setLanguageCode('ar');
   if (kUseSupabase) await initSupabase();
   await loadDarkMode();
   darkMode.addListener(() => WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll()));
