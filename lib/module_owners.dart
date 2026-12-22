@@ -1,3 +1,4 @@
+import 'data/fs_features.dart';
 import 'data/sb.dart';
 
 /// A module and the teacher it belongs to, or nobody.
@@ -30,7 +31,7 @@ abstract class OwnersApi {
 
 OwnersApi Function()? ownersApiOverride;
 
-OwnersApi ownersApi() => ownersApiOverride?.call() ?? (kUseSupabase ? _SbOwners() : MemoryOwners());
+OwnersApi ownersApi() => ownersApiOverride?.call() ?? (kUseSupabase ? _SbOwners() : FsOwners());
 
 class _SbOwners implements OwnersApi {
   @override

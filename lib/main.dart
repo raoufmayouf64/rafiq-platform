@@ -28,7 +28,7 @@ import 'widgets.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: firebaseOptions);
-  await initSupabase();
+  if (kUseSupabase) await initSupabase();
   await loadDarkMode();
   darkMode.addListener(() => WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll()));
   runApp(const RafiqApp());

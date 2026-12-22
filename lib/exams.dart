@@ -1,3 +1,4 @@
+import 'data/fs_features.dart';
 import 'data/sb.dart';
 
 /// One exam sitting: a date, a time, a room, and which فوج sits it.
@@ -98,7 +99,7 @@ abstract class ExamsApi {
 /// A test, or a preview, can hand in its own store instead of the real one.
 ExamsApi Function()? examsApiOverride;
 
-ExamsApi examsApi() => examsApiOverride?.call() ?? (kUseSupabase ? _SbExams() : MemoryExams());
+ExamsApi examsApi() => examsApiOverride?.call() ?? (kUseSupabase ? _SbExams() : FsExams());
 
 class _SbExams implements ExamsApi {
   Future<String?> _moduleId(String portalCode) async {

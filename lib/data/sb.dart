@@ -4,9 +4,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 const String kSupabaseUrl = 'https://gwhdomxemowxefaviiog.supabase.co';
 const String kSupabaseKey = 'sb_publishable_Dxhsv4g2LewVJiUjKZdH4Q_gw3si-f6';
 
-/// Which database the app talks to. One line, so a build can be pointed at the
-/// old backend while the new one is checked.
-const bool kUseSupabase = bool.fromEnvironment('RAFIQ_FIREBASE', defaultValue: false) == false;
+/// Which database the app talks to.
+///
+/// Firebase is the app's own backend: its project holds the accounts, the
+/// university tree and the modules the app has been used with. The Supabase
+/// build stays available behind `--dart-define=RAFIQ_SUPABASE=true` while the
+/// two are compared, and nothing is deleted on either side.
+const bool kUseSupabase = bool.fromEnvironment('RAFIQ_SUPABASE', defaultValue: false);
 
 bool _ready = false;
 

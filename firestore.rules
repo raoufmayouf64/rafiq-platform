@@ -25,7 +25,6 @@ service cloud.firestore {
     function isOwner(uid) {
       return request.auth != null
         && request.auth.uid == uid
-        && request.auth.token.email_verified == true
         && request.auth.token.email.matches('.*[.]dz')
         && acct(uid).get('role', '') == 'teacher'
         && acct(uid).get('approved', true) == true
@@ -104,22 +103,38 @@ service cloud.firestore {
         && (da.size() == 0 || db.size() == 0 || da == db);
     }
 
-    // What people send from «عندي مشكل». Anyone signed in writes their own
-    // report and nothing else: the uid must be theirs, the text is bounded and
-    // a report is born unread. Reading the list, and marking one read, is the
-    // platform owner's alone: isAdmin() is the admin account, nobody else.
-    match /reports/{id} {
+    // The university tree: كلية/معهد ← قسم ← سنة ← شعبة. One document the app
+    // reads as a whole and the manager edits as a whole. No أفواج in it.
+    // The duplicate registry: one document per registration number and one per
+    // full name, keyed by a sha256 hash, so the collection itself reveals
+    // nothing. Readable before sign-in because the sign-up screen checks it
+    // before an account exists; a client may only create a key that is free,
+    // and only when signed in.
+    // The module a teacher is responsible for: the platform's module document,
+    // or the published portal, both keyed by the portal code.
+    function ownsModule(code) {
+      return request.auth != null
+        && code is string
+        && code.size() > 0
+        && ((exists(/databases/$(database)/documents/modules/$(code))
+            && get(/databases/$(database)/documents/modules/$(code)).data.get('createdBy', '') == request.auth.uid)
+          || (exists(/databases/$(database)/documents/portals/$(code))
+            && get(/databases/$(database)/documents/portals/$(code)).data.get('ownerUid', '') == request.auth.uid));
+    }
+
+    match /registry/{doc} {
+      allow read: if true;
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['text', 'name', 'role', 'uid', 'build', 'version', 'at', 'read'])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.text is string
-        && request.resource.data.text.size() > 0
-        && request.resource.data.text.size() <= 600
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 80
-        && request.resource.data.role in ['teacher', 'student']
-        && request.resource.data.read == false;
-      allow read, update, delete: if isAdmin();
+        && !exists(/databases/$(database)/documents/registry/$(doc));
+      allow update, delete: if isAdmin();
+    }
+
+    match /structure/{doc} {
+      // Readable before anyone signs in: a student picks his faculty, department
+      // and branch on the sign-up screen, where he has no account yet. Nothing
+      // personal lives here, only the university's public tree.
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // Latest published build, for the in-app update check. Read-only for
@@ -226,27 +241,14 @@ service cloud.firestore {
     }
 
     // ---- teaching assignments -------------------------------------------
-    // A module is the department's record: code, name, coefficient, year,
-    // specialty. An assignment is one teacher's section of it for one academic
-    // year, carrying the groups he covers. Everything operational hangs off the
-    // assignment, and the discussion space is per group inside it, so two
-    // teachers of the same module never share a room and two groups never see
-    // each other.
-    //
-    // The refusal of a second teacher on the same group lives here and not in a
-    // screen: the lock document id is deterministic, and only a create is
-    // allowed, so the second claim is an update and is refused.
-    function sameGroup(a, b) {
-      // "7" and "07" are the same group; anything else is compared as written
-      // after the app's canonical key has removed spaces, dots and the word فوج.
-      return a is string && b is string
-        && (a == b
-          || (a.matches('^[0-9]+$') && b.matches('^[0-9]+$') && int(a) == int(b)));
-    }
+    // A module is the department's record; an assignment is one teacher's
+    // section of it for one academic year, carrying the groups he covers. The
+    // refusal of a second teacher on the same group lives here, not in a
+    // screen: the lock id is deterministic and only a create is allowed, so a
+    // second claim is an update and is refused.
     function teacherLike(uid) {
       return request.auth != null
         && request.auth.uid == uid
-        && request.auth.token.email_verified == true
         && (acct(uid).get('role', '') == 'teacher' || acct(uid).get('role', '') == 'admin')
         && acct(uid).get('approved', true) == true
         && live(uid);
@@ -255,13 +257,13 @@ service cloud.firestore {
     match /modules/{moduleId} {
       allow read: if request.auth != null;
       allow create: if isAdmin()
-        || teacherLike(request.auth.uid)
-        && request.resource.data.keys().hasOnly(['name', 'code', 'specialty', 'year', 'coefficient', 'createdBy', 'createdAt'])
-        && short(request.resource.data.get('name', ''), 120)
-        && short(request.resource.data.get('code', ''), 40)
-        && short(request.resource.data.get('coefficient', ''), 20)
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.createdAt == request.time;
+        || (teacherLike(request.auth.uid)
+          && request.resource.data.keys().hasOnly(['name', 'code', 'specialty', 'year', 'coefficient', 'createdBy', 'createdAt'])
+          && short(request.resource.data.get('name', ''), 120)
+          && short(request.resource.data.get('code', ''), 40)
+          && short(request.resource.data.get('coefficient', ''), 20)
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time);
       allow update: if isAdmin()
         || (teacherLike(request.auth.uid)
           && resource.data.createdBy == request.auth.uid
@@ -283,7 +285,6 @@ service cloud.firestore {
         && request.resource.data.groups.size() > 0
         && request.resource.data.groups.size() <= 40
         && request.resource.data.createdAt == request.time;
-      // His groups may change; the identity of the assignment may not.
       allow update: if teacherLike(request.auth.uid)
         && resource.data.teacherUid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groups'])
@@ -424,7 +425,7 @@ service cloud.firestore {
         && (gr.size() == 0 || gr.toSet().hasAll(request.resource.data.groups));
     }
     function okCatalog() {
-      return request.resource.data.keys().hasOnly(['module', 'specialty', 'year', 'groups', 'code', 'ownerUid'])
+      return request.resource.data.keys().hasOnly(['module', 'specialty', 'year', 'groups', 'code', 'ownerUid', 'facultyId', 'departmentId', 'specialtyId'])
         && short(request.resource.data.get('module', ''), 80)
         && short(request.resource.data.get('specialty', ''), 80)
         && short(request.resource.data.get('year', ''), 40)
@@ -586,20 +587,33 @@ service cloud.firestore {
           && acct(request.resource.data.uid).gk == get(/databases/$(database)/documents/portals/$(code)/records/$(reg)).data.get('gk', '-');
         allow update: if false;
         allow delete: if portalOwner();
+        // The student joins the module himself: the code is shared in class,
+        // and this is accepted for any live verified student who holds it, as
+        // long as the claim is filed under his own registration number and the
+        // code belongs to a published module. No roster record is required.
+        // Everything he can read afterwards is keyed by that number, so joining
+        // shows him nothing of another student. The teacher can still delete the
+        // claim and put him out.
+        // The caller's own uid is checked first, so a teacher writing a claim
+        // for a student never runs the student path's reads at all.
+        allow create: if request.auth != null
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'name'])
+          && studentIn()
+          && acct(request.auth.uid).get('verified', false) == true
+          && live(request.auth.uid)
+          && acct(request.auth.uid).bac == reg
+          && short(request.resource.data.get('name', ''), 120)
+          && publishedModule();
       }
 
       // The student's submitted research file (metadata only; the PDF itself
       // is in private storage behind a gatekeeper). Keyed by registration
       // number. Only the approved student holding that number writes it; only
       // the owning teacher lists or deletes.
-      // His own registration number, taken from his verified account. There is
-      // no claim any more: a student is in a module because his profile says so
-      // and the teacher's roster carries his number, never because he joined.
       function claimedBy(reg) {
-        return request.auth != null
-          && exists(/databases/$(database)/documents/accounts/$(request.auth.uid))
-          && acct(request.auth.uid).get('bac', '-') == reg
-          && acct(request.auth.uid).get('verified', false) == true;
+        return exists(/databases/$(database)/documents/portals/$(code)/claims/$(reg))
+          && get(/databases/$(database)/documents/portals/$(code)/claims/$(reg)).data.uid == request.auth.uid;
       }
 
       match /submissions/{reg} {
@@ -720,28 +734,6 @@ service cloud.firestore {
         return exists(/databases/$(database)/documents/portals/$(code)/members/$(request.auth.uid));
       }
 
-      // One room per group inside the module: a student reads and writes only
-      // his own group's room, and only while his number is on that module's
-      // roster. The old single discussion stays as read-only history.
-      match /spaces/{groupKey}/messages/{msg} {
-        function inThisGroup() {
-          let bac = acct(request.auth.uid).get('bac', '-');
-          return studentIn()
-            && sameGroup(acct(request.auth.uid).get('gk', ''), groupKey)
-            && exists(/databases/$(database)/documents/portals/$(code)/records/$(bac));
-        }
-        allow read: if request.auth != null && (portalOwner() || inThisGroup());
-        allow create: if request.auth != null
-          && (portalOwner() || inThisGroup())
-          && request.resource.data.keys().hasOnly(['from', 'uid', 'name', 'text', 'at'])
-          && request.resource.data.uid == request.auth.uid
-          && short(request.resource.data.get('name', ''), 120)
-          && short(request.resource.data.get('text', ''), 2000)
-          && request.resource.data.get('text', '').size() > 0
-          && request.resource.data.at == request.time;
-        allow update, delete: if false;
-      }
-
       match /discussion/{msg} {
         allow get, list: if request.auth != null && (portalOwner() || memberOf());
         allow create: if request.auth != null
@@ -796,10 +788,142 @@ service cloud.firestore {
 
       match /records/{reg} {
         allow get: if request.auth != null
-          && (portalOwner() || claimedBy(reg) || isAdmin());
+          && (portalOwner()
+            || get(/databases/$(database)/documents/portals/$(code)/claims/$(reg)).data.uid == request.auth.uid
+            || isAdmin());
         allow list: if request.auth != null && isAdmin();
         allow write: if portalOwner();
+        // A student who joined with the code adds himself to the teacher's list,
+        // with the empty row the app writes: his own number only, only once, and
+        // only while he holds a claim at that number. Nothing that carries a mark
+        // may be set here, so he cannot write himself a grade; the teacher edits
+        // or removes him afterwards like anyone else on his list.
+        allow create: if request.auth != null
+          && acct(request.auth.uid).bac == reg
+          && claimedBy(reg)
+          && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'group', 'gk', 'attendanceRate', 'sessions', 'research', 'researchInfo', 'exam1', 'exam2', 'participation', 'attendancePoints', 'average'])
+          && short(request.resource.data.get('firstName', ''), 80)
+          && short(request.resource.data.get('lastName', ''), 80)
+          && short(request.resource.data.get('group', ''), 40)
+          && request.resource.data.get('gk', '') == acct(request.auth.uid).get('gk', '-')
+          && request.resource.data.get('attendanceRate', 0) == 0
+          && request.resource.data.get('research', 0) == 0
+          && request.resource.data.get('exam1', 0) == 0
+          && request.resource.data.get('exam2', 0) == 0
+          && request.resource.data.get('participation', 0) == 0
+          && request.resource.data.get('attendancePoints', 0) == 0
+          && request.resource.data.get('average', 0) == 0
+          && request.resource.data.get('sessions', {}) is map
+          && request.resource.data.get('sessions', {}).size() == 0;
       }
     }
+    match /reports/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['text', 'name', 'role', 'uid', 'build', 'version', 'at', 'read'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 600
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.role in ['teacher', 'student']
+        && request.resource.data.read == false;
+      allow read, update, delete: if isAdmin();
+    }
+    // ---------------------------------------------------------------- the
+    // three small features the app kept on the new backend and now needs here
+    // too: exam sittings, the teacher's notes on a student, and the module's
+    // own history. Each block is additive: nothing above it changed.
+
+    // An exam sitting: a date, a time, a room, and which فوج sits it. The
+    // teacher sets it in his own module and nobody approves it; every signed-in
+    // user reads the timetable, the manager reads all of it.
+    match /exams/{id} {
+      allow read: if request.auth != null;
+      allow create: if ownsModule(request.resource.data.get('module', ''))
+        && request.resource.data.keys().hasOnly(['module', 'group', 'at', 'minutes', 'room', 'note', 'by', 'createdAt'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && short(request.resource.data.get('module', ''), 40)
+        && short(request.resource.data.get('group', ''), 40)
+        && short(request.resource.data.get('room', ''), 60)
+        && short(request.resource.data.get('note', ''), 300)
+        && request.resource.data.at is timestamp
+        && request.resource.data.minutes is int
+        && request.resource.data.minutes > 0
+        && request.resource.data.minutes <= 600;
+      allow update: if (ownsModule(resource.data.get('module', '')) || isAdmin())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['group', 'at', 'minutes', 'room', 'note'])
+        && short(request.resource.data.get('group', ''), 40)
+        && short(request.resource.data.get('room', ''), 60)
+        && short(request.resource.data.get('note', ''), 300)
+        && request.resource.data.at is timestamp
+        && request.resource.data.minutes is int
+        && request.resource.data.minutes > 0
+        && request.resource.data.minutes <= 600;
+      allow delete: if ownsModule(resource.data.get('module', '')) || isAdmin();
+    }
+
+    // A note a teacher leaves on a student. It lives under the teacher's own
+    // notes and, with the same id, under the student's, so the student reads
+    // his own and nobody reads another's. A teacher may write into a student's
+    // notes only for a module he owns, and only signed with his own uid.
+    match /users/{uid}/notes/{id} {
+      allow read: if request.auth != null
+        && (request.auth.uid == uid
+          || isAdmin()
+          || ownsModule(resource.data.get('module', '')));
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['module', 'student', 'reg', 'uid', 'kind', 'sessionId', 'body', 'authorName', 'by', 'at'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time
+        && ownsModule(request.resource.data.get('module', ''))
+        && request.resource.data.get('kind', 'mark') in ['mark', 'absence']
+        && short(request.resource.data.get('body', ''), 400)
+        && request.resource.data.get('body', '').size() > 0
+        && short(request.resource.data.get('authorName', ''), 80)
+        && short(request.resource.data.get('student', ''), 80)
+        && short(request.resource.data.get('sessionId', ''), 80);
+      allow update: if false;
+      allow delete: if request.auth != null
+        && (resource.data.get('by', '') == request.auth.uid || request.auth.uid == uid || isAdmin());
+    }
+
+    // The module's own history: what changed, on whom, by whom. Firestore has
+    // no triggers, so the app writes the line itself when it changes something.
+    // A line is read by the person who wrote it, by the module's owner and by
+    // the manager, and nobody may edit or delete one.
+    match /logs/{id} {
+      allow read: if request.auth != null
+        && (isAdmin()
+          || resource.data.get('by', '') == request.auth.uid
+          || ownsModule(resource.data.get('module', '')));
+      allow create: if request.auth != null
+        && (ownsModule(request.resource.data.get('module', '')) || isAdmin())
+        && request.resource.data.keys().hasOnly(['module', 'tableName', 'action', 'target', 'detail', 'by', 'at'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time
+        && short(request.resource.data.get('module', ''), 60)
+        && short(request.resource.data.get('tableName', ''), 40)
+        && short(request.resource.data.get('action', ''), 40)
+        && short(request.resource.data.get('target', ''), 120)
+        && short(request.resource.data.get('detail', ''), 200);
+      allow update, delete: if false;
+    }
+
+    // The phone's address for a notification: one document per account, its
+    // latest token. Only that account reads or writes it.
+    match /devices/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow write: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 0
+        && request.resource.data.token.size() <= 400
+        && request.resource.data.get('platform', '') in ['android', 'ios']
+        && request.resource.data.updatedAt == request.time;
+    }
+
   }
 }

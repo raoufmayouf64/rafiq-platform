@@ -1,3 +1,4 @@
+import 'data/fs_features.dart';
 import 'data/sb.dart';
 
 /// A note the teacher leaves on a student's mark, or on one absence, which
@@ -51,7 +52,7 @@ abstract class NotesApi {
 
 NotesApi Function()? notesApiOverride;
 
-NotesApi notesApi() => notesApiOverride?.call() ?? (kUseSupabase ? _SbNotes() : MemoryNotes());
+NotesApi notesApi() => notesApiOverride?.call() ?? (kUseSupabase ? _SbNotes() : FsNotes());
 
 class _SbNotes implements NotesApi {
   Future<String?> _moduleId(String portalCode) async {

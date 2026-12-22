@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,7 +44,7 @@ class PushRegistrar {
   bool _started = false;
 
   Future<void> start() async {
-    if (_started || !kUseSupabase || uid.isEmpty) return;
+    if (_started || uid.isEmpty) return;
     _started = true;
     try {
       final m = FirebaseMessaging.instance;
@@ -91,6 +92,20 @@ class PushRegistrar {
   /// changes, so a reinstall replaces its old address instead of piling up.
   Future<void> save(String token) async {
     if (token.isEmpty) return;
+    if (!kUseSupabase) {
+      // One document per account: the latest token is the one that matters,
+      // and a reinstall replaces it instead of piling up.
+      try {
+        await FirebaseFirestore.instance.collection('devices').doc(uid).set({
+          'token': token,
+          'platform': Platform.isAndroid ? 'android' : 'ios',
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (_) {
+        // The address is a convenience; a failed write is retried next launch.
+      }
+      return;
+    }
     final now = DateTime.now().toUtc().toIso8601String();
     try {
       final row = await sb

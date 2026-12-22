@@ -1,3 +1,4 @@
+import 'data/fs_features.dart';
 import 'data/sb.dart';
 
 /// One line of the module's own history: what changed, on which student, by
@@ -37,7 +38,7 @@ abstract class ChangeLogApi {
 
 ChangeLogApi Function()? changeLogApiOverride;
 
-ChangeLogApi changeLogApi() => changeLogApiOverride?.call() ?? (kUseSupabase ? _SbLog() : MemoryLog());
+ChangeLogApi changeLogApi() => changeLogApiOverride?.call() ?? (kUseSupabase ? _SbLog() : FsLog());
 
 class _SbLog implements ChangeLogApi {
   Future<String?> _moduleId(String portalCode) async {

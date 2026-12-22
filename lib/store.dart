@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'calc.dart';
 import 'assignments.dart';
+import 'data/fs_features.dart';
 import 'models.dart';
 
 /// Public, PII-free projection of one student for the student portal.
@@ -694,9 +695,29 @@ class FirestoreStore implements DataStore {
   @override
   Future<void> saveCourse(Course c) => _courseDoc.set(c.toMap());
 
+  /// One line of history for a change the teacher just made. Firestore has no
+  /// triggers, so the app writes it here. It never blocks the change.
+  void _log(String table, String action, String target, {String detail = ''}) {
+    final mid = _active;
+    // The history is filed under the module's portal code when it has one, so
+    // the screen that reads it by code finds it. Reading the course document is
+    // cheap and happens after the change, never before it.
+    () async {
+      var code = '';
+      try {
+        final d = await _courseDoc.get(const GetOptions(source: Source.server));
+        code = (d.data()?['portalCode'] ?? '').toString().trim();
+      } catch (_) {
+        code = '';
+      }
+      await writeLog(code.isEmpty ? mid : code, table, action, target, detail: detail);
+    }();
+  }
+
   @override
   Future<void> saveStudent(Student s) {
     final ref = s.id.isEmpty ? _col('students').doc() : _col('students').doc(s.id);
+    _log('students', s.id.isEmpty ? 'add' : 'edit', s.fullName, detail: s.regNo);
     return ref.set({...s.toMap(), 'mid': _active});
   }
 
@@ -761,7 +782,10 @@ class FirestoreStore implements DataStore {
   }
 
   @override
-  Future<void> addSession(Session s) => _col('sessions').doc().set({...s.toMap(), 'mid': _active});
+  Future<void> addSession(Session s) {
+    _log('sessions', 'add', '${s.number}');
+    return _col('sessions').doc().set({...s.toMap(), 'mid': _active});
+  }
 
   @override
   Future<void> deleteSession(String id) async {
@@ -785,6 +809,7 @@ class FirestoreStore implements DataStore {
 
   @override
   Future<void> setAllPresent(String sessionId, List<String> studentIds) async {
+    _log('attendance', 'present', sessionId, detail: '${studentIds.length}');
     for (var i = 0; i < studentIds.length; i += 400) {
       final b = db.batch();
       for (final id in studentIds.skip(i).take(400)) {
@@ -800,8 +825,10 @@ class FirestoreStore implements DataStore {
   }
 
   @override
-  Future<void> saveGrades(String studentId, ManualGrades g) =>
-      _col('grades').doc(studentId).set(g.toMap());
+  Future<void> saveGrades(String studentId, ManualGrades g) {
+    _log('grades', 'set', studentId);
+    return _col('grades').doc(studentId).set(g.toMap());
+  }
 
   @override
   Future<void> clearRecords() async {
