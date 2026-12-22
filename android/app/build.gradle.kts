@@ -7,7 +7,8 @@ plugins {
 android {
     namespace = "com.rafiq.platform"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // Preinstalled on GitHub's Ubuntu runner, and newer than Flutter's r28 minimum.
+    ndkVersion = "29.0.14206865"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
