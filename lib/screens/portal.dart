@@ -592,7 +592,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       Row(children: [
         Expanded(child: Kpi(label: 'نسبة حضورك', value: rate == null ? '—' : '${(rate * 100).round()}%', icon: Icons.fact_check_outlined)),
         const SizedBox(width: 10),
-        Expanded(child: Kpi(label: 'نقاط الأعمال الموجهة /20', value: Calc.fmt(avg), icon: Icons.grade_outlined)),
+        Expanded(child: Kpi(label: 'نقاط المراقبة المستمرة /20', value: Calc.fmt(avg), icon: Icons.grade_outlined)),
       ]),
       const SizedBox(height: 8),
       if (r['researchInfo'] != null)
@@ -684,7 +684,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         ),
       DsCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const DsHead(icon: Icons.grade_outlined, title: 'النقاط', subtitle: 'نقاط الأعمال الموجهة من 20'),
+          const DsHead(icon: Icons.grade_outlined, title: 'النقاط', subtitle: 'نقاط المراقبة المستمرة من 20'),
           const SizedBox(height: 12),
           gradeRow('البحوث', n('research'), 6),
           gradeRow('الامتحان 1', n('exam1'), 5),

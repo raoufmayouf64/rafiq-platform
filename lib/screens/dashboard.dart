@@ -37,7 +37,7 @@ class DashboardScreen extends StatelessWidget {
             stats: [
               ('طالب مسجّل', '${s.students.length}'),
               ('الحضور', att == null ? '—' : '${(att * 100).round()}%'),
-              ('نقاط الأعمال الموجهة', Calc.fmt(avg)),
+              ('نقاط المراقبة المستمرة', Calc.fmt(avg)),
             ],
           ),
           const SizedBox(height: 12),
@@ -197,7 +197,7 @@ class _Hero extends StatelessWidget {
                   stats[i].$2,
                   style: numStyle(size: 19, weight: FontWeight.w800, color: Colors.white),
                 ),
-                // Two lines: «نقاط الأعمال الموجهة» is a long name for a
+                // Two lines: «نقاط المراقبة المستمرة» is a long name for a
                 // third of the hero, and cutting it to «نقاط الأعمال المو…»
                 // would hide the number's own name.
                 Text(stats[i].$1,

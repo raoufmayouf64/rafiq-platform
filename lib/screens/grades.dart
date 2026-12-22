@@ -73,7 +73,7 @@ class _GradesScreenState extends State<GradesScreen> {
               Text('نقاط الحضور: ${Calc.attendanceNote(app.view, st.id)}',
                   style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
               const SizedBox(height: 2),
-              Text('نقاط الأعمال الموجهة: ${Calc.fmt(Calc.average(app.view, st.id))} من 20',
+              Text('نقاط المراقبة المستمرة: ${Calc.fmt(Calc.average(app.view, st.id))} من 20',
                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
               // A sentence the student will read on his own screen.
@@ -251,7 +251,7 @@ class _GradesScreenState extends State<GradesScreen> {
                               Text('${list.length}', style: numStyle(size: 12.5, weight: FontWeight.w700)),
                             ]),
                             const SizedBox(height: 2),
-                            Text('الرقم الكبير: نقاط الأعمال الموجهة من 20',
+                            Text('الرقم الكبير: نقاط المراقبة المستمرة من 20',
                                 style: TextStyle(color: AppColors.muted, fontSize: 11)),
                           ]),
                           const Spacer(),
