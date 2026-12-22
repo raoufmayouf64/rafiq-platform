@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>رفيق — رابط الحساب</title>
+<link rel="icon" href="/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --page:#F1F3F6; --card:#FFFFFF; --teal:#0E6E96; --teal-deep:#0A5C7D;
+    --pale:#DDEBF4; --soft:#F3F5F7; --line:#E3E8ED; --ink:#14202B;
+    --muted:#6B7885; --body:#4E5C68; --good:#15803D; --bad:#B91C1C; --warn:#B45309;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--page); color:var(--ink);
+    font-family:'Tajawal',system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+    display:flex; align-items:center; justify-content:center;
+    padding:24px 16px; min-height:100dvh;
+  }
+  .wrap{width:100%; max-width:440px}
+  .brand{display:flex; flex-direction:column; align-items:center; gap:8px; margin-bottom:18px}
+  .brand img{height:112px; width:auto; display:block}
+  .brand .tagline{font-size:12.5px; font-weight:500; color:#5F6D79; text-align:center; line-height:1.5; margin:0}
+  .card{
+    background:var(--card); border-radius:24px; padding:22px 20px 20px;
+    box-shadow:0 8px 22px rgba(11,35,51,.07);
+  }
+  .head{display:flex; align-items:flex-start; gap:12px; margin-bottom:18px}
+  .tile{
+    flex:0 0 auto; width:46px; height:46px; border-radius:14px; background:var(--pale);
+    display:flex; align-items:center; justify-content:center; color:var(--teal-deep);
+  }
+  .tile svg{width:24px; height:24px; display:block}
+  .head h1{margin:0; font-size:20px; font-weight:800; line-height:1.35}
+  .head p{margin:4px 0 0; font-size:12.5px; font-weight:500; color:#5F6D79; line-height:1.6}
+  label{display:block; font-size:12.5px; font-weight:700; color:var(--ink); margin:0 0 6px}
+  input{
+    width:100%; padding:14px 14px; font-size:15px; font-family:inherit; color:var(--ink);
+    border:1px solid var(--line); border-radius:14px; background:#fff; outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  input:focus{border-color:var(--teal); box-shadow:0 0 0 3px rgba(14,110,150,.12)}
+  .field{margin-bottom:12px}
+  .hint{font-size:11.5px; color:var(--muted); margin:6px 2px 0; line-height:1.5}
+  button.primary{
+    width:100%; margin-top:16px; padding:15px 16px; border:0; border-radius:16px;
+    background:var(--teal); color:#fff; font-family:inherit; font-size:15px; font-weight:800;
+    box-shadow:0 6px 16px rgba(14,110,150,.35); cursor:pointer;
+  }
+  button.primary:active{background:var(--teal-deep)}
+  button.primary[disabled]{opacity:.6; box-shadow:none; cursor:default}
+  .note{
+    display:flex; gap:10px; align-items:flex-start; padding:13px 14px; border-radius:14px;
+    background:var(--soft); color:var(--body); font-size:13px; line-height:1.7; margin-top:12px;
+  }
+  .note svg{width:19px; height:19px; flex:0 0 auto; margin-top:2px}
+  .note.ok{background:#E8F6EE; color:#14603A}
+  .note.bad{background:#FDECEC; color:#8A1C1C}
+  .note.warn{background:#FFF6E5; color:#7A4A08}
+  .note b{font-weight:800}
+  .who{font-size:12.5px; color:var(--muted); margin:0 0 14px; word-break:break-all}
+  .foot{text-align:center; font-size:11.5px; color:#7A8794; margin-top:16px; line-height:1.6}
+  .hide{display:none !important}
+  .spin{
+    width:26px; height:26px; border-radius:50%; border:3px solid var(--pale);
+    border-top-color:var(--teal); animation:sp .8s linear infinite; margin:4px auto 12px;
+  }
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .center{text-align:center}
+  a.link{color:var(--teal); font-weight:700; text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <img src="/logo.png" alt="شعار جامعة المسيلة — منصة رفيق">
+    <p class="tagline">نظام المتابعة البيداغوجية وإدارة الحضور والتقييمات</p>
+  </div>
+
+  <div class="card">
+    <!-- loading -->
+    <div id="s-loading" class="center">
+      <div class="spin"></div>
+      <p class="hint">نتحقق من الرابط…</p>
+    </div>
+
+    <!-- reset password form -->
+    <section id="s-reset" class="hide">
+      <div class="head">
+        <div class="tile" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 15v2"/></svg>
+        </div>
+        <div>
+          <h1>كلمة سر جديدة</h1>
+          <p>اكتب كلمة السر الجديدة لحسابك في رفيق.</p>
+        </div>
+      </div>
+      <p class="who" id="reset-email"></p>
+      <form id="reset-form" novalidate>
+        <div class="field">
+          <label for="p1">كلمة السر الجديدة</label>
+          <input id="p1" type="password" autocomplete="new-password" minlength="8" required>
+        </div>
+        <div class="field">
+          <label for="p2">أعد كتابتها</label>
+          <input id="p2" type="password" autocomplete="new-password" minlength="8" required>
+        </div>
+        <p class="hint">8 أحرف على الأقل.</p>
+        <div id="reset-error" class="note bad hide" role="alert"></div>
+        <button id="reset-go" class="primary" type="submit">حفظ كلمة السر</button>
+      </form>
+    </section>
+
+    <!-- done: password saved -->
+    <section id="s-done" class="hide">
+      <div class="head">
+        <div class="tile" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        </div>
+        <div>
+          <h1>تم حفظ كلمة السر</h1>
+          <p>كلمة السر الجديدة صارت فعّالة على حسابك.</p>
+        </div>
+      </div>
+      <div class="note ok">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.2L4 17.2z"/></svg>
+        <span>ارجع إلى تطبيق رفيق وسجّل الدخول بالبريد وكلمة السر الجديدة.</span>
+      </div>
+      <a id="continue-done" class="hide" href="#"><button class="primary" type="button">الرجوع إلى رفيق</button></a>
+    </section>
+
+    <!-- done: email verified -->
+    <section id="s-verified" class="hide">
+      <div class="head">
+        <div class="tile" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        </div>
+        <div>
+          <h1>تم تأكيد بريدك</h1>
+          <p>بريد حسابك في رفيق صار مؤكداً.</p>
+        </div>
+      </div>
+      <div class="note ok">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.2L4 17.2z"/></svg>
+        <span>ارجع إلى تطبيق رفيق وواصل عملك.</span>
+      </div>
+      <a id="continue-verified" class="hide" href="#"><button class="primary" type="button">الرجوع إلى رفيق</button></a>
+    </section>
+
+    <!-- done: email recovered -->
+    <section id="s-recovered" class="hide">
+      <div class="head">
+        <div class="tile" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+        </div>
+        <div>
+          <h1>تم استرجاع البريد</h1>
+          <p>رجع بريد حسابك إلى العنوان السابق.</p>
+        </div>
+      </div>
+      <p class="who" id="recovered-email"></p>
+      <div class="note ok">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.2L4 17.2z"/></svg>
+        <span>ارجع إلى تطبيق رفيق وسجّل الدخول بالعنوان المسترجع.</span>
+      </div>
+      <a id="continue-recovered" class="hide" href="#"><button class="primary" type="button">الرجوع إلى رفيق</button></a>
+    </section>
+
+    <!-- dead link / expired / unknown -->
+    <section id="s-dead" class="hide">
+      <div class="head">
+        <div class="tile" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5v.01"/></svg>
+        </div>
+        <div>
+          <h1 id="dead-title">هذا الرابط لم يعد صالحاً</h1>
+          <p id="dead-sub">انتهت صلاحيته أو استُعمل من قبل.</p>
+        </div>
+      </div>
+      <div class="note warn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 21h20z"/><path d="M12 9v5"/><path d="M12 18v.01"/></svg>
+        <span id="dead-body">اطلب رابطاً جديداً من شاشة الدخول في تطبيق رفيق: «نسيت كلمة السر؟».</span>
+      </div>
+    </section>
+  </div>
+
+  <p class="foot">هذه الصفحة تابعة لمنصة رفيق — جامعة المسيلة.</p>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {
+  getAuth, verifyPasswordResetCode, confirmPasswordReset, applyActionCode, checkActionCode
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+
+const q = new URLSearchParams(location.search);
+const mode = q.get('mode') || '';
+const oobCode = q.get('oobCode') || '';
+const apiKey = q.get('apiKey') || '';
+const continueUrl = q.get('continueUrl') || '';
+
+const $ = (id) => document.getElementById(id);
+const show = (id) => {
+  for (const s of document.querySelectorAll('section, #s-loading')) s.classList.add('hide');
+  $(id).classList.remove('hide');
+};
+const showDead = (title, sub, body) => {
+  if (title) $('dead-title').textContent = title;
+  if (sub) $('dead-sub').textContent = sub;
+  if (body) $('dead-body').textContent = body;
+  show('s-dead');
+};
+const wireContinue = (id) => {
+  if (!continueUrl) return;
+  try {
+    const u = new URL(continueUrl);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return;
+    const a = $(id);
+    a.href = u.toString();
+    a.classList.remove('hide');
+  } catch (_) {}
+};
+
+// Firebase reports an expired or already used link as invalid-action-code, and
+// a code that belongs to a different project as invalid-api-key. Both mean the
+// same thing to the person: ask for a new link.
+function deadFromError(e) {
+  const code = (e && e.code) || '';
+  if (code === 'auth/expired-action-code') {
+    showDead('انتهت صلاحية الرابط', 'الرابط صالح لمدة محدودة فقط.', 'اطلب رابطاً جديداً من شاشة الدخول في تطبيق رفيق: «نسيت كلمة السر؟».');
+    return;
+  }
+  if (code === 'auth/user-disabled') {
+    showDead('الحساب موقوف', 'لا يمكن تغيير كلمة السر لهذا الحساب الآن.', 'راجع إدارة المنصة في جامعتك.');
+    return;
+  }
+  showDead('هذا الرابط لم يعد صالحاً', 'انتهت صلاحيته أو استُعمل من قبل.', 'اطلب رابطاً جديداً من شاشة الدخول في تطبيق رفيق: «نسيت كلمة السر؟».');
+}
+
+async function main() {
+  if (!apiKey) return showDead('الرابط ناقص', 'افتح الرابط كما وصلك في البريد.', 'اطلب رابطاً جديداً من شاشة الدخول في تطبيق رفيق: «نسيت كلمة السر؟».');
+  if (!oobCode) return showDead('الرابط ناقص', 'افتح الرابط كما وصلك في البريد.', 'اطلب رابطاً جديداً من شاشة الدخول في تطبيق رفيق: «نسيت كلمة السر؟».');
+
+  const app = initializeApp({ apiKey, authDomain: 'rafiq-platform-cad61.firebaseapp.com' });
+  const auth = getAuth(app);
+
+  try {
+    if (mode === 'resetPassword') {
+      const email = await verifyPasswordResetCode(auth, oobCode);
+      $('reset-email').textContent = email ? ('الحساب: ' + email) : '';
+      show('s-reset');
+      const form = $('reset-form');
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const p1 = $('p1').value, p2 = $('p2').value;
+        const err = $('reset-error');
+        err.classList.add('hide');
+        const fail = (msg) => { err.textContent = msg; err.classList.remove('hide'); };
+        if (p1.length < 8) return fail('كلمة السر قصيرة: 8 أحرف على الأقل.');
+        if (p1 !== p2) return fail('الكلمتان غير متطابقتين.');
+        const go = $('reset-go');
+        go.disabled = true;
+        go.textContent = 'نحفظ…';
+        try {
+          await confirmPasswordReset(auth, oobCode, p1);
+          show('s-done');
+          wireContinue('continue-done');
+        } catch (e) {
+          go.disabled = false;
+          go.textContent = 'حفظ كلمة السر';
+          const code = (e && e.code) || '';
+          if (code === 'auth/weak-password') return fail('كلمة السر ضعيفة. استعمل 8 أحرف على الأقل.');
+          if (code === 'auth/expired-action-code' || code === 'auth/invalid-action-code') return deadFromError(e);
+          fail('تعذر حفظ كلمة السر الآن. أعد المحاولة.');
+        }
+      });
+      return;
+    }
+
+    if (mode === 'verifyEmail') {
+      await applyActionCode(auth, oobCode);
+      show('s-verified');
+      wireContinue('continue-verified');
+      return;
+    }
+
+    if (mode === 'recoverEmail') {
+      const info = await checkActionCode(auth, oobCode);
+      const restored = (info && info.data && info.data.email) || '';
+      await applyActionCode(auth, oobCode);
+      $('recovered-email').textContent = restored ? ('البريد: ' + restored) : '';
+      show('s-recovered');
+      wireContinue('continue-recovered');
+      return;
+    }
+
+    if (mode === 'signIn' || mode === 'recoverEmailPassword') {
+      return showDead('رابط غير معروف', 'هذا النوع من الروابط غير مستعمل في رفيق.', 'ارجع إلى تطبيق رفيق وابدأ من شاشة الدخول.');
+    }
+
+    showDead('رابط غير معروف', 'هذا الرابط لا يخص إعادة تعيين كلمة السر ولا تأكيد البريد.', 'ارجع إلى تطبيق رفيق وابدأ من شاشة الدخول.');
+  } catch (e) {
+    deadFromError(e);
+  }
+}
+
+main();
+</script>
+</body>
+</html>
