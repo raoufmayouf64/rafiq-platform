@@ -43,3 +43,6 @@ jobs:
           path: site
       - id: deployment
         uses: actions/deploy-pages@v4
+
+# Triggered again after the github-pages environment was allowed to deploy
+# from candidate/1.6.9-29; without that rule every Pages deploy is refused.
