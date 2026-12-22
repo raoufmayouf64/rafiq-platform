@@ -274,8 +274,9 @@ class _GradesScreenState extends State<GradesScreen> {
                     final st = row as Student;
                     final g = s.grades[st.id] ?? const ManualGrades();
                     final avg = Calc.average(s, st.id);
-                    final label = Calc.statusLabel(avg);
-                    final tone = statusColor(label);
+                    // No pass/remedial badge on this row: the number is what the
+                    // teacher reads here. The status itself still exists in
+                    // Calc.statusLabel, which the Excel export uses.
                     // Named in full: «ا1» and «ا2» at this size read as noise.
                     final marks = [
                       ('بحوث', g.research),
@@ -302,15 +303,6 @@ class _GradesScreenState extends State<GradesScreen> {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: tone.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(label, style: TextStyle(fontSize: 11, color: tone, fontWeight: FontWeight.w700)),
-                            ),
-                            const SizedBox(width: 10),
                             Text(Calc.fmt(avg), style: numStyle(size: 19, weight: FontWeight.w800)),
                           ]),
                           const SizedBox(height: 10),
