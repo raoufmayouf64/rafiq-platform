@@ -17,6 +17,12 @@ on:
 permissions:
   actions: read
   contents: write
+# One publish at a time. Two builds finishing together used to race for the
+# same tag and the same "latest": the later publication won even when it was
+# the older build.
+concurrency:
+  group: publish-apk
+  cancel-in-progress: false
 jobs:
   link:
     # Publishing is a deliberate act, never a side effect of a build. The job
@@ -70,6 +76,23 @@ jobs:
           python3 tools/check_apk_alignment.py "$APK" || { echo "ABORT: misaligned APK"; exit 1; }
           ls -l "$APK"
           md5sum "$APK" | tee /tmp/apk.md5
+          # The build this file actually is, read from the file itself.
+          VER=$("$BT/aapt2" dump badging "$APK" | grep -o "versionCode='[0-9]*'" | grep -o "[0-9]*" | head -1)
+          [ -n "$VER" ] || { echo "ABORT: the apk carries no versionCode"; exit 1; }
+          # Never let a lower build become the current release, however late it
+          # finishes: the newest build stays the newest, and the updater's
+          # "latest" cannot go backwards.
+          HIGHEST=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.draft==false and .prerelease==false) | .tag_name | split("-") | last | tonumber? // empty] | max // 0')
+          echo "this apk is build $VER; the highest published build is $HIGHEST"
+          if [ "$VER" -le "$HIGHEST" ]; then
+            echo "SKIP: build $VER is not newer than the published build $HIGHEST. It is not uploaded and cannot become the current release."
+            {
+              echo "### APK"
+              echo "skipped: build $VER is not newer than the published build $HIGHEST"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           RESP=$(curl -sS --retry 2 --retry-delay 5 -F "file=@$APK" https://upload.gofile.io/uploadfile)
           echo "$RESP"
           STATUS=$(printf '%s' "$RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))')
@@ -80,9 +103,6 @@ jobs:
           # that URL returns the apk itself, which is what the in-app update
           # needs. One tag per build, so a client can never get an older file
           # behind a link that says it is newer.
-          gh api "repos/$GITHUB_REPOSITORY/contents/pubspec.yaml?ref=$SHA" --jq .content | base64 -d > /tmp/pubspec.yaml
-          VER=$(grep -m1 '^version:' /tmp/pubspec.yaml | cut -d+ -f2 | tr -d ' \r')
-          [ -n "$VER" ] || { echo "ABORT: no build number in pubspec"; exit 1; }
           TAG="v1.6.9-$VER"
           SIZE=$(stat -c %s "$APK")
           gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "1.6.9 build $VER" \
