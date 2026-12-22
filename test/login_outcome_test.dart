@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuthException;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,14 @@ import 'package:rafiq_app/theme.dart';
 class _Svc extends FirebaseAuthService {
   _Svc() : super(listsLoader: () async => const CatalogLists());
   Object? failWith;
+  Object? resetFailure;
+  final resetAddresses = <String>[];
+
+  @override
+  Future<void> resetPassword(String email) async {
+    resetAddresses.add(email);
+    if (resetFailure != null) throw resetFailure!;
+  }
   int signInCalls = 0;
 
   @override
@@ -87,6 +96,45 @@ void main() {
     expect(find.text('نسيت كلمة السر؟'), findsOneWidget);
     expect(find.text('إنشاء حساب جديد'), findsOneWidget);
     await shot(t, 'lg1_login_clean');
+  });
+
+  testWidgets('Firebase forgot-password opens a one-field screen and sends only the address', (t) async {
+    await t.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final svc = _Svc();
+    await t.pumpWidget(host(AuthScreen(service: svc)));
+    await t.pump();
+    await t.tap(find.text('نسيت كلمة السر؟'));
+    await t.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('البريد الإلكتروني'), findsOneWidget);
+    expect(find.text('كلمة السر'), findsNothing);
+    expect(find.text('إرسال الرابط'), findsOneWidget);
+    expect(svc.resetAddresses, isEmpty);
+    await shot(t, 'rafiq-firebase-reset-email');
+    await t.tap(find.text('إرسال الرابط'));
+    await t.pumpAndSettle();
+    expect(svc.resetAddresses, isEmpty);
+    expect(find.text('أدخل بريداً إلكترونياً صحيحاً.'), findsOneWidget);
+    await t.enterText(find.byType(TextField), ' Student@Example.invalid ');
+    await t.tap(find.text('إرسال الرابط'));
+    await t.pumpAndSettle();
+    expect(svc.resetAddresses, ['student@example.invalid']);
+    expect(find.text('إذا كان البريد مسجّلاً، سيصلك رابط إعادة التعيين.'), findsOneWidget);
+    await shot(t, 'rafiq-firebase-reset-confirmation');
+    await t.tap(find.text('إرسال الرابط'), warnIfMissed: false);
+    await t.pumpAndSettle();
+    expect(svc.resetAddresses, hasLength(1));
+  });
+
+  testWidgets('Firebase reset does not reveal whether an address is registered', (t) async {
+    final svc = _Svc()..resetFailure = FirebaseAuthException(code: 'user-not-found');
+    await t.pumpWidget(host(ResetEmailScreen(service: svc, initialEmail: 'nobody@example.invalid')));
+    await t.pump();
+    await t.tap(find.text('إرسال الرابط'));
+    await t.pumpAndSettle();
+    expect(find.text('إذا كان البريد مسجّلاً، سيصلك رابط إعادة التعيين.'), findsOneWidget);
+    expect(find.text('البريد أو كلمة السر غير صحيحة.'), findsNothing);
   });
 
   testWidgets('the gate\'s refusal is the first line the login screen shows', (t) async {
