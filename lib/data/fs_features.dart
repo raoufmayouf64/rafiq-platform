@@ -204,30 +204,25 @@ class FsNotes implements NotesApi {
       'by': _me,
       'at': FieldValue.serverTimestamp(),
     };
-    await mine.set(data);
+    final batch = db.batch()..set(mine, data);
     if (studentUid.isNotEmpty && studentUid != _me) {
-      try {
-        await db.collection('users').doc(studentUid).collection('notes').doc(mine.id).set(data);
-      } catch (_) {
-        // The note stays in the teacher's own list; the student gets it the
-        // next time his account can be reached.
-      }
+      batch.set(db.collection('users').doc(studentUid).collection('notes').doc(mine.id), data);
     }
+    await batch.commit();
   }
 
   @override
   Future<void> remove(StudentNote n) async {
     if (n.id.isEmpty) return;
-    try {
-      final d = await db.collection('users').doc(_me).collection('notes').doc(n.id).get();
-      final studentUid = (d.data()?['uid'] ?? '').toString();
-      await db.collection('users').doc(_me).collection('notes').doc(n.id).delete();
-      if (studentUid.isNotEmpty && studentUid != _me) {
-        await db.collection('users').doc(studentUid).collection('notes').doc(n.id).delete();
-      }
-    } catch (_) {
-      // Nothing to undo: the note is either gone or was never there.
+    final own = db.collection('users').doc(_me).collection('notes').doc(n.id);
+    final d = await own.get(const GetOptions(source: Source.server));
+    if (!d.exists) return;
+    final studentUid = (d.data()?['uid'] ?? '').toString();
+    final batch = db.batch()..delete(own);
+    if (studentUid.isNotEmpty && studentUid != _me) {
+      batch.delete(db.collection('users').doc(studentUid).collection('notes').doc(n.id));
     }
+    await batch.commit();
   }
 
   @override
