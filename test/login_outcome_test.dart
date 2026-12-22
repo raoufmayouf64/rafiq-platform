@@ -78,6 +78,17 @@ void main() {
     loginRefusal.value = null;
   });
 
+  testWidgets('the login card offers no role choice', (t) async {
+    await t.pumpWidget(host(AuthScreen(service: _Svc())));
+    await t.pump();
+    expect(find.text('أستاذ'), findsNothing);
+    expect(find.text('طالب'), findsNothing);
+    expect(find.text('دخول'), findsOneWidget);
+    expect(find.text('نسيت كلمة السر؟'), findsOneWidget);
+    expect(find.text('إنشاء حساب جديد'), findsOneWidget);
+    await shot(t, 'lg1_login_clean');
+  });
+
   testWidgets('the gate\'s refusal is the first line the login screen shows', (t) async {
     loginRefusal.value = 'هذا حساب طالب — بدّل الدور إلى طالب، ومن بعد سجّل الدخول.';
     await t.pumpWidget(host(AuthScreen(service: _Svc())));
@@ -117,13 +128,12 @@ void main() {
     expect(find.textContaining('أدخل كلمة السر'), findsOneWidget);
   });
 
-  testWidgets('a press hands the chosen role and the typed address to the gate', (t) async {
+  testWidgets('a press hands the typed address to the gate, and no role', (t) async {
     final svc = _Svc();
     await t.pumpWidget(host(AuthScreen(service: svc)));
     await t.pump();
     await press(t, 'prof@univ-msila.dz', 'longenough1');
     expect(pendingSignIn.value, isNotNull);
-    expect(pendingSignIn.value!.teacher, isTrue);
     expect(pendingSignIn.value!.email, 'prof@univ-msila.dz');
   });
 }

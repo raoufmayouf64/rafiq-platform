@@ -124,7 +124,9 @@ class _AuthGateState extends State<AuthGate> {
     try {
       final acc = await service.currentAccount();
       if (acc != null) {
-        refusal = signInRefusal(teacher: intent.teacher, email: intent.email, role: acc.role);
+        // The role is the account's, never the screen's. Only the teacher
+        // domain rule can still refuse here.
+        refusal = signInRefusal(teacher: acc.isTeacher, email: intent.email, role: acc.role);
       }
     } catch (_) {
       // The account could not be read; the gate below says that in its own line

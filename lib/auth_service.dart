@@ -57,9 +57,10 @@ String signInRefusal({required bool teacher, required String email, required Str
 /// moment a session appears, so a role that does not match is refused while the
 /// login screen is still the one on screen.
 class SignInIntent {
-  final bool teacher;
+  /// Only the address that was typed. The role is never sent from the login
+  /// screen: the account's own role decides where it lands.
   final String email;
-  const SignInIntent({required this.teacher, required this.email});
+  const SignInIntent({required this.email});
 }
 
 final ValueNotifier<SignInIntent?> pendingSignIn = ValueNotifier<SignInIntent?>(null);

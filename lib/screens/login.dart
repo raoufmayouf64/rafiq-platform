@@ -120,7 +120,7 @@ class _AuthScreenState extends State<AuthScreen> {
         // The role picked here is a choice, not the account's role. The gate
         // checks it the moment the session appears and turns a mismatch back
         // with a line, so the login screen is never swapped away in silence.
-        pendingSignIn.value = SignInIntent(teacher: teacher, email: email.text.trim());
+        pendingSignIn.value = SignInIntent(email: email.text.trim());
         try {
           await widget.service.signIn(email.text, pass.text);
         } catch (e) {
@@ -275,8 +275,10 @@ class _AuthScreenState extends State<AuthScreen> {
                 Text('نظام المتابعة البيداغوجية وإدارة الحضور والتقييمات',
                     textAlign: TextAlign.center, style: Ds.sub),
                 const SizedBox(height: 18),
-                // The teacher/student choice picks the sign-up form only: at
-                // login the account itself decides where the user lands.
+                // The teacher/student choice exists only where an account is
+                // being created. At login there is nothing to choose: the
+                // account's own role decides where he lands.
+                if (signup)
                 SegmentedButton<bool>(
                   style: SegmentedButton.styleFrom(
                     backgroundColor: Ds.card,
