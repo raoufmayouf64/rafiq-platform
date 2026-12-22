@@ -114,12 +114,24 @@ service cloud.firestore {
     // or the published portal, both keyed by the portal code.
     function ownsModule(code) {
       return request.auth != null
-        && code is string
-        && code.size() > 0
-        && ((exists(/databases/$(database)/documents/modules/$(code))
-            && get(/databases/$(database)/documents/modules/$(code)).data.get('createdBy', '') == request.auth.uid)
-          || (exists(/databases/$(database)/documents/portals/$(code))
-            && get(/databases/$(database)/documents/portals/$(code)).data.get('ownerUid', '') == request.auth.uid));
+        && code is string && code.matches('^[A-Za-z0-9_-]{1,40}$')
+        && ((exists(/databases/$(database)/documents/portals/$(code))
+            && get(/databases/$(database)/documents/portals/$(code)).data.get('ownerUid', '') == request.auth.uid)
+          || (!exists(/databases/$(database)/documents/portals/$(code))
+            && exists(/databases/$(database)/documents/modules/$(code))
+            && get(/databases/$(database)/documents/modules/$(code)).data.get('createdBy', '') == request.auth.uid));
+    }
+
+    // The current claim, approved student account and registration must agree.
+    function validModuleClaim(code, reg, uid) {
+      let claim = /databases/$(database)/documents/portals/$(code)/claims/$(reg);
+      let account = /databases/$(database)/documents/accounts/$(uid);
+      return short(reg, 24) && reg.matches('^[a-z0-9_-]+$')
+        && exists(claim) && get(claim).data.get('uid', '') == uid
+        && exists(account) && get(account).data.get('role', '') == 'student'
+        && get(account).data.get('verified', false) == true
+        && get(account).data.get('status', 'active') == 'active'
+        && get(account).data.get('bac', '').lower().replace('/', '_').replace(' ', '') == reg;
     }
 
     match /registry/{doc} {
@@ -152,9 +164,11 @@ service cloud.firestore {
       allow create: if request.auth != null && request.auth.uid == uid
         && (!exists(/databases/$(database)/documents/settings/registration)
           || get(/databases/$(database)/documents/settings/registration).data.get('open', true) == true)
-        && request.resource.data.keys().hasOnly(['role', 'first', 'last', 'email', 'approved', 'bac', 'module', 'specialty', 'year', 'group', 'tid', 'gk'])
+        && request.resource.data.keys().hasOnly(['role', 'first', 'last', 'email', 'approved', 'bac', 'module', 'specialty', 'year', 'group', 'tid', 'gk', 'facultyId', 'departmentId', 'specialtyId'])
         && request.resource.data.get('email', request.auth.token.email) == request.auth.token.email
         && request.resource.data.role in ['teacher', 'student']
+        && (request.resource.data.role == 'student'
+            || !request.resource.data.keys().hasAny(['facultyId', 'departmentId', 'specialtyId']))
         && (request.resource.data.role == 'student'
             || request.resource.data.get('approved', true) == false)
         && short(request.resource.data.get('first', ''), 60)
@@ -167,6 +181,9 @@ service cloud.firestore {
                 && short(request.resource.data.get('year', ''), 40)
                 && short(request.resource.data.get('group', ''), 40)
                 && short(request.resource.data.get('tid', ''), 64)
+                && short(request.resource.data.get('facultyId', ''), 80)
+                && short(request.resource.data.get('departmentId', ''), 80)
+                && short(request.resource.data.get('specialtyId', ''), 80)
                 && request.resource.data.get('gk', '') is string && request.resource.data.get('gk', '').size() >= 1));
       // A teacher accepts himself, once, when his own mailbox proves it: the token
       // carries a verified address that ends in .dz, the profile is a teacher's, and the
@@ -839,8 +856,11 @@ service cloud.firestore {
     // teacher sets it in his own module and nobody approves it; every signed-in
     // user reads the timetable, the manager reads all of it.
     match /exams/{id} {
-      allow read: if request.auth != null;
-      allow create: if ownsModule(request.resource.data.get('module', ''))
+      allow read: if request.auth != null && (isAdmin()
+        || ownsModule(resource.data.get('module', ''))
+        || (studentIn() && validModuleClaim(resource.data.get('module', ''),
+          acct(request.auth.uid).get('bac', '').lower().replace('/', '_').replace(' ', ''), request.auth.uid)));
+      allow create: if teacherLike(request.auth.uid) && ownsModule(request.resource.data.get('module', ''))
         && request.resource.data.keys().hasOnly(['module', 'group', 'at', 'minutes', 'room', 'note', 'by', 'createdAt'])
         && request.resource.data.by == request.auth.uid
         && request.resource.data.createdAt == request.time
@@ -852,7 +872,7 @@ service cloud.firestore {
         && request.resource.data.minutes is int
         && request.resource.data.minutes > 0
         && request.resource.data.minutes <= 600;
-      allow update: if (ownsModule(resource.data.get('module', '')) || isAdmin())
+      allow update: if teacherLike(request.auth.uid) && ownsModule(resource.data.get('module', ''))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['group', 'at', 'minutes', 'room', 'note'])
         && short(request.resource.data.get('group', ''), 40)
         && short(request.resource.data.get('room', ''), 60)
@@ -861,23 +881,22 @@ service cloud.firestore {
         && request.resource.data.minutes is int
         && request.resource.data.minutes > 0
         && request.resource.data.minutes <= 600;
-      allow delete: if ownsModule(resource.data.get('module', '')) || isAdmin();
+      allow delete: if teacherLike(request.auth.uid) && ownsModule(resource.data.get('module', ''));
     }
 
-    // A note a teacher leaves on a student. It lives under the teacher's own
-    // notes and, with the same id, under the student's, so the student reads
-    // his own and nobody reads another's. A teacher may write into a student's
-    // notes only for a module he owns, and only signed with his own uid.
+    // Teacher and recipient get separate private copies. A recipient copy must
+    // match an active, verified student's claim in this exact portal.
     match /users/{uid}/notes/{id} {
-      allow read: if request.auth != null
-        && (request.auth.uid == uid
-          || isAdmin()
-          || ownsModule(resource.data.get('module', '')));
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
       allow create: if request.auth != null
+        && teacherLike(request.auth.uid)
         && request.resource.data.keys().hasOnly(['module', 'student', 'reg', 'uid', 'kind', 'sessionId', 'body', 'authorName', 'by', 'at'])
         && request.resource.data.by == request.auth.uid
         && request.resource.data.at == request.time
-        && ownsModule(request.resource.data.get('module', ''))
+        && ownsModule(request.resource.data.module)
+        && (uid == request.auth.uid || (uid == request.resource.data.uid
+          && validModuleClaim(request.resource.data.module, request.resource.data.reg, uid)
+          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/notes/$(id)).data == request.resource.data))
         && request.resource.data.get('kind', 'mark') in ['mark', 'absence']
         && short(request.resource.data.get('body', ''), 400)
         && request.resource.data.get('body', '').size() > 0
@@ -885,8 +904,9 @@ service cloud.firestore {
         && short(request.resource.data.get('student', ''), 80)
         && short(request.resource.data.get('sessionId', ''), 80);
       allow update: if false;
-      allow delete: if request.auth != null
-        && (resource.data.get('by', '') == request.auth.uid || request.auth.uid == uid || isAdmin());
+      allow delete: if request.auth != null && teacherLike(request.auth.uid)
+        && resource.data.by == request.auth.uid
+        && (uid == request.auth.uid || uid == resource.data.uid);
     }
 
     // The module's own history: what changed, on whom, by whom. Firestore has
