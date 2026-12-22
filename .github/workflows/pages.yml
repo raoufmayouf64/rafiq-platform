@@ -1,0 +1,45 @@
+name: Pages
+
+# Publishes the account-link page in hosting/ as a static site on the repo's
+# github.io address, so the email action URL has a public home that needs no
+# deploy credential. Only the three files the page needs are published: the
+# fixture tests under hosting/test are not part of the site.
+on:
+  push:
+    branches: [candidate/1.6.9-29]
+    paths:
+      - 'hosting/index.html'
+      - 'hosting/action.html'
+      - 'hosting/logo.png'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect the site
+        run: |
+          set -euo pipefail
+          mkdir -p site
+          cp hosting/index.html hosting/action.html hosting/logo.png site/
+          ls -l site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
