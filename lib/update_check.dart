@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:convert' show jsonDecode;
 import 'dart:io';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -13,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'auth_service.dart' show SignedIn;
+import 'data/backend.dart' show newAuthService;
 import 'data/sb.dart';
 
 import 'build_info.dart';
@@ -55,48 +55,11 @@ class UpdateInfo {
   bool get isNewer => build > kBuildNumber;
 }
 
-/// Reads the newest published build. Replaceable in tests.
-///
-/// The source of truth is his own repository: each build is published there as
-/// a release asset, and that URL returns the apk itself, which is what the
-/// in-app download needs. The small `app/latest` document stays as a fallback
-/// for the case where the release cannot be read, so one broken route never
-/// leaves him without a notice.
+/// Download URLs come from the marker for this backend. GitHub hosts the APK,
+/// but its global latest release cannot choose the backend of a user's update.
 Future<Map<String, dynamic>?> Function() updateFetcher = _fetchPublished;
 
-const String kRepo = 'raoufmayouf64/rafiq-platform';
-
 Future<Map<String, dynamic>?> _fetchPublished() async {
-  try {
-    final res = await http.get(
-      Uri.parse('https://api.github.com/repos/$kRepo/releases/latest'),
-      headers: const {'Accept': 'application/vnd.github+json'},
-    ).timeout(const Duration(seconds: 8));
-    if (res.statusCode == 200) {
-      final j = jsonDecode(res.body) as Map<String, dynamic>;
-      final tag = (j['tag_name'] ?? '').toString();
-      // Only our own per-build tags count (v1.6.9-57). An older hand-made
-      // release such as v1.6.9 must never be read as a build number.
-      final build = int.tryParse(RegExp(r'-(\d+)$').firstMatch(tag)?.group(1) ?? '');
-      final assets = (j['assets'] as List?) ?? const [];
-      for (final raw in assets) {
-        final a = raw as Map<String, dynamic>;
-        final name = (a['name'] ?? '').toString();
-        if (!name.toLowerCase().endsWith('.apk')) continue;
-        final url = (a['browser_download_url'] ?? '').toString();
-        if (build == null || build == 0 || url.isEmpty) break;
-        return {
-          'build': build,
-          'version': (j['name'] ?? '').toString(),
-          'url': url,
-          'notes': (j['name'] ?? '').toString(),
-          'size': a['size'],
-        };
-      }
-    }
-  } catch (_) {
-    // Fall through to the document.
-  }
   try {
     if (kUseSupabase) {
       final r = await sb.from('app_release').select().eq('id', 1).maybeSingle();
@@ -110,7 +73,7 @@ Future<Map<String, dynamic>?> _fetchPublished() async {
         'notes': (r['notes'] ?? '').toString(),
       };
     }
-    final d = await FirebaseFirestore.instance.collection('app').doc('latest').get();
+    final d = await FirebaseFirestore.instance.collection('app').doc('latest').get(const GetOptions(source: Source.server));
     return d.data();
   } catch (_) {
     return null;
@@ -353,7 +316,7 @@ class UpdateWatcher extends StatefulWidget {
 class _UpdateWatcherState extends State<UpdateWatcher> with WidgetsBindingObserver {
   bool _showing = false;
   DateTime? _last;
-  StreamSubscription<User?>? _auth;
+  StreamSubscription<SignedIn?>? _auth;
   final _subs = <StreamSubscription<dynamic>>[];
 
   bool get _enabled => !Platform.environment.containsKey('FLUTTER_TEST');
@@ -363,7 +326,7 @@ class _UpdateWatcherState extends State<UpdateWatcher> with WidgetsBindingObserv
     super.initState();
     if (!_enabled) return;
     WidgetsBinding.instance.addObserver(this);
-    _auth = FirebaseAuth.instance.authStateChanges().listen((u) {
+    _auth = newAuthService().sessionStream().listen((u) {
       if (u != null) _check(force: true);
     });
     _initPush();

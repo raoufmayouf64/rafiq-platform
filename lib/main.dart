@@ -16,7 +16,6 @@ import 'screens/login.dart';
 import 'screens/manager.dart';
 import 'screens/verify_card.dart';
 import 'screens/onboarding.dart';
-import 'offline_cache.dart';
 import 'push.dart';
 import 'screens/portal.dart';
 import 'screens/shell.dart';
@@ -59,6 +58,8 @@ class RafiqApp extends StatelessWidget {
 String emailOf(SignedIn u) =>
     kUseSupabase ? (sbUser?.email ?? '') : (FirebaseAuth.instance.currentUser?.email ?? '');
 
+String accountCacheKey(String uid) => '${kUseSupabase ? 'supabase' : 'firebase'}:$uid';
+
 enum ProfileGate { loading, missing, ok }
 
 /// Decides what to show while the profile (accounts/{uid}) loads. A brand-new
@@ -84,9 +85,6 @@ class _AuthGateState extends State<AuthGate> {
   StreamSubscription<SignedIn?>? _sub;
   SignedIn? _user;
   bool _ready = false;
-  /// Who was signed in before this session, so the module copy on the phone is
-  /// dropped the moment a different account takes over.
-  String? _lastUid;
 
   @override
   void initState() {
@@ -104,13 +102,6 @@ class _AuthGateState extends State<AuthGate> {
   /// screen is still mounted at that moment, so a refusal is a line he reads
   /// there instead of a screen that flashes and comes back empty.
   Future<void> _onSession(SignedIn? u) async {
-    // The last module read is kept on the phone for a teacher with no signal.
-    // It is not keyed by account, so a different account must not inherit it:
-    // one teacher's students and marks must never flash on another's screen.
-    if (OfflineCache.belongsToAnother(_lastUid, u?.uid)) {
-      await OfflineCache.clear();
-    }
-    if (u != null) _lastUid = u.uid;
     if (u == null) {
       if (mounted) setState(() { _user = null; _ready = true; });
       return;
@@ -206,7 +197,7 @@ class _AuthGateState extends State<AuthGate> {
                 // and one button takes him to his modules, marks and attendance.
                 onTeach: () => Navigator.of(c).push(MaterialPageRoute<void>(
                   builder: (_) => ChangeNotifierProvider(
-                    create: (_) => AppState(newStore(user.uid)),
+                    create: (_) => AppState(newStore(user.uid), cacheOwner: accountCacheKey(user.uid)),
                     child: TeacherShell(onSignOut: service.signOut, email: emailOf(user)),
                   ),
                 )),
@@ -232,7 +223,7 @@ class _AuthGateState extends State<AuthGate> {
             }
             return ChangeNotifierProvider(
               key: ValueKey(user.uid),
-              create: (_) => AppState(newStore(user.uid)),
+              create: (_) => AppState(newStore(user.uid), cacheOwner: accountCacheKey(user.uid)),
               child: TeacherShell(onSignOut: service.signOut, email: emailOf(user)),
             );
           },

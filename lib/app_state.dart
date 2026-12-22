@@ -11,6 +11,8 @@ import 'store.dart';
 /// Holds the latest snapshot and forwards actions to the store.
 class AppState extends ChangeNotifier {
   final DataStore store;
+  final String? cacheOwner;
+  bool _disposed = false;
   Snapshot snap = const Snapshot();
   bool loading = true;
   String? error;
@@ -24,7 +26,7 @@ class AppState extends ChangeNotifier {
   bool fromCache = false;
   DateTime? cachedAt;
 
-  AppState(this.store) {
+  AppState(this.store, {this.cacheOwner}) {
     unawaited(_warmFromCache());
     _sub = store.watch().listen((s) {
       snap = s;
@@ -32,7 +34,8 @@ class AppState extends ChangeNotifier {
       error = null;
       fromCache = false;
       notifyListeners();
-      unawaited(OfflineCache.save(s));
+      final owner = cacheOwner;
+      if (owner != null) unawaited(OfflineCache.save(s, owner: owner));
       unawaited(refreshPortalStudents());
     }, onError: (Object e) {
       loading = false;
@@ -47,8 +50,10 @@ class AppState extends ChangeNotifier {
   /// signal is not a blank screen. The server's own snapshot replaces it the
   /// moment it arrives.
   Future<void> _warmFromCache() async {
-    final cached = await OfflineCache.load();
-    if (cached == null || !loading) return;
+    final owner = cacheOwner;
+    if (owner == null) return;
+    final cached = await OfflineCache.load(owner: owner);
+    if (_disposed || cached == null || !loading) return;
     snap = cached.$1;
     cachedAt = cached.$2;
     fromCache = true;
@@ -58,6 +63,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _sub?.cancel();
     super.dispose();
   }
