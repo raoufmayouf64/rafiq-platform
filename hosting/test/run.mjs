@@ -16,12 +16,15 @@ import puppeteer from 'puppeteer-core';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const outDir = process.argv[2] || '/downloads/rafiq-handler';
+// A deployed base (https://host/project/) runs the same cases against the real
+// hosted files instead of the working copy, so what shipped is what is tested.
+const remote = (process.argv[3] || process.env.REMOTE || '').replace(/\/?$/, '/');
 fs.mkdirSync(outDir, { recursive: true });
 
 const stub = fs.readFileSync(path.join(here, 'stub-firebase.mjs'), 'utf8');
 const types = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.json': 'application/json' };
 
-const server = http.createServer((req, res) => {
+const local = http.createServer((req, res) => {
   const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
   const file = path.join(root, rel);
   if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
@@ -30,7 +33,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
   res.end(fs.readFileSync(file));
 });
-await new Promise((r) => server.listen(8787, '127.0.0.1', r));
+if (!remote) await new Promise((r) => local.listen(8787, '127.0.0.1', r));
 
 const browser = await puppeteer.launch({
   executablePath: '/usr/bin/google-chrome',
@@ -39,7 +42,8 @@ const browser = await puppeteer.launch({
 });
 
 const results = [];
-const url = (q) => `http://127.0.0.1:8787/action.html?${q}`;
+const siteBase = remote || 'http://127.0.0.1:8787/';
+const url = (q) => `${siteBase}action.html?${q}`;
 
 async function open(query) {
   const page = await browser.newPage();
@@ -58,7 +62,7 @@ async function open(query) {
       });
       return;
     }
-    if (u.startsWith('http://127.0.0.1:8787/')) { req.continue(); return; }
+    if (u.startsWith('http://127.0.0.1:8787/') || (remote && u.startsWith(remote))) { req.continue(); return; }
     // Everything else (the web font) is optional: a slow or missing font must
     // not decide whether a test passes.
     req.abort();
@@ -198,7 +202,7 @@ await caseRun('unknown-mode', `mode=signIn&${base}&__stub=ok`, async (p) => {
 });
 
 await browser.close();
-server.close();
+if (!remote) local.close();
 
 let failed = 0;
 for (const r of results) {
