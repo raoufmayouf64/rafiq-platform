@@ -16,6 +16,7 @@ import '../structure.dart';
 import 'structure_picker.dart';
 import '../auth_service.dart' show loadPlatformLists;
 import 'group_picker.dart';
+import 'change_password.dart';
 
 typedef SignOut = Future<void> Function();
 
@@ -654,6 +655,25 @@ class AppPrefsPanels extends StatelessWidget {
               onChanged: setDarkMode,
             )),
           ),
+          ]),
+        ),
+        DsCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const DsHead(
+              icon: Icons.lock_outline,
+              title: 'كلمة السر',
+              subtitle: 'تغييرها من هنا، للطالب والأستاذ بنفس الطريقة.',
+            ),
+            const SizedBox(height: 10),
+            DsGhost(
+              label: 'تغيير كلمة السر',
+              icon: Icons.lock_reset,
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => ChangePasswordScreen(
+                  change: (current, next) => newAuthService().changePassword(current: current, next: next),
+                ),
+              )),
+            ),
           ]),
         ),
     ]);

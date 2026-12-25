@@ -60,6 +60,11 @@ class ManagerDrawer extends StatelessWidget {
   final Future<void> Function()? onSignOut;
   final bool signingOut;
   final int unreadReports;
+  /// How many people are actually waiting in each queue. The drawer says it
+  /// before it is tapped, so an entry that has nothing behind it cannot look
+  /// broken when it is.
+  final int cardsCount;
+  final int teachersCount;
   const ManagerDrawer({
     super.key,
     this.onStructure,
@@ -71,6 +76,8 @@ class ManagerDrawer extends StatelessWidget {
     this.onSignOut,
     this.signingOut = false,
     this.unreadReports = 0,
+    this.cardsCount = 0,
+    this.teachersCount = 0,
   });
 
   @override
@@ -144,6 +151,7 @@ class ManagerDrawer extends StatelessWidget {
                     DrawerTile(
                       icon: Icons.groups_outlined,
                       label: 'الأساتذة',
+                      hint: teachersCount > 0 ? '$teachersCount في الانتظار' : 'ما كاينش في الانتظار',
                       divider: true,
                       onTap: () => go(onTeachers!),
                     ),
@@ -151,6 +159,7 @@ class ManagerDrawer extends StatelessWidget {
                     DrawerTile(
                       icon: Icons.badge_outlined,
                       label: 'الطلبة',
+                      hint: cardsCount > 0 ? '$cardsCount في الانتظار' : 'ما كاينش في الانتظار',
                       divider: true,
                       onTap: () => go(onCards!),
                     ),
@@ -240,7 +249,14 @@ class _ManagerQueueScreenState extends State<ManagerQueueScreen> {
   final _cardsKey = GlobalKey();
   final _teachersKey = GlobalKey();
 
-  Future<void> _show(GlobalKey key) async {
+  /// An empty queue used to be a silent no-op: the entry closed the drawer and
+  /// scrolled to a section with nothing in it, which reads as a dead button.
+  /// Now the drawer says the count, and a tap on an empty queue says so.
+  Future<void> _openQueue(GlobalKey key, int count, String empty) async {
+    if (count == 0) {
+      _say(empty);
+      return;
+    }
     final c = key.currentContext;
     if (c == null) return;
     await Scrollable.ensureVisible(c,
@@ -269,8 +285,10 @@ class _ManagerQueueScreenState extends State<ManagerQueueScreen> {
       drawer: ManagerDrawer(
         onStructure: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const StructureAdminScreen())),
-        onCards: () => _show(_cardsKey),
-        onTeachers: () => _show(_teachersKey),
+        onCards: () => _openQueue(_cardsKey, cards.length, 'ما كاينش بطاقات طلبة في الانتظار الآن.'),
+        onTeachers: () => _openQueue(_teachersKey, teachers.length, 'ما كاينش أساتذة في الانتظار الآن.'),
+        cardsCount: cards.length,
+        teachersCount: teachers.length,
         onReports: onOpenReports,
         onRefresh: onRefresh,
         onSettings: () => pushApp(context, SettingsScreen(onSignOut: onSignOut)),
