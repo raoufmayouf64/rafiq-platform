@@ -254,7 +254,9 @@ class _ManagerQueueScreenState extends State<ManagerQueueScreen> {
   /// Now the drawer says the count, and a tap on an empty queue says so.
   Future<void> _openQueue(GlobalKey key, int count, String empty) async {
     if (count == 0) {
-      _say(empty);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(empty)));
       return;
     }
     final c = key.currentContext;
