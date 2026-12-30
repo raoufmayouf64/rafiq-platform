@@ -61,6 +61,14 @@ void listenForResetLinks(void Function(String url) onLink) {
 }
 
 /// What to tell a person when the reset itself failed.
+/// The Firebase code behind a failure, when there is one. It is the one piece
+/// of information that makes a screenshot diagnosable, so the screen shows it.
+String? resetErrorCode(Object e) {
+  if (e is FirebaseAuthException) return e.code;
+  final m = RegExp(r'(?:firebase_auth/|auth/)([a-z0-9-]+)').firstMatch(e.toString().toLowerCase());
+  return m?.group(1);
+}
+
 String resetErrorText(Object e) {
   final low = e.toString().toLowerCase();
   bool has(List<String> needles) => needles.any(low.contains);
@@ -74,6 +82,21 @@ String resetErrorText(Object e) {
   if (has(const ['weak-password', 'password should be', 'at least 6 characters'])) {
     return 'كلمة السر الجديدة ضعيفة. اختر كلمة أطول.';
   }
+  if (has(const ['password-does-not-meet-requirements', 'does not meet requirements'])) {
+    return 'كلمة السر لا تحقق شروط الحساب. جرّب كلمة أطول فيها حروف وأرقام.';
+  }
+  if (has(const ['user-not-found'])) {
+    return 'لا يوجد حساب بهذا البريد. تحقق من البريد أو أنشئ حساباً جديداً.';
+  }
+  if (has(const ['user-disabled'])) {
+    return 'هذا الحساب موقوف. راجع إدارة المنصة.';
+  }
+  if (has(const ['internal-error', 'temporarily unavailable'])) {
+    return 'خلل مؤقت عند الخادم. أعد المحاولة بعد قليل.';
+  }
+  if (has(const ['invalid-email'])) {
+    return 'البريد المرتبط بالرابط غير صالح.';
+  }
   if (has(const ['too-many-requests', 'too many attempts'])) {
     return 'محاولات كثيرة في وقت قصير. انتظر قليلا ثم أعد المحاولة.';
   }
@@ -82,6 +105,9 @@ String resetErrorText(Object e) {
   }
   return failureText(e, what: 'تعذر تعيين كلمة السر');
 }
+
+bool _isDeadCode(String? code) =>
+    code == 'expired-action-code' || code == 'invalid-action-code';
 
 /// Sets a forgotten password from the link the person received: the app reads
 /// the code out of the link, confirms the address it belongs to, then asks for
@@ -114,6 +140,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   bool _hideConfirm = true;
   bool _checking = true;
   bool _busy = false;
+  /// Set when the link itself is dead (expired or already used): the fields go
+  /// away, because retyping a password cannot fix a dead link.
+  bool _dead = false;
   String _email = '';
   String? _error;
   String? _done;
@@ -140,10 +169,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         _email = email;
       });
     } catch (e) {
+      debugPrint('reset link check failed: $e');
       if (!mounted) return;
+      final code = resetErrorCode(e);
       setState(() {
         _checking = false;
-        _error = resetErrorText(e);
+        _dead = _isDeadCode(code);
+        _error = code == null ? resetErrorText(e) : '${resetErrorText(e)}\n($code)';
       });
     }
   }
@@ -164,10 +196,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       _error = null;
     });
     try {
-      await (widget.confirm ?? FirebaseAuth.instance.confirmPasswordReset)(
-        widget.oobCode,
-        next,
-      );
+      final injected = widget.confirm;
+      if (injected != null) {
+        await injected(widget.oobCode, next);
+      } else {
+        // confirmPasswordReset takes named parameters; passing them positionally
+        // is a call the runtime refuses, which is what this screen used to do.
+        await FirebaseAuth.instance.confirmPasswordReset(code: widget.oobCode, newPassword: next);
+      }
       if (!mounted) return;
       _next.clear();
       _confirm.clear();
@@ -176,10 +212,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         _done = 'تم تعيين كلمة السر. ادخل بها الآن من شاشة الدخول.';
       });
     } catch (e) {
+      debugPrint('reset password failed: $e');
       if (!mounted) return;
+      final code = resetErrorCode(e);
       setState(() {
         _busy = false;
-        _error = resetErrorText(e);
+        _dead = _isDeadCode(code);
+        _error = code == null ? resetErrorText(e) : '${resetErrorText(e)}\n($code)';
       });
     }
   }
@@ -233,7 +272,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final blocked = _done != null || (_error != null && _email.isEmpty && !_checking);
+    final blocked = _done != null || _dead || (_error != null && _email.isEmpty && !_checking);
     return DsPage(
       title: 'تعيين كلمة السر',
       child: DsCard(
