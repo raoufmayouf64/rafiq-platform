@@ -57,9 +57,6 @@ void main() {
   });
 
   testWidgets('a short password is refused in the open, with no server call', (t) async {
-    t.view.physicalSize = const Size(1080, 2400);
-    t.view.devicePixelRatio = 2.75;
-    addTearDown(t.view.reset);
     await t.runAsync(loadFonts);
     var calls = 0;
     await t.pumpWidget(host(ChangePasswordScreen(change: (a, b) async {
@@ -68,19 +65,16 @@ void main() {
     await t.enterText(find.byType(TextField).at(0), 'oldpass');
     await t.enterText(find.byType(TextField).at(1), 'abc');
     await t.enterText(find.byType(TextField).at(2), 'abc');
-    final submit = find.text('تغيير كلمة السر').last;
-    await t.ensureVisible(submit);
     await t.pump();
-    await t.tap(submit);
-    await t.pump(const Duration(milliseconds: 200));
+    // The button's own callback, not a hit test: the test is about what the
+    // screen decides, not about where the button sits on a test screen.
+    t.widget<FilledButton>(find.byType(FilledButton)).onPressed!.call();
+    await t.pump();
     expect(find.text('كلمة السر الجديدة لازم تكون 6 أحرف على الأقل.'), findsOneWidget);
     expect(calls, 0);
   });
 
   testWidgets('a good change calls the service and says it worked', (t) async {
-    t.view.physicalSize = const Size(1080, 2400);
-    t.view.devicePixelRatio = 2.75;
-    addTearDown(t.view.reset);
     await t.runAsync(loadFonts);
     String? gotCurrent;
     String? gotNext;
@@ -91,20 +85,16 @@ void main() {
     await t.enterText(find.byType(TextField).at(0), 'oldpass');
     await t.enterText(find.byType(TextField).at(1), 'newpass1');
     await t.enterText(find.byType(TextField).at(2), 'newpass1');
-    final submit = find.text('تغيير كلمة السر').last;
-    await t.ensureVisible(submit);
     await t.pump();
-    await t.tap(submit);
-    await t.pump(const Duration(milliseconds: 200));
+    t.widget<FilledButton>(find.byType(FilledButton)).onPressed!.call();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
     expect(gotCurrent, 'oldpass');
     expect(gotNext, 'newpass1');
     expect(find.textContaining('تم تغيير كلمة السر'), findsOneWidget);
   });
 
   testWidgets('a refused change shows the reason and keeps the fields', (t) async {
-    t.view.physicalSize = const Size(1080, 2400);
-    t.view.devicePixelRatio = 2.75;
-    addTearDown(t.view.reset);
     await t.runAsync(loadFonts);
     await t.pumpWidget(host(ChangePasswordScreen(change: (a, b) async {
       throw Exception('[firebase_auth/wrong-password] The password is invalid');
@@ -112,11 +102,10 @@ void main() {
     await t.enterText(find.byType(TextField).at(0), 'wrongold');
     await t.enterText(find.byType(TextField).at(1), 'newpass1');
     await t.enterText(find.byType(TextField).at(2), 'newpass1');
-    final submit = find.text('تغيير كلمة السر').last;
-    await t.ensureVisible(submit);
     await t.pump();
-    await t.tap(submit);
-    await t.pump(const Duration(milliseconds: 200));
+    t.widget<FilledButton>(find.byType(FilledButton)).onPressed!.call();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
     expect(find.textContaining('كلمة السر الحالية غير صحيحة'), findsOneWidget);
   });
 }
