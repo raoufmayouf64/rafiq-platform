@@ -31,8 +31,9 @@ void main() {
     await t.enterText(find.byType(TextField).at(0), 'secret12');
     await t.enterText(find.byType(TextField).at(1), 'newpass12');
     await t.enterText(find.byType(TextField).at(2), 'newpass12');
-    await t.tap(find.text('تغيير كلمة السر').last);
+    t.widget<FilledButton>(find.byType(FilledButton)).onPressed!.call();
     await t.pump(const Duration(milliseconds: 200));
+    await t.pump(const Duration(milliseconds: 400));
     await shot(t, 'pw2_wrong');
   });
 
@@ -45,8 +46,9 @@ void main() {
     await t.enterText(find.byType(TextField).at(0), 'secret12');
     await t.enterText(find.byType(TextField).at(1), 'newpass12');
     await t.enterText(find.byType(TextField).at(2), 'newpass12');
-    await t.tap(find.text('تغيير كلمة السر').last);
+    t.widget<FilledButton>(find.byType(FilledButton)).onPressed!.call();
     await t.pump(const Duration(milliseconds: 200));
+    await t.pump(const Duration(milliseconds: 400));
     await shot(t, 'pw3_done');
   });
 
@@ -74,6 +76,10 @@ void main() {
           institution: 'جامعة المسيلة',
         ),
       ],
+      onApproveCard: (c) {},
+      onRejectCard: (c) {},
+      onApproveTeacher: (t) {},
+      onRejectTeacher: (t) {},
       onRefresh: () async {},
     )));
     await t.pump(const Duration(milliseconds: 300));
