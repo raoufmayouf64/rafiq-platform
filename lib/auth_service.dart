@@ -247,6 +247,10 @@ abstract class AuthService {
   Future<void> signOut();
 }
 
+/// The address the email link returns to. It must be an authorized domain in
+/// the Firebase project; the project's own Hosting domain always is.
+const String resetContinueUrl = 'https://rafiq-platform-cad61.firebaseapp.com';
+
 class FirebaseAuthService implements AuthService {
   final FirebaseAuth? _auth;
   final FirebaseFirestore? _db;
@@ -382,7 +386,18 @@ class FirebaseAuthService implements AuthService {
       auth.signInWithEmailAndPassword(email: email.trim().toLowerCase(), password: password);
 
   @override
-  Future<void> resetPassword(String email) => auth.sendPasswordResetEmail(email: email.trim().toLowerCase());
+  Future<void> resetPassword(String email) => auth.sendPasswordResetEmail(
+        email: email.trim().toLowerCase(),
+        // The link in the email opens the app itself, so the person sets the new
+        // password on the app's own Arabic screen instead of a web page.
+        actionCodeSettings: ActionCodeSettings(
+          url: resetContinueUrl,
+          handleCodeInApp: true,
+          androidPackageName: 'com.rafiq.platform',
+          androidInstallApp: false,
+          androidMinimumVersion: '1',
+        ),
+      );
 
   /// Changes the signed-in manager's password. Firebase only allows it shortly
   /// after a sign-in, so the current password is used to re-enter first.
