@@ -11,6 +11,7 @@ import 'data/backend.dart';
 import 'data/sb.dart';
 import 'data/supabase_portal.dart';
 import 'firebase_options.dart';
+import 'inapp_reset.dart';
 import 'screens/account_state.dart';
 import 'screens/login.dart';
 import 'screens/manager.dart';
@@ -32,10 +33,41 @@ Future<void> main() async {
   // line here is what makes them Arabic instead of English; without it every
   // one of those links is in English whatever the app's own language is.
   if (!kUseSupabase) await FirebaseAuth.instance.setLanguageCode('ar');
+  // A password-reset link opens the app; take the code before the first frame
+  // and open the screen once the navigator exists.
+  if (!kUseSupabase) {
+    pendingResetLink = ResetLink.parse(await initialResetLink());
+    listenForResetLinks((url) {
+      final link = ResetLink.parse(url);
+      if (link != null) openResetLink(link);
+    });
+  }
   if (kUseSupabase) await initSupabase();
   await loadDarkMode();
   darkMode.addListener(() => WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll()));
   runApp(const RafiqApp());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final link = pendingResetLink;
+    if (link != null) openResetLink(link);
+  });
+}
+
+/// The navigator the app's own screens are pushed onto, so a link that arrives
+/// from outside can open a screen whatever is showing.
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
+/// A reset link waiting for the navigator: set on a cold start, consumed by the
+/// first frame.
+ResetLink? pendingResetLink;
+
+void openResetLink(ResetLink link) {
+  final nav = appNavigatorKey.currentState;
+  if (nav == null) {
+    pendingResetLink = link;
+    return;
+  }
+  pendingResetLink = null;
+  nav.push(MaterialPageRoute(builder: (_) => ResetPasswordScreen(oobCode: link.code)));
 }
 
 class RafiqApp extends StatelessWidget {
@@ -47,6 +79,7 @@ class RafiqApp extends StatelessWidget {
       valueListenable: darkMode,
       builder: (context, dark, _) => MaterialApp(
       title: 'Alrafiq',
+      navigatorKey: appNavigatorKey,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       locale: const Locale('ar'),

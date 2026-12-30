@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.rafiq.platform",
+      "sha256_cert_fingerprints": [
+        "D4:07:BC:D7:81:D6:26:78:37:ED:18:5D:A4:81:FA:44:66:9A:32:FB:FC:20:79:CD:F5:A3:42:BE:E3:83:FB:BE"
+      ]
+    }
+  }
+]
