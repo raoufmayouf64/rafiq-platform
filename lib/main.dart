@@ -60,10 +60,18 @@ final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 /// first frame.
 ResetLink? pendingResetLink;
 
-void openResetLink(ResetLink link) {
+void openResetLink(ResetLink link, {bool retried = false}) {
   final nav = appNavigatorKey.currentState;
   if (nav == null) {
     pendingResetLink = link;
+    // The navigator is built on the first frame; try once more after it, so a
+    // link that arrives before then is not lost.
+    if (!retried) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final again = pendingResetLink;
+        if (again != null) openResetLink(again, retried: true);
+      });
+    }
     return;
   }
   pendingResetLink = null;
