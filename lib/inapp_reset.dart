@@ -17,8 +17,16 @@ class ResetLink {
 
   static ResetLink? parse(String? url) {
     if (url == null || url.isEmpty) return null;
-    final uri = Uri.tryParse(url);
+    var uri = Uri.tryParse(url);
     if (uri == null) return null;
+    // The link Firebase emails when the app handles the action is a Hosting
+    // link that carries the action URL inside its own `link` parameter, percent
+    // encoded; the code is on that inner URL, not on the outer one.
+    final wrapped = uri.queryParameters['link'];
+    if (wrapped != null && wrapped.isNotEmpty) {
+      final inner = Uri.tryParse(wrapped);
+      if (inner != null) uri = inner;
+    }
     final code = uri.queryParameters['oobCode'] ?? '';
     final mode = uri.queryParameters['mode'] ?? '';
     if (code.isEmpty) return null;
