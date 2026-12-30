@@ -202,7 +202,10 @@ import {
 const q = new URLSearchParams(location.search);
 const mode = q.get('mode') || '';
 const oobCode = q.get('oobCode') || '';
-const apiKey = q.get('apiKey') || '';
+// A customised action URL does not always carry apiKey, and the web key is
+// public anyway: it is the same one the app is built with. Falling back to it
+// keeps the page working whichever way the template hands the link over.
+const apiKey = q.get('apiKey') || 'AIzaSyDx8DzckcZOZd3ncZvyYYnQyWfRYHGc6ko';
 const continueUrl = q.get('continueUrl') || '';
 
 const $ = (id) => document.getElementById(id);
