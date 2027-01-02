@@ -43,17 +43,18 @@ void main() {
     addTearDown(t.view.reset);
     final src = _Source([
       ModuleCard(_e('1', 'منهجية البحث العلمي'), CardState.none, matched: true),
-      ModuleCard(_e('2', 'علم النفس العام'), CardState.pending),
+      ModuleCard(_e('2', 'علم النفس العام'), CardState.joined),
       ModuleCard(_e('3', 'الإحصاء'), CardState.approved),
     ]);
     await t.pumpWidget(_host(StudentHome(source: src, account: _acct)));
     await t.pump();
     await t.pump();
     expect(find.text('منهجية البحث العلمي'), findsOneWidget);
-    expect(find.text('في انتظار موافقة الأستاذ'), findsOneWidget);
-    expect(find.text('تمت الموافقة'), findsOneWidget);
+    // A card he is in says so; nothing on his side waits for an approval.
+    expect(find.text('أنت في المقياس'), findsNWidgets(2));
+    expect(find.text('في انتظار موافقة الأستاذ'), findsNothing);
     expect(find.text('طلب الانضمام'), findsOneWidget); // the card he is not in
-    expect(find.text('عرض المقياس'), findsOneWidget); // approved only
+    expect(find.text('عرض المقياس'), findsNWidgets(2)); // the two he is in
     // Nothing is joined from a card by itself: the tap sends a request.
     expect(src.requested, isEmpty);
     await t.tap(find.text('طلب الانضمام'));
