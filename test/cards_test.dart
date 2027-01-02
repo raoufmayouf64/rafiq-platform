@@ -219,7 +219,7 @@ void main() {
     await t.tap(find.text('رفض').last);
     await t.pumpAndSettle();
     expect(store.requests, isEmpty);
-    expect(find.text('لا توجد طلبات في الانتظار، ولا أحد انضم برمز المقياس.'), findsOneWidget);
+    expect(find.textContaining('لا أحد في المقياس بعد'), findsOneWidget);
   });
 }
 
@@ -317,4 +317,3 @@ void newStudentApprovalTest() {
     expect(store.synced.first.specialty, 'علم الاجتماع');
   });
 }
-
