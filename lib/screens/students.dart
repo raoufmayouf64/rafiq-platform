@@ -79,11 +79,6 @@ class StudentsScreen extends StatefulWidget {
 
 class _StudentsScreenState extends State<StudentsScreen> {
   String q = '';
-  /// The students who joined the module with its code and are not in the list
-  /// yet. Adding one writes his row and his record, which is what attendance
-  /// and marks hang on.
-  List<Joiner> joiners = const [];
-  bool busy = false;
   /// null shows the group cards; 'all' shows every student; any other value is
   /// a [groupKeyOf] key, with '' for the students who have no group.
   String? groupKey;
@@ -302,237 +297,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
     );
   }
 
-
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _loadJoiners();
-  }
-
-  Future<void> _loadJoiners() async {
-    final app = context.read<AppState>();
-    final code = app.course.portalCode;
-    if (code.isEmpty) return;
-    try {
-      final list = await app.store.listJoiners(code);
-      if (mounted) setState(() => joiners = list);
-    } catch (_) {
-      if (mounted) setState(() => joiners = const []);
-    }
-  }
-
-  Future<void> _addJoiner(AppState app, Joiner j, String group) async {
-    final st = studentFromJoiner(j, group: group, specialty: app.course.specialty, year: app.course.level);
-    await app.store.saveStudent(st);
-    final list = [...app.students, st];
-    await app.store.syncStudent(
-      Snapshot(
-        course: app.course,
-        students: list,
-        sessions: app.view.sessions,
-        attendance: app.view.attendance,
-        grades: app.view.grades,
-      ),
-      st,
-    );
-  }
-
-  Future<void> _addOne(AppState app, Joiner j) async {
-    final picked = await _pickGroup(
-      title: 'فوج ${j.name.isEmpty ? j.reg : j.name}',
-      note: 'اختر الفوج الذي يدخل به قائمتك. من تلك اللحظة يصبح لحضوره ونقاطه مكان.',
-      groups: _groupChoices(app),
-    );
-    if (picked == null || !mounted) return;
-    setState(() => busy = true);
-    try {
-      await _addJoiner(app, j, picked);
-      if (mounted) toast(context, 'أُضيف ${j.name.isEmpty ? j.reg : j.name} إلى قائمتك');
-    } catch (_) {
-      if (mounted) toast(context, 'تعذرت الإضافة. تحقق من الاتصال ثم أعد المحاولة.');
-    } finally {
-      if (mounted) setState(() => busy = false);
-      _loadJoiners();
-    }
-  }
-
-  Future<void> _addAll(AppState app) async {
-    if (joiners.isEmpty) return;
-    final picked = await _pickGroup(
-      title: 'أضف ${joiners.length} إلى قائمتك',
-      note: 'سيُضافون كلهم إلى هذا الفوج. تقدر تصحح فوج أي واحد من هنا بعد ذلك.',
-      groups: _groupChoices(app),
-    );
-    if (picked == null || !mounted) return;
-    setState(() => busy = true);
-    var done = 0;
-    try {
-      for (final j in joiners) {
-        try {
-          await _addJoiner(app, j, picked);
-          done++;
-        } catch (_) {
-          // one failure must not stop the rest
-        }
-      }
-      if (mounted) {
-        toast(context, done == joiners.length
-            ? 'أُضيف $done إلى قائمتك'
-            : 'أُضيف $done من ${joiners.length}. الباقي لم يُضف، أعد المحاولة.');
-      }
-    } finally {
-      if (mounted) setState(() => busy = false);
-      _loadJoiners();
-    }
-  }
-
-  /// The groups a student can be put in: the roster's own groups, then the
-  /// structure's for this specialty. «بلا فوج» is a real choice for a student
-  /// whose group the teacher does not know yet.
-  List<String> _groupChoices(AppState app) {
-    final out = <String>[];
-    void add(String g) {
-      final t = g.trim();
-      if (t.isNotEmpty && !out.contains(t)) out.add(t);
-    }
-
-    for (final s in app.students) {
-      add(s.group);
-    }
-    final st = StructureSource.cached;
-    if (st != null) {
-      for (final g in st.groupsOf(app.course.specialtyId)) {
-        add(g);
-      }
-    }
-    if (out.isEmpty) out.add('فوج 1');
-    return out;
-  }
-
-  Future<String?> _pickGroup({required String title, required String note, required List<String> groups}) {
-    String picked = groups.isEmpty ? '' : groups.first;
-    return showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (c) => StatefulBuilder(
-        builder: (c, setSheet) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(
-                  child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                ),
-                IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(c)),
-              ]),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Text(note, style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
-              ),
-              Flexible(
-                child: ListView(shrinkWrap: true, children: [
-                  for (final g in ['', ...groups])
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () => setSheet(() => picked = g),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: picked == g ? AppColors.primary.withValues(alpha: 0.10) : AppColors.surface,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                                color: picked == g ? AppColors.primary : AppColors.muted.withValues(alpha: 0.35)),
-                          ),
-                          child: Row(children: [
-                            Expanded(
-                              child: Text(g.isEmpty ? 'بلا فوج' : g,
-                                  style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: picked == g ? FontWeight.w800 : FontWeight.w600,
-                                      color: picked == g ? AppColors.primary : null)),
-                            ),
-                            if (picked == g) Icon(Icons.check_circle, size: 18, color: AppColors.primary),
-                          ]),
-                        ),
-                      ),
-                    ),
-                ]),
-              ),
-              const SizedBox(height: 6),
-              FilledButton(
-                onPressed: () => Navigator.pop(c, picked),
-                child: const Text('أضف'),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// The students who joined with the code, above the roster: they see the
-  /// module already, and one tap gives them a row here.
-  Widget _joinersSection(AppState app) {
-    if (joiners.isEmpty) return const SizedBox.shrink();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Icon(Icons.person_add_alt_1_outlined, size: 20, color: AppColors.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text('انضموا بالرمز (${joiners.length})',
-                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
-            ),
-          ]),
-          const SizedBox(height: 6),
-          Text('فتحوا المقياس برمزه. «أضف» ينشئ سجلهم هنا فيظهر حضورهم ونقاطهم عندهم.',
-              style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
-          const SizedBox(height: 10),
-          if (joiners.length > 1)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: FilledButton.icon(
-                onPressed: busy ? null : () => _addAll(app),
-                icon: const Icon(Icons.group_add_outlined, size: 18),
-                label: Text('أضف الكل (${joiners.length})'),
-              ),
-            ),
-          for (final j in joiners)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(j.name.isEmpty ? 'طالب' : j.name,
-                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
-                    Text('رقم التسجيل: ${j.reg}', style: numStyle(size: 12.5, color: AppColors.muted)),
-                  ]),
-                ),
-                FilledButton(
-                  onPressed: busy ? null : () => _addOne(app, j),
-                  child: const Text('أضف'),
-                ),
-              ]),
-            ),
-        ]),
-      ),
-    ]);
-  }
-
-  @override
-
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final buckets = groupBuckets(app.students);
@@ -612,7 +377,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
               ),
               if (open == null)
                 Expanded(
-                  child: app.students.isEmpty && joiners.isEmpty
+                  child: app.students.isEmpty
                       ? EmptyState(
                           icon: Icons.groups_outlined,
                           text: 'لا يوجد طلبة بعد. أضف طالباً أو استورد ملف Excel.',
@@ -620,14 +385,6 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       : ListView(
                           padding: const EdgeInsets.fromLTRB(14, 4, 14, 90),
                           children: [
-                            _joinersSection(app),
-                            if (app.students.isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text('قائمتك فارغة بعد. أضف طالباً بزر + أو استورد ملف Excel.',
-                                    style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
-                              )
-                            else ...[
                             _AllCard(total: app.students.length, onTap: () => setState(() => groupKey = 'all')),
                             const SizedBox(height: 12),
                             GridView(
@@ -650,7 +407,6 @@ class _StudentsScreenState extends State<StudentsScreen> {
                                   ),
                               ],
                             ),
-                            ],
                           ],
                         ),
                 )
