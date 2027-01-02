@@ -124,6 +124,12 @@ abstract class DataStore {
   /// teacher's list: he never added them, they joined with the code.
   Future<List<Joiner>> listJoiners(String code);
 
+  /// Teacher: every student who holds a claim on this module becomes a row in
+  /// his own list, once, with the name and group from his record. Joining is
+  /// enough — the teacher never has to accept anyone. Returns how many rows
+  /// were added.
+  Future<int> adoptJoinedStudents(Course c);
+
   /// Every row of the module's public list, as the code-joiners see it. The
   /// teacher's screen uses it to show a student who joined with the code and
   /// is not on his own roster yet, with empty marks.
@@ -420,6 +426,8 @@ class MemoryStore implements DataStore {
   Future<List<JoinRequest>> listRequests(String code) async => List.of(requests);
   @override
   Future<List<Joiner>> listJoiners(String code) async => const [];
+  @override
+  Future<int> adoptJoinedStudents(Course c) async => 0;
   @override
   Future<List<Student>> listPortalRecords(String code) async => const [];
   @override
@@ -1044,6 +1052,45 @@ class FirestoreStore implements DataStore {
   }
 
   @override
+  Future<int> adoptJoinedStudents(Course c) async {
+    if (c.portalCode.isEmpty) return 0;
+    final portal = db.collection('portals').doc(c.portalCode);
+    final claims = await portal.collection('claims').get();
+    if (claims.docs.isEmpty) return 0;
+    final roster = await _col('students').get();
+    final have = <String>{
+      for (final d in roster.docs) Student.regKeyOf((d.data()['regNo'] ?? '').toString()),
+    };
+    var added = 0;
+    for (final cl in claims.docs) {
+      final reg = Student.regKeyOf(cl.id);
+      if (reg.isEmpty || have.contains(reg)) continue;
+      var first = '';
+      var last = '';
+      var group = '';
+      try {
+        final rec = await portal.collection('records').doc(cl.id).get();
+        final d = rec.data() ?? const <String, dynamic>{};
+        first = (d['firstName'] ?? '').toString().trim();
+        last = (d['lastName'] ?? '').toString().trim();
+        group = (d['group'] ?? '').toString().trim();
+      } on FirebaseException catch (e) {
+        if (e.code != 'permission-denied') rethrow;
+      }
+      final name = (cl.data()['name'] ?? '').toString();
+      final st = studentFromJoiner(Joiner(reg: cl.id, name: first.isEmpty && last.isEmpty ? name : '$first $last'),
+          group: group, specialty: c.specialty, year: c.level);
+      try {
+        await _col('students').doc().set({...st.toMap(), 'mid': _active});
+        have.add(reg);
+        added++;
+      } catch (_) {
+        // one failed row must not stop the rest
+      }
+    }
+    return added;
+  }
+
   Future<List<Joiner>> listJoiners(String code) async {
     final p = _portal(code);
     final claims = await p.collection('claims').get();
@@ -1116,4 +1163,3 @@ class FirestoreStore implements DataStore {
     return code;
   }
 }
-
