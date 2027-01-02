@@ -278,6 +278,10 @@ class PickOrType extends StatefulWidget {
   final List<String> options;
   final String hint;
   final int max;
+  /// When true the value can only come from [options]: no free typing, so a
+  /// field that must name one of the university's specialties can never be
+  /// saved with a faculty name typed by hand.
+  final bool strict;
   const PickOrType({
     super.key,
     required this.controller,
@@ -285,6 +289,7 @@ class PickOrType extends StatefulWidget {
     this.options = const [],
     this.hint = '',
     this.max = 80,
+    this.strict = false,
   });
 
   @override
@@ -301,7 +306,7 @@ class _PickOrTypeState extends State<PickOrType> {
     final match = typed.isEmpty ? '' : Student.matchKey(typed);
     final picked = widget.options.where((o) => Student.matchKey(o) == match).toList();
     final known = typed.isEmpty || picked.isNotEmpty;
-    if (manual || widget.options.isEmpty || !known) {
+    if (!widget.strict && (manual || widget.options.isEmpty || !known)) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
@@ -332,7 +337,7 @@ class _PickOrTypeState extends State<PickOrType> {
         decoration: InputDecoration(labelText: widget.label, hintText: widget.hint),
         items: [
           for (final o in widget.options) DropdownMenuItem(value: o, child: Text(o)),
-          const DropdownMenuItem(value: _manual, child: Text(_manual)),
+          if (!widget.strict) const DropdownMenuItem(value: _manual, child: Text(_manual)),
         ],
         onChanged: (v) {
           if (v == _manual) {
