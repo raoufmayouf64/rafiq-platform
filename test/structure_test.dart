@@ -115,10 +115,13 @@ void main() {
 
   test('a module not linked to the tree behaves exactly as before', () {
     final s = fixture();
-    // No ids at all: the old text comparison, unchanged.
+    // No ids at all: the text comparison decides. The short form and the
+    // composite form name the same specialty, so they fit each other.
     expect(src.fitsProfile(entry(), student(), s), isTrue);
     expect(src.fitsProfile(entry(specialty: 'علوم انسانية'), student(specialty: 'علوم انسانية واجتماعية'), s),
-        isFalse);
+        isTrue);
+    // A different specialty still does not fit.
+    expect(src.fitsProfile(entry(specialty: 'حقوق'), student(specialty: 'علوم انسانية واجتماعية'), s), isFalse);
     // Without the structure loaded the same rule applies.
     expect(src.fitsProfile(entry(), student()), isTrue);
   });
