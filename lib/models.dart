@@ -635,6 +635,23 @@ class Joiner {
   const Joiner({required this.reg, this.name = '', this.uid = ''});
 }
 
+/// The row the teacher's list gets for a student who joined with the code: the
+/// registration number from his claim, his name split into first and last, and
+/// the module's specialty and year. His own account fills the rest when the
+/// teacher edits the row.
+Student studentFromJoiner(Joiner j, {required String group, required String specialty, required String year}) {
+  final parts = j.name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+  return Student(
+    id: '',
+    regNo: j.reg,
+    firstName: parts.isNotEmpty ? parts.first : 'طالب',
+    lastName: parts.length > 1 ? parts.skip(1).join(' ') : '',
+    group: group,
+    specialty: specialty,
+    year: year,
+  );
+}
+
 class CatalogEntry {
   final String id; // teacher uid (opaque)
   final String module, specialty, year;
@@ -738,4 +755,3 @@ class ModuleInfo {
   String get title => (name.isEmpty || name == 'اسم المقياس') ? 'مقياس بدون اسم' : name;
   String get subtitle => [level, specialty].where((e) => e.isNotEmpty).join(' · ');
 }
-
