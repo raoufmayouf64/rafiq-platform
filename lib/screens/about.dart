@@ -240,7 +240,7 @@ class _AboutScreenState extends State<AboutScreen> with SingleTickerProviderStat
                     about,
                     14,
                     Text(
-                      'والطالب يبعث طلب انضمام للمقياس، وبعد موافقة الأستاذ يشوف حضوره ونقاطه وبحثه فقط.',
+                      'والطالب يفتح المقياس المنشور ويطلب الانضمام فيدخل فوراً، ويشوف حضوره ونقاطه وبحثه فقط.',
                       style: TextStyle(fontFamily: Ds.fontFamily, fontSize: 13.5, height: 1.85, color: Ds.body),
                     ),
                   ),
@@ -304,7 +304,7 @@ class _AboutScreenState extends State<AboutScreen> with SingleTickerProviderStat
   /// module, the student follows it.
   List<(String, String, String)> _steps() => widget.role == 'student'
       ? const [
-          ('1', 'اطلب الانضمام للمقياس', 'المقياس اللي ينشره أستاذك لتخصصك وفوجك يبان في التطبيق، اضغط عليه واطلب الانضمام، والأستاذ يوافق عليه.'),
+          ('1', 'انضم إلى المقياس', 'المقياس اللي ينشره أستاذك يبان في التطبيق، اضغط عليه واطلب الانضمام، وتدخل المقياس فوراً بلا انتظار.'),
           ('2', 'تابع حضورك', 'تشوف في كل حصة إذا كنت حاضر أو غايب، وتشوف مجموع حضورك.'),
           ('3', 'شوف نقاطك وارفع بحثك', 'تشوف علامتك في المعايير الخمسة والمجموع، وترفع ملف بحثك PDF.'),
         ]
