@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'about.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -17,7 +18,6 @@ import 'discussion_screens.dart';
 import 'change_log_screen.dart';
 import 'exams_screen.dart';
 import 'more.dart';
-import 'requests.dart';
 import 'research_mgmt.dart';
 import 'students.dart';
 
@@ -33,6 +33,16 @@ class TeacherShell extends StatefulWidget {
 
 class _TeacherShellState extends State<TeacherShell> {
   late int index = widget.initial;
+  bool _adopted = false;
+
+  /// A student who joins with the code is in the module already: this puts him
+  /// in the teacher's own list once, so his row is there for attendance and
+  /// marks without the teacher pressing anything.
+  void _adoptJoined(AppState app) {
+    if (_adopted || app.course.portalCode.isEmpty) return;
+    _adopted = true;
+    unawaited(app.store.adoptJoinedStudents(app.course).catchError((Object _) => 0));
+  }
 
   TeacherDrawer _drawer(int current) => TeacherDrawer(
         email: widget.email,
@@ -43,6 +53,7 @@ class _TeacherShellState extends State<TeacherShell> {
 
   @override
   Widget build(BuildContext context) {
+    _adoptJoined(context.watch<AppState>());
     final pages = <Widget>[
       Scaffold(
         appBar: AppBar(title: const Text('لوحة القيادة')),
@@ -215,12 +226,6 @@ class TeacherDrawer extends StatelessWidget {
                     label: 'إدارة البحوث',
                     divider: true,
                     onTap: () => go(() => pushApp(context, const ResearchMgmtScreen())),
-                  ),
-                  DrawerTile(
-                    icon: Icons.how_to_reg_outlined,
-                    label: 'طلبات الطلبة',
-                    divider: true,
-                    onTap: () => go(() => pushApp(context, const RequestsScreen())),
                   ),
                   DrawerTile(
                     icon: Icons.forum_outlined,
