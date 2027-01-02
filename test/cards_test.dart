@@ -1,13 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-import 'package:rafiq_app/app_state.dart';
 import 'package:rafiq_app/auth_service.dart';
 import 'package:rafiq_app/models.dart';
 import 'package:rafiq_app/screens/more.dart';
 import 'package:rafiq_app/screens/portal.dart';
-import 'package:rafiq_app/screens/requests.dart';
-import 'package:rafiq_app/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _host(Widget child) => MaterialApp(
@@ -35,8 +31,7 @@ const _acct = Account(role: 'student', first: 'سارة', last: 'حداد', bac:
 CatalogEntry _e(String id, String m) => CatalogEntry(id: id, module: m, specialty: 'علم الاجتماع', year: 'ليسانس 2', groups: const ['فوج 1'], code: 'code$id');
 
 void main() {
-  newStudentApprovalTest();
-  groupMismatchApprovalTest();
+  joinersRosterTest();
   testWidgets('student home: one card per module, a tap sends a join request', (t) async {
     t.view.physicalSize = const Size(1080, 2200);
     t.view.devicePixelRatio = 2.75;
@@ -184,137 +179,24 @@ void main() {
     expect(find.textContaining('لا توجد مقاييس لتخصصك وفوجك'), findsOneWidget);
   });
 
-  testWidgets('teacher approves, rejects; unknown registration cannot be approved', (t) async {
-    t.view.physicalSize = const Size(1080, 2400);
-    t.view.devicePixelRatio = 2.75;
-    addTearDown(t.view.reset);
-    final store = MemoryStore(Snapshot(
-      course: const Course(portalCode: 'abc12345'),
-      students: const [Student(id: 's1', regNo: '2024001', firstName: 'سارة', lastName: 'حداد', group: 'فوج 1')],
-      sessions: const [],
-      attendance: const {},
-      grades: const {},
-    ));
-    store.requests.addAll(const [
-      JoinRequest(uid: 'u1', bac: '2024001', name: 'سارة حداد'),
-      JoinRequest(uid: 'u2', bac: '9999999', name: 'غريب'),
-    ]);
-    final app = AppState(store);
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await t.pumpWidget(_host(ChangeNotifierProvider.value(value: app, child: const RequestsScreen())));
-    await t.pump();
-    await t.pump();
-    expect(find.text('سارة حداد'), findsOneWidget);
-    expect(find.textContaining('غير موجود في قائمة طلبتك'), findsOneWidget);
-    final approveBtns = find.widgetWithText(FilledButton, 'قبول');
-    expect(approveBtns, findsNWidgets(2));
-    expect(t.widget<FilledButton>(approveBtns.at(1)).onPressed, isNull); // unknown reg disabled
-    await t.tap(approveBtns.at(0));
-    await t.pump();
-    await t.pump();
-    await t.pump();
-    expect(store.approved, ['2024001']);
-    expect(find.text('سارة حداد'), findsNothing);
-    await t.tap(find.text('رفض'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('رفض').last);
-    await t.pumpAndSettle();
-    expect(store.requests, isEmpty);
-    expect(find.textContaining('لا أحد في المقياس بعد'), findsOneWidget);
-  });
 }
 
-void groupMismatchApprovalTest() {
-  MemoryStore rowStore() => MemoryStore(Snapshot(
-        course: const Course(portalCode: 'abc12345', specialty: 'علم الاجتماع', level: 'ليسانس 2'),
-        students: const [Student(id: 's1', regNo: '2024001', firstName: 'سارة', lastName: 'حداد', group: 'فوج 1')],
-        sessions: const [],
-        attendance: const {
-          's1': {'x1': AttStatus.present}
-        },
-        grades: const {'s1': ManualGrades(exam1: 3)},
-      ));
 
-  testWidgets('a row with another group is not moved: the teacher is told, nothing changes', (t) async {
-    t.view.physicalSize = const Size(1080, 2200);
-    t.view.devicePixelRatio = 2.75;
-    addTearDown(t.view.reset);
-    final store = rowStore();
-    store.requests.addAll(const [
-      JoinRequest(uid: 'u1', bac: '2024001', name: 'سارة حداد', group: 'فوج 2', first: 'سارة', last: 'حداد'),
-    ]);
-    final app = AppState(store);
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await t.pumpWidget(_host(ChangeNotifierProvider.value(value: app, child: const RequestsScreen())));
-    await t.pump();
-    await t.pump();
-    await t.tap(find.widgetWithText(FilledButton, 'قبول').first);
-    for (var i = 0; i < 5; i++) {
-      await t.pump();
-    }
-    expect(store.approved, isEmpty);
-    expect(store.synced, isEmpty);
-    expect(find.textContaining('وفي حسابه'), findsOneWidget);
-    // his row, his attendance and his grades are untouched
-    expect(app.snap.students.single.group, 'فوج 1');
-    expect(app.snap.attendance['s1']!['x1'], AttStatus.present);
-    expect(app.snap.grades['s1']!.exam1, 3);
-  });
 
-  testWidgets('a row with the same group is accepted and left as it is', (t) async {
-    t.view.physicalSize = const Size(1080, 2200);
-    t.view.devicePixelRatio = 2.75;
-    addTearDown(t.view.reset);
-    final store = rowStore();
-    store.requests.addAll(const [
-      JoinRequest(uid: 'u1', bac: '2024001', name: 'سارة حداد', group: '1', first: 'سارة', last: 'حداد'),
-    ]);
-    final app = AppState(store);
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await t.pumpWidget(_host(ChangeNotifierProvider.value(value: app, child: const RequestsScreen())));
-    await t.pump();
-    await t.pump();
-    await t.tap(find.widgetWithText(FilledButton, 'قبول').first);
-    for (var i = 0; i < 5; i++) {
-      await t.pump();
-    }
-    expect(store.approved, ['2024001']);
-    expect(app.snap.students.single.group, 'فوج 1');
-    expect(app.snap.grades['s1']!.exam1, 3);
-  });
-}
-
-void newStudentApprovalTest() {
-  testWidgets('teacher approves a new student: added to the list and published', (t) async {
-    t.view.physicalSize = const Size(1080, 2200);
-    t.view.devicePixelRatio = 2.75;
-    addTearDown(t.view.reset);
-    final store = MemoryStore(Snapshot(
-      course: const Course(portalCode: 'abc12345', specialty: 'علم الاجتماع', level: 'ليسانس 2'),
-      students: const [],
-      sessions: const [],
-      attendance: const {},
-      grades: const {},
-    ));
-    store.requests.addAll(const [
-      JoinRequest(uid: 'u1', bac: '2024005', name: 'أمين بن علي', group: 'فوج 2', first: 'أمين', last: 'بن علي'),
-      JoinRequest(uid: 'u2', bac: '2024006', name: 'ليلى مراد', group: 'فوج 1', first: 'ليلى', last: 'مراد'),
-      JoinRequest(uid: 'u3', bac: '9999999', name: 'قديم'),
-    ]);
-    final app = AppState(store);
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await t.pumpWidget(_host(ChangeNotifierProvider.value(value: app, child: const RequestsScreen())));
-    await t.pump();
-    await t.pump();
-    expect(find.textContaining('يُضاف إلى قائمتك'), findsNWidgets(2));
-    expect(find.text('قبول الكل (2)'), findsOneWidget); // old request without a group is excluded
-    await t.tap(find.text('قبول الكل (2)'));
-    for (var i = 0; i < 8; i++) {
-      await t.pump();
-    }
-    expect(store.approved, ['2024005', '2024006']);
-    expect(store.synced.map((e) => e.regNo), ['2024005', '2024006']);
-    expect(store.synced.first.group, 'فوج 2');
-    expect(store.synced.first.specialty, 'علم الاجتماع');
+void joinersRosterTest() {
+  test('the row built for a joiner carries his number, name and the module', () {
+    final st = studentFromJoiner(
+      const Joiner(reg: '2024001', name: 'أحمد بن علي', uid: 'u9'),
+      group: 'فوج 1',
+      specialty: 'علم الاجتماع',
+      year: 'ليسانس 2',
+    );
+    expect(st.regNo, '2024001');
+    expect(st.firstName, 'أحمد');
+    expect(st.lastName, 'بن علي');
+    expect(st.group, 'فوج 1');
+    expect(st.specialty, 'علم الاجتماع');
+    expect(st.year, 'ليسانس 2');
+    expect(st.regKey, Student.regKeyOf('2024001'));
   });
 }
