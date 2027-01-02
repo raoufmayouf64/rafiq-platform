@@ -32,6 +32,13 @@ enum CardState { none, pending, approved, rejected, joined }
 CardState cardStateOf({required bool hasRecord, CardState request = CardState.none}) =>
     hasRecord ? CardState.approved : request;
 
+/// What a student's card says about a module he holds: a claim he wrote when
+/// he joined, or a record already in the teacher's list, both mean he is in.
+/// A request document never decides it, so no card can sit waiting for an
+/// approval that no longer exists.
+CardState cardStateOfMembership({required bool hasRecord, required bool claim}) =>
+    (hasRecord || claim) ? CardState.joined : CardState.none;
+
 /// A module shows in his list when it fits his specialty and year, or when he
 /// is already in it: a record, a claim or a request keeps it visible even if
 /// the teacher later edits the module's specialty.
@@ -186,9 +193,18 @@ class FirestorePortalSource extends PortalSource {
       } on FirebaseException catch (ex) {
         if (ex.code != 'permission-denied') rethrow;
       }
-      final (reqState, reqWhy) = await _requestInfo(portal, uid);
-    if (reason.isEmpty) reason = reqWhy;
-    final st = cardStateOf(hasRecord: hasRecord, request: reqState);
+      // Membership is what he holds, not what he asked for: the claim he
+      // writes when he joins, or a record the teacher's own list already
+      // carries. The request document is only the teacher's note that he
+      // arrived; it never decides what the student sees.
+      var claim = false;
+      try {
+        final c = await portal.collection('claims').doc(regKey).get();
+        claim = c.exists && (uid.isEmpty || (c.data()?['uid'] ?? '') == uid);
+      } on FirebaseException catch (ex) {
+        if (ex.code != 'permission-denied') rethrow;
+      }
+      final st = cardStateOfMembership(hasRecord: hasRecord, claim: claim);
       final fits = fitsProfile(e, a, structure);
       // His modules: the ones of his specialty and year, plus every module he
       // is already in, so no approval or join is ever lost.
@@ -229,42 +245,26 @@ bool moduleFitsProfile(CatalogEntry e, Account a, {UniStructure? structure}) {
     return e.groups.any((g) => Student.groupKey(g) == gk);
   }
   /// Where he stands on this module: nothing, or a request waiting for the teacher.
-  Future<(CardState, String)> _requestInfo(DocumentReference<Map<String, dynamic>> portal, String uid) async {
-    try {
-      final d = await portal.collection('requests').doc(uid).get();
-      if (!d.exists) return (CardState.none, '');
-      final data = d.data() ?? const <String, dynamic>{};
-      if ((data['status'] ?? 'pending').toString() == 'rejected') {
-        return (CardState.rejected, (data['reason'] ?? '').toString());
-      }
-      return (CardState.pending, '');
-    } on FirebaseException {
-      return (CardState.none, '');
-    }
-  }
 
   @override
   Future requestJoin(String code, String bac, String name,
       {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async {
     final user = FirebaseAuth.instance.currentUser!;
     final portal = FirebaseFirestore.instance.collection('portals').doc(code.trim());
-    // No waiting for a teacher any more: the claim that makes him a member of
-    // the module is written in the same breath as the request that tells the
-    // teacher he is in it.
+    // The claim is the membership: it is what his card and the teacher's list
+    // read. No request document is written, so nothing on his side can sit in
+    // front of him waiting for an approval that no longer exists. A request
+    // left over from the old flow is cleared.
     await portal.collection('claims').doc(bac.trim()).set({
       'uid': user.uid,
       'name': name,
     });
-    await portal.collection('requests').doc(user.uid).set({
-      'uid': user.uid,
-      'bac': bac.trim(),
-      'name': name,
-      'group': group,
-      'first': first,
-      'last': last,
-      'specialty': specialty,
-      'year': year,
-    });
+    try {
+      final stale = await portal.collection('requests').doc(user.uid).get();
+      if (stale.exists) await portal.collection('requests').doc(user.uid).delete();
+    } on FirebaseException {
+      // nothing to clear, or the rules already forbid it: the claim stands
+    }
   }
 
 
@@ -1101,13 +1101,16 @@ class _StudentHomeState extends State<StudentHome> {
     return s.pathOf(m.entry.specialtyId);
   }
 
+  /// Whether he is in the module: a claim of his own or a record of the
+  /// teacher's list. Both mean the same thing to him now.
+  bool _inCourse(ModuleCard m) =>
+      m.state == CardState.joined || m.state == CardState.approved;
+
   Widget _card(ModuleCard m) {
     final (label, color, icon) = switch (m.state) {
-      CardState.approved => ('تمت الموافقة', AppColors.good, Icons.check_circle_rounded),
-      CardState.joined => ('انضممت إلى المقياس', AppColors.primary, Icons.how_to_reg_rounded),
-      CardState.pending => ('في انتظار موافقة الأستاذ', AppColors.warn, Icons.hourglass_top_rounded),
-      CardState.rejected => ('رُفض الطلب', AppColors.bad, Icons.cancel_outlined),
-      CardState.none => ('مازال ما تسجلتيش عند الأستاذ', AppColors.muted, Icons.lock_outline_rounded),
+      CardState.approved || CardState.joined => ('أنت في المقياس', AppColors.good, Icons.check_circle_rounded),
+      CardState.pending || CardState.rejected || CardState.none =>
+        ('مازال ما تسجلتيش عند الأستاذ', AppColors.muted, Icons.lock_outline_rounded),
     };
     final busy = busyCode == m.entry.code;
     Widget pill() => Container(
@@ -1182,29 +1185,15 @@ class _StudentHomeState extends State<StudentHome> {
             );
           }),
         ],
-        if (m.state == CardState.pending)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text('طلبك في انتظار موافقة الأستاذ.',
-                style: TextStyle(fontFamily: Ds.fontFamily, color: Ds.muted, fontSize: 13)),
-          ),
-        if (m.state == CardState.rejected)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text(
-              m.reason.isEmpty ? 'رُفض طلبك. يمكنك إرساله مرة أخرى.' : 'رُفض طلبك: ${m.reason}',
-              style: TextStyle(fontFamily: Ds.fontFamily, color: AppColors.bad, fontSize: 13),
-            ),
-          ),
-        if (m.state != CardState.pending) ...[
+        ...[
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
               style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-              icon: Icon(m.state == CardState.approved ? Icons.insights_rounded : Icons.person_add_alt_1_rounded, size: 18),
-              onPressed: busy ? null : () => m.state == CardState.approved ? _openModule(m) : _sendRequest(m),
-              label: Text(m.state == CardState.approved ? 'عرض المقياس' : 'طلب الانضمام'),
+              icon: Icon(_inCourse(m) ? Icons.insights_rounded : Icons.person_add_alt_1_rounded, size: 18),
+              onPressed: busy ? null : () => _inCourse(m) ? _openModule(m) : _sendRequest(m),
+              label: Text(_inCourse(m) ? 'عرض المقياس' : 'طلب الانضمام'),
             ),
           ),
         ],
