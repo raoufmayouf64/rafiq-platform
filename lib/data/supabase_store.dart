@@ -805,6 +805,9 @@ class SupabaseStore implements DataStore {
   }
 
   @override
+  @override
+  Future<int> adoptJoinedStudents(Course c) async => 0;
+
   Future<List<Joiner>> listJoiners(String code) async {
     final mid = await _moduleIdOf(code);
     if (mid.isEmpty) return const [];
