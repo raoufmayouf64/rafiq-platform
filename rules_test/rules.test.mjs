@@ -136,6 +136,33 @@ test('request: only a verified student whose specialty, year and group match the
   await assertSucceeds(setDoc(doc(S('stu5'), 'portals/code1/requests/stu5'), REQ('stu5', 'r1')));       // profile group 1, record group key differs
 });
 
+test('request: a composite specialty matches the short form the student registered with', async () => {
+  // The teacher publishes «علوم انسانية واجتماعية»; the student's registration
+  // screen stores «جذع مشترك علوم إنسانية». Equality alone denied every one of
+  // those requests and the teacher's queue stayed empty.
+  await env.withSecurityRulesDisabled(async (c) => {
+    const d = c.firestore();
+    await setDoc(doc(d, 'accounts/t3'), { role: 'teacher', first: 'a', last: 'b', approved: true });
+    await setDoc(doc(d, 'catalog/codeC'), { module: 'M', specialty: 'علوم انسانية واجتماعية', year: 'ليسانس 1', groups: ['1'], code: 'codeC', ownerUid: 't3' });
+    await setDoc(doc(d, 'portals/codeC'), { ownerUid: 't3', courseName: 'M' });
+    await setDoc(doc(d, 'accounts/stuC'), {
+      role: 'student', verified: true, first: 'a', last: 'b', bac: 'rC', gk: '1',
+      specialty: 'جذع مشترك علوم إنسانية', year: 'ليسانس 1', group: '1',
+    });
+    await setDoc(doc(d, 'accounts/stuD'), {
+      role: 'student', verified: true, first: 'a', last: 'b', bac: 'rD', gk: '1',
+      specialty: 'علوم انسانية', year: 'ليسانس 1', group: '1',
+    });
+    await setDoc(doc(d, 'accounts/stuE'), {
+      role: 'student', verified: true, first: 'a', last: 'b', bac: 'rE', gk: '1',
+      specialty: 'علوم الطبيعة', year: 'ليسانس 1', group: '1',
+    });
+  });
+  await assertSucceeds(setDoc(doc(S('stuC'), 'portals/codeC/requests/stuC'), REQ('stuC', 'rC')));
+  await assertSucceeds(setDoc(doc(S('stuD'), 'portals/codeC/requests/stuD'), REQ('stuD', 'rD')));
+  await assertFails(setDoc(doc(S('stuE'), 'portals/codeC/requests/stuE'), REQ('stuE', 'rE'))); // another specialty entirely
+});
+
 // The production Firebase rules also require a claim bound to this account.
 test('a verified student with a claim reads his own record and only that one', async () => {
   await assertFails(getDoc(doc(S('stu11'), 'portals/code1/records/r11')));

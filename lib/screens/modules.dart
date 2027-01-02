@@ -252,7 +252,11 @@ class _AddModuleSheetState extends State<AddModuleSheet> {
               hint: 'اختر من مقاييس القسم أو اكتب اسماً جديداً',
               options: [for (final m in names) m.name],
             ),
-            PickOrType(controller: specialty, label: 'التخصص', hint: 'مثال: علوم انسانية', options: lists.specialties),
+            // The specialty comes from the same list the student registration
+            // uses; the faculty name is not a specialty and must not be typed
+            // here, which is how a catalog entry ended up published for
+            // «علوم انسانية واجتماعية» instead of the specialty itself.
+            PickOrType(controller: specialty, label: 'التخصص', hint: 'اختر التخصص', options: lists.specialties, strict: lists.specialties.isNotEmpty),
             PickOrType(controller: level, label: 'المستوى / السنة', hint: 'مثال: ليسانس 1', options: lists.years),
             FilledButton(
               onPressed: busy ? null : _save,

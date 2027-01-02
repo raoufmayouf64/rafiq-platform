@@ -243,7 +243,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: const Text('طلبات الطلبة'), actions: [
+      appBar: AppBar(title: const Text('طلبة المقياس'), actions: [
         IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: _load),
       ]),
       body: FutureBuilder<List<JoinRequest>>(
@@ -258,7 +258,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
           if (snap.hasError) return const _Note('تعذر تحميل الطلبات. تحقق من الاتصال ثم اضغط تحديث.');
           final list = snap.data ?? const <JoinRequest>[];
           if (list.isEmpty && joiners.isEmpty) {
-            return const _Note('لا توجد طلبات في الانتظار، ولا أحد انضم برمز المقياس.');
+            return const _Note('لا أحد في المقياس بعد. كل طالب يفتح رمز المقياس يصبح عضواً فوراً ويظهر هنا، والقبول هنا يضيفه إلى قائمتك فقط.');
           }
           final ok = [for (final r in list) if (_canApprove(app, r)) r];
           return ListView(padding: const EdgeInsets.all(14), children: [
@@ -277,11 +277,11 @@ class _RequestsScreenState extends State<RequestsScreen> {
               const SizedBox(height: 6),
             ],
             if (list.isEmpty)
-              const _Note('لا توجد طلبات في الانتظار.')
+              const _Note('لا أحد في المقياس بعد.')
             else
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text('طلبات الانضمام (${list.length})',
+                child: Text('عضواً في المقياس (${list.length})',
                     style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
               ),
             if (ok.length > 1)
