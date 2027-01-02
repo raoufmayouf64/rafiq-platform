@@ -117,12 +117,13 @@ test('accounts: student profile no longer needs a module or teacher', async () =
   await assertFails(setDoc(doc(ctx('m2', 'm2@x.com'), 'accounts/m2'), { role: 'student', first: 'a', last: 'b', bac: 'abcd', gk: '1', year: 'Y', group: '1' + 'x'.repeat(50) }));
 });
 
-test('request: only a verified student whose specialty, year and group match the catalog', async () => {
+test('request: a verified student joins a published course, whatever his specialty or year', async () => {
   await env.withSecurityRulesDisabled(async (c) => {
     await setDoc(doc(c.firestore(), 'accounts/stu10'), { role: 'student', first: 'a', last: 'b', bac: 'r1', gk: '1', specialty: 'S', year: 'Y', group: '1' });
   });
   await assertFails(setDoc(doc(S('stu10'), 'portals/code1/requests/stu10'), REQ('stu10', 'r1')));       // not attested
-  await assertFails(setDoc(doc(S('stu7'), 'portals/code1/requests/stu7'), REQ('stu7', 'r7')));          // other specialty
+  await assertSucceeds(setDoc(doc(S('stu7'), 'portals/code1/requests/stu7'), REQ('stu7', 'r7')));       // other specialty: the course is what he picks
+  await assertSucceeds(setDoc(doc(S('stu9'), 'portals/code1/requests/stu9'), REQ('stu9', 'r9')));       // other year: no longer a gate
   // his group is not published, but the group is checked when the claim binds
   // him to a record of the teacher's list, not at request time
   await assertSucceeds(setDoc(doc(S('stu8'), 'portals/code1/requests/stu8'), REQ('stu8', 'r8')));
@@ -136,7 +137,7 @@ test('request: only a verified student whose specialty, year and group match the
   await assertSucceeds(setDoc(doc(S('stu5'), 'portals/code1/requests/stu5'), REQ('stu5', 'r1')));       // profile group 1, record group key differs
 });
 
-test('request: a composite specialty matches the short form the student registered with', async () => {
+test('request: the specialty on the account never decides the join', async () => {
   // The teacher publishes «علوم انسانية واجتماعية»; the student's registration
   // screen stores «جذع مشترك علوم إنسانية». Equality alone denied every one of
   // those requests and the teacher's queue stayed empty.
@@ -160,7 +161,7 @@ test('request: a composite specialty matches the short form the student register
   });
   await assertSucceeds(setDoc(doc(S('stuC'), 'portals/codeC/requests/stuC'), REQ('stuC', 'rC')));
   await assertSucceeds(setDoc(doc(S('stuD'), 'portals/codeC/requests/stuD'), REQ('stuD', 'rD')));
-  await assertFails(setDoc(doc(S('stuE'), 'portals/codeC/requests/stuE'), REQ('stuE', 'rE'))); // another specialty entirely
+  await assertSucceeds(setDoc(doc(S('stuE'), 'portals/codeC/requests/stuE'), REQ('stuE', 'rE'))); // another specialty entirely, and still in
 });
 
 // The production Firebase rules also require a claim bound to this account.
@@ -250,8 +251,8 @@ test('catalog per module: keyed by code, owner tagged, joinable, not hijackable'
   await assertSucceeds(getDoc(doc(S('stu1'), 'catalog/code5')));
   // students can join the second module through its code-keyed entry
   await assertSucceeds(setDoc(doc(S('stu1'), 'portals/code5/requests/stu1'), REQ('stu1', 'r1')));
-  await assertFails(setDoc(doc(S('stu7'), 'portals/code5/requests/stu7'), REQ('stu7', 'r7'))); // other specialty
-  await assertFails(setDoc(doc(S('stu9'), 'portals/code5/requests/stu9'), REQ('stu9', 'r9'))); // other year
+  await assertSucceeds(setDoc(doc(S('stu7'), 'portals/code5/requests/stu7'), REQ('stu7', 'r7'))); // other specialty joins too
+  await assertSucceeds(setDoc(doc(S('stu9'), 'portals/code5/requests/stu9'), REQ('stu9', 'r9'))); // and another year
   // an entry tagged for another teacher does not open a portal it does not own
   await assertFails(setDoc(doc(S('stu3'), 'portals/code9/requests/stu3'), REQ('stu3', 'r2')));
   await assertFails(deleteDoc(doc(T('t2'), 'catalog/code5')));
