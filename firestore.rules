@@ -588,7 +588,9 @@ service cloud.firestore {
       match /claims/{reg} {
         allow get: if request.auth != null
           && (resource.data.uid == request.auth.uid || portalOwner());
-        allow list: if false;
+        // The teacher lists them to put every student who joined into his own
+        // list, without the student having to ask twice.
+        allow list: if request.auth != null && (portalOwner() || isAdmin());
         allow create: if portalOwner()
           && request.resource.data.keys().hasOnly(['uid', 'name'])
           && short(request.resource.data.get('name', ''), 120)
