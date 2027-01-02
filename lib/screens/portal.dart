@@ -265,6 +265,33 @@ bool moduleFitsProfile(CatalogEntry e, Account a, {UniStructure? structure}) {
     } on FirebaseException {
       // nothing to clear, or the rules already forbid it: the claim stands
     }
+    // His empty row in the module: this is what the teacher's list and the
+    // student page both read, so joining alone is enough — nobody has to add
+    // him. A row that is already there (the teacher's own list, with marks on
+    // it) is left exactly as it is.
+    try {
+      final regKey = Student.regKeyOf(bac.trim());
+      final row = await portal.collection('records').doc(regKey).get();
+      if (!row.exists) {
+        final parts = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+        await portal.collection('records').doc(regKey).set({
+          'firstName': first.trim().isNotEmpty ? first.trim() : (parts.isNotEmpty ? parts.first : ''),
+          'lastName': last.trim().isNotEmpty ? last.trim() : (parts.length > 1 ? parts.skip(1).join(' ') : ''),
+          'group': group.trim(),
+          'gk': Student.groupKey(group),
+          'attendanceRate': 0,
+          'sessions': <String, dynamic>{},
+          'research': 0,
+          'exam1': 0,
+          'exam2': 0,
+          'participation': 0,
+          'attendancePoints': 0,
+          'average': 0,
+        });
+      }
+    } on FirebaseException {
+      // the claim still stands; the row is written again next time he opens it
+    }
   }
 
 
@@ -579,7 +606,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const DsHead(icon: Icons.check_circle_outline, title: 'انضممت برمز المقياس'),
             const SizedBox(height: 12),
-            DsInfoRow('أنت داخل المقياس. نقاطك وحضورك يظهران هنا بعد أن يضيفك الأستاذ إلى قائمته.',
+            DsInfoRow('أنت داخل المقياس. حين يضيفك الأستاذ إلى قائمته تظهر هنا نقاطك وحضورك وحصصك.',
                 icon: Icons.schedule),
           ]),
         ),
