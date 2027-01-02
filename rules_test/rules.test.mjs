@@ -804,3 +804,12 @@ test('exams: teacher controls their module; only enrolled students and administr
   await assertSucceeds(getDocs(collection(A('adm1'), 'exams')));
   await assertFails(updateDoc(doc(A('adm1'), 'exams/for-code1'), { room: 'other' }));
 });
+
+test('claims: the teacher lists his module claims, a student cannot', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'portals/code1/claims/r1'), { uid: 'stu1', name: 'a' });
+  });
+  await assertSucceeds(getDocs(collection(T('t1'), 'portals/code1/claims')));
+  await assertFails(getDocs(collection(S('stu1'), 'portals/code1/claims')));
+  await assertFails(getDocs(collection(T('t2'), 'portals/code1/claims')));
+});
