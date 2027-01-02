@@ -19,7 +19,7 @@ import 'package:rafiq_app/screens/attendance.dart';
 import 'package:rafiq_app/screens/login.dart';
 import 'package:rafiq_app/screens/more.dart';
 import 'package:rafiq_app/screens/portal.dart';
-import 'package:rafiq_app/screens/requests.dart';
+import 'package:rafiq_app/screens/students.dart';
 import 'package:rafiq_app/screens/research_mgmt.dart';
 import 'package:rafiq_app/screens/shell.dart';
 import 'package:rafiq_app/store.dart';
@@ -884,7 +884,7 @@ void emptyCatalogTests() {
 
 
 void cardShotTests() {
-  testWidgets('student cards and teacher requests render', (t) async {
+  testWidgets('student cards and the roster render', (t) async {
     t.view.physicalSize = const Size(1080, 2500);
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
@@ -901,38 +901,17 @@ void cardShotTests() {
     await t.pump();
     await shot(t, '20_student_cards');
     final store = MemoryStore(Snapshot(
-      course: const Course(portalCode: 'abc12345'),
+      course: const Course(portalCode: 'abc12345', specialty: 'علم الاجتماع', level: 'ليسانس 2'),
       students: const [Student(id: 's1', regNo: '2024001', firstName: 'سارة', lastName: 'حداد', group: 'فوج 1')],
       sessions: const [], attendance: const {}, grades: const {},
     ));
-    store.requests.addAll(const [JoinRequest(uid: 'u1', bac: '2024001', name: 'سارة حداد'), JoinRequest(uid: 'u2', bac: '9999999', name: 'غريب')]);
     final app = AppState(store);
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const RequestsScreen())));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+    await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const StudentsScreen())));
     await t.pump();
     await t.pump();
-    await shot(t, '21_requests');
-  });
-
-  testWidgets('a join request shows the group the student chose', (t) async {
-    t.view.physicalSize = const Size(1080, 2500);
-    t.view.devicePixelRatio = 2.75;
-    addTearDown(t.view.reset);
-    final store = MemoryStore(Snapshot(
-      course: const Course(portalCode: 'abc12345'),
-      students: const [Student(id: 's1', regNo: '2024001', firstName: 'سارة', lastName: 'حداد', group: 'فوج 1')],
-      sessions: const [], attendance: const {}, grades: const {},
-    ));
-    store.requests.addAll(const [
-      JoinRequest(uid: 'u1', bac: '2024001', name: 'سارة حداد', group: 'فوج 2', first: 'سارة', last: 'حداد'),
-      JoinRequest(uid: 'u3', bac: '2023333', name: 'أمين بن علي', group: '', first: 'أمين', last: 'بن علي'),
-    ]);
-    final app = AppState(store);
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await t.pumpWidget(host(ChangeNotifierProvider.value(value: app, child: const RequestsScreen())));
-    await t.pump();
-    await t.pump();
-    await shot(t, 'rq1_request_group');
+    expect(find.text('الطلبة'), findsWidgets);
+    await shot(t, '21_students');
   });
 }
 
