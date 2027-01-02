@@ -437,7 +437,7 @@ test('a student the admin has not attested cannot ask to join a module', async (
   await assertSucceeds(setDoc(doc(S('stu6'), 'portals/code1/requests/stu6'), REQ('stu6', 'r1')));
 });
 
-test('specialty: the same field written differently still matches, another field does not', async () => {
+test('specialty: a different field, or no field at all, still joins the published course', async () => {
   await env.withSecurityRulesDisabled(async (c) => {
     const d = c.firestore();
     await setDoc(doc(d, 'portals/codeS'), { ownerUid: 't1' });
@@ -448,8 +448,9 @@ test('specialty: the same field written differently still matches, another field
   });
   // hamza and spacing differ from the published entry, same field
   await assertSucceeds(setDoc(doc(S('sp1'), 'portals/codeS/requests/sp1'), REQ('sp1', 'r1')));
-  await assertFails(setDoc(doc(S('sp2'), 'portals/codeS/requests/sp2'), REQ('sp2', 'r1')));   // another field
-  await assertFails(setDoc(doc(S('sp3'), 'portals/codeS/requests/sp3'), REQ('sp3', 'r1')));   // no field at all
+  // the specialty is not a gate any more: the course is what the student picks
+  await assertSucceeds(setDoc(doc(S('sp2'), 'portals/codeS/requests/sp2'), REQ('sp2', 'r1')));   // another field
+  await assertSucceeds(setDoc(doc(S('sp3'), 'portals/codeS/requests/sp3'), REQ('sp3', 'r1')));   // no field at all
 });
 
 // ---- admin role
@@ -661,7 +662,7 @@ test('shared space: one thread per module, the teacher and that module students 
   await assertSucceeds(deleteDoc(doc(T('t1'), 'portals/code1/discussion/m1')));
 });
 
-test('matching: the same specialty typed two ways still finds the module', async () => {
+test('matching: another specialty or another year still joins the module', async () => {
   await env.withSecurityRulesDisabled(async (c) => {
     const d = c.firestore();
     await setDoc(doc(d, 'accounts/stu20'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r20', tid: 't1', gk: '1', module: 'M', specialty: 'علوم انسانية', year: 'اولى', group: '1' });
@@ -674,12 +675,12 @@ test('matching: the same specialty typed two ways still finds the module', async
   await assertSucceeds(setDoc(doc(T('t1'), 'catalog/code20'), { module: 'مدخل الى علم المكتبات', specialty: 'جذع مشترك علوم إنسانية', year: 'ليسانس 1', groups: ['1'], code: 'code20', ownerUid: 't1' }));
   // his own student, who typed the specialty and the year his own way, gets in
   await assertSucceeds(setDoc(doc(S('stu20'), 'portals/code20/requests/stu20'), { uid: 'stu20', bac: 'r20', name: 'a b', group: '1', first: 'a', last: 'b', specialty: 'علوم انسانية', year: 'اولى' }));
-  // another specialty, and another year, still get nowhere
-  await assertFails(setDoc(doc(S('stu21'), 'portals/code20/requests/stu21'), { uid: 'stu21', bac: 'r21', name: 'a b', group: '1', first: 'a', last: 'b', specialty: 'علوم سياسية', year: 'اولى' }));
-  await assertFails(setDoc(doc(S('stu22'), 'portals/code20/requests/stu22'), { uid: 'stu22', bac: 'r22', name: 'a b', group: '1', first: 'a', last: 'b', specialty: 'علوم انسانية', year: 'ليسانس 2' }));
+  // another specialty, and another year, join too
+  await assertSucceeds(setDoc(doc(S('stu21'), 'portals/code20/requests/stu21'), { uid: 'stu21', bac: 'r21', name: 'a b', group: '1', first: 'a', last: 'b', specialty: 'علوم سياسية', year: 'اولى' }));
+  await assertSucceeds(setDoc(doc(S('stu22'), 'portals/code20/requests/stu22'), { uid: 'stu22', bac: 'r22', name: 'a b', group: '1', first: 'a', last: 'b', specialty: 'علوم انسانية', year: 'ليسانس 2' }));
 });
 
-test('matching: a master year is not a licence year with the same number', async () => {
+test('matching: a master year joins a licence course too', async () => {
   await env.withSecurityRulesDisabled(async (c) => {
     const d = c.firestore();
     await setDoc(doc(d, 'accounts/stu30'), { role: 'student', verified: true, first: 'a', last: 'b', bac: 'r30', tid: 't1', gk: '1', module: 'M', specialty: 'علوم انسانية', year: 'ماستر 1', group: '1' });
@@ -687,7 +688,7 @@ test('matching: a master year is not a licence year with the same number', async
     await setDoc(doc(d, 'portals/code30'), { ownerUid: 't1', courseName: 'c30' });
     await setDoc(doc(d, 'portals/code30/records/r30'), { firstName: 'a', gk: '1' });
   });
-  await assertFails(setDoc(doc(S('stu30'), 'portals/code30/requests/stu30'), { uid: 'stu30', bac: 'r30', name: 'a b', group: '1', first: 'a', last: 'b', specialty: 'علوم انسانية', year: 'ماستر 1' }));
+  await assertSucceeds(setDoc(doc(S('stu30'), 'portals/code30/requests/stu30'), { uid: 'stu30', bac: 'r30', name: 'a b', group: '1', first: 'a', last: 'b', specialty: 'علوم انسانية', year: 'ماستر 1' }));
 });
 
 test('student: no email link; the card is the proof and the admin opens the account', async () => {
