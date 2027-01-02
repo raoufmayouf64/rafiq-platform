@@ -128,9 +128,19 @@ abstract class PortalSource {
 /// it for his specialty, a year that fits, and one of his groups. A student with
 /// no group on his account still sees his specialty's modules, so a missing
 /// group never leaves him with an empty list.
+/// Whether two specialty names mean the same thing. A composite name is its
+/// short form plus a branch: «علوم انسانية واجتماعية» is «علوم انسانية» for a
+/// student whose registration screen offered him the long name. Equality alone
+/// locked every such student out of his teacher's module.
+bool specialtyTextFits(String mine, String theirs) {
+  final a = Student.matchKey(mine);
+  final b = Student.matchKey(theirs);
+  if (a.isEmpty || b.isEmpty) return false;
+  return a == b || b.startsWith('$aو') || a.startsWith('$bو');
+}
+
 bool moduleFits(CatalogEntry e, Account a) {
-  final sp = Student.matchKey(a.specialty);
-  if (sp.isEmpty || Student.matchKey(e.specialty) != sp) return false;
+  if (!specialtyTextFits(a.specialty, e.specialty)) return false;
   if (!Student.yearFits(a.year, e.year)) return false;
   final gk = Student.groupKey(a.group);
   if (gk.isEmpty || e.groups.isEmpty) return true;
@@ -182,7 +192,10 @@ class FirestorePortalSource extends PortalSource {
       final fits = fitsProfile(e, a, structure);
       // His modules: the ones of his specialty and year, plus every module he
       // is already in, so no approval or join is ever lost.
-      if (!showsModule(fits: fits, state: st)) continue;
+      // Every published course is visible and joinable: the course itself is
+      // what a student picks, and his faculty, specialty, year or group no
+      // longer decide whether he may enter it.
+      if (!showsModule(fits: true, state: st)) continue;
       out.add(ModuleCard(e, st, matched: fits, research: research, prof: prof, reason: reason));
     }
     return dedupeCards(out);
@@ -202,9 +215,8 @@ bool moduleFitsProfile(CatalogEntry e, Account a, {UniStructure? structure}) {
     if (e.specialtyId.isNotEmpty && a.specialtyId.isNotEmpty) {
       if (e.specialtyId != a.specialtyId) return false;
     } else {
-      final sp = Student.matchKey(a.specialty);
       final fitsById = e.specialtyId.isNotEmpty && structure != null && structure.matchesText(e.specialtyId, a.specialty);
-      if (!fitsById && (sp.isEmpty || Student.matchKey(e.specialty) != sp)) return false;
+      if (!fitsById && !specialtyTextFits(a.specialty, e.specialty)) return false;
     }
     if (!Student.yearFits(a.year, e.year)) return false;
     // Membership is by profile: the teacher publishes a module for a specialty
@@ -235,7 +247,15 @@ bool moduleFitsProfile(CatalogEntry e, Account a, {UniStructure? structure}) {
   Future requestJoin(String code, String bac, String name,
       {String group = '', String first = '', String last = '', String specialty = '', String year = ''}) async {
     final user = FirebaseAuth.instance.currentUser!;
-    await FirebaseFirestore.instance.collection('portals').doc(code.trim()).collection('requests').doc(user.uid).set({
+    final portal = FirebaseFirestore.instance.collection('portals').doc(code.trim());
+    // No waiting for a teacher any more: the claim that makes him a member of
+    // the module is written in the same breath as the request that tells the
+    // teacher he is in it.
+    await portal.collection('claims').doc(bac.trim()).set({
+      'uid': user.uid,
+      'name': name,
+    });
+    await portal.collection('requests').doc(user.uid).set({
       'uid': user.uid,
       'bac': bac.trim(),
       'name': name,
@@ -1053,7 +1073,17 @@ class _StudentHomeState extends State<StudentHome> {
     try {
       await widget.source.requestJoin(m.entry.code, a.bac, a.name,
           group: a.group, first: a.first, last: a.last, specialty: a.specialty, year: a.year);
-      if (mounted) toast(context, 'وصل طلبك إلى الأستاذ');
+      if (mounted) toast(context, 'أنت الآن في المقياس. الأستاذ يراك في قائمته.');
+    } on FirebaseException catch (e) {
+      // A refused write is a fact about his profile, not about his connection.
+      if (mounted) {
+        toast(
+          context,
+          e.code == 'permission-denied'
+              ? 'لم يُقبل الطلب: تخصصك أو سنتك لا يطابقان هذا المقياس. راجع بيانات حسابك أو اطلب من الأستاذ.'
+              : 'تعذر إرسال الطلب. تحقق من الاتصال ثم أعد المحاولة.',
+        );
+      }
     } catch (_) {
       if (mounted) toast(context, 'تعذر إرسال الطلب. تحقق من الاتصال ثم أعد المحاولة.');
     } finally {
