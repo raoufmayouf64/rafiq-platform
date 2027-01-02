@@ -136,7 +136,7 @@ void main() {
     // The same recording, started on this side too.
     expect(voices, 1);
     expect(find.text('إيقاف الصوت'), findsOneWidget);
-    expect(find.text('اطلب الانضمام للمقياس'), findsOneWidget);
+    expect(find.text('انضم إلى المقياس'), findsOneWidget);
     expect(find.text('تابع حضورك'), findsOneWidget);
     expect(find.text('شوف نقاطك وارفع بحثك'), findsOneWidget);
     // The teacher's steps are not on the student's screen.
